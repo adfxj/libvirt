@@ -1747,19 +1747,34 @@ int virQEMUCapsGetDefaultVersion(virCapsPtr caps,
     virQEMUCapsPtr qemucaps;
     virArch hostarch;
     virCapsDomainDataPtr capsdata;
+    virDomainVirtType i;
 
     if (*version > 0)
         return 0;
 
     hostarch = virArchFromHost();
-    if (!(capsdata = virCapabilitiesDomainDataLookup(caps,
-            VIR_DOMAIN_OSTYPE_HVM, hostarch, VIR_DOMAIN_VIRT_QEMU,
-            NULL, NULL))) {
-        virReportError(VIR_ERR_INTERNAL_ERROR,
-                       _("Cannot find suitable emulator for %s"),
-                       virArchToString(hostarch));
-        return -1;
+
+    /*
+    * For light qemu , deleted the TCG , VIRT_x_KVM will return from qemu by qmp
+    * Should be use KVM to lookup domain type,and VIRT_x_QEMU support is reserved
+    */
+    for (i = VIR_DOMAIN_VIRT_KVM ; i >= VIR_DOMAIN_VIRT_QEMU ; i--) {
+	if (!(capsdata = virCapabilitiesDomainDataLookup(caps,
+		VIR_DOMAIN_OSTYPE_HVM, hostarch, i,
+		NULL, NULL))) {
+	    VIR_WARN("Try domain virt type %d for %s", i, virArchToString(hostarch));
+	    continue;
+        }
+        break;
     }
+
+    if (!capsdata) {
+	virReportError(VIR_ERR_INTERNAL_ERROR,
+		_("Cannot find suitable emulator for %s"),
+		virArchToString(hostarch));
+	return (-1);
+    }
+    VIR_DEBUG("Match domain virt type %d for %s", i, virArchToString(hostarch));
 
     qemucaps = virQEMUCapsCacheLookup(capsCache, capsdata->emulator);
     VIR_FREE(capsdata);
