@@ -611,6 +611,9 @@ VIR_ENUM_IMPL(virQEMUCaps,
               "dirtyrate-param.mode", /* QEMU_CAPS_DIRTYRATE_MODE */
               "cpr-fork",
               "chardev.qemu-vdagent", /* QEMU_CAPS_CHARDEV_QEMU_VDAGENT */
+
+              /* 390 */
+              "vhost-user-blk",
     );
 
 
@@ -1338,6 +1341,7 @@ struct virQEMUCapsStringFlags virQEMUCapsObjectTypes[] = {
     { "tcg-accel", QEMU_CAPS_TCG },
     { "pvscsi", QEMU_CAPS_SCSI_PVSCSI },
     { "spapr-tpm-proxy", QEMU_CAPS_DEVICE_SPAPR_TPM_PROXY },
+    { "vhost-user-blk", QEMU_CAPS_DEVICE_VHOST_USER_BLK },
 };
 
 
