@@ -3930,7 +3930,8 @@ virCgroupFree(virCgroupPtr group)
     VIR_FREE(group->unified.mountPoint);
     VIR_FREE(group->unified.placement);
     VIR_FREE(group->unitName);
-    VIR_FREE(group->nested);
+
+    virCgroupFree(group->nested);
 
     VIR_FREE(group->path);
     VIR_FREE(group);
