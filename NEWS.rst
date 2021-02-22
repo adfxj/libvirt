@@ -95,6 +95,12 @@ v6.9.0 (2020-11-02)
     This paravirtualized qemu vdagent channel can enable copy and paste between
     a guest and a VNC client. It is available in QEMU 6.9.1.
 
+  * Introduce ``<disk type='vhostuser'>`` support
+
+    Introduces support for QEMU vhost-user-blk device that can be used
+    to access storage exported via the vhost-user protocol by daemons such
+    as the ``qemu-storage-daemon``.
+
 * **Improvements**
 
 * **Bug fixes**
