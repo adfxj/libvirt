@@ -879,6 +879,7 @@ LIBVIRT_6.9.1 {
         virDomainSetCPUPriorityFlags;
         virDomainGetCPUPriority;
         virDomainGetCPUPriorityFlags;
+        virDomainStartDirtyRateCalc;
 } LIBVIRT_6.0.0;
 
 
