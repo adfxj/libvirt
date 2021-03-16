@@ -4780,3 +4780,15 @@ qemuMonitorSetTraceEvent(qemuMonitorPtr mon,
 
     return qemuMonitorJSONSetTraceEvent(mon, event, enable);
 }
+
+
+int
+qemuMonitorStartDirtyRateCalc(qemuMonitorPtr mon,
+                              int seconds)
+{
+    VIR_DEBUG("seconds=%d", seconds);
+
+    QEMU_CHECK_MONITOR(mon);
+
+    return qemuMonitorJSONStartDirtyRateCalc(mon, seconds);
+}

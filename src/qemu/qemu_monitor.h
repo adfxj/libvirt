@@ -1531,3 +1531,7 @@ qemuMonitorTransactionBackup(virJSONValuePtr actions,
 int qemuMonitorSetTraceEvent(qemuMonitorPtr mon,
                              const char *event,
                              bool enable);
+
+int
+qemuMonitorStartDirtyRateCalc(qemuMonitorPtr mon,
+                              int seconds);

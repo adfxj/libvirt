@@ -714,3 +714,7 @@ qemuMonitorJSONGetCPUMigratable(qemuMonitorPtr mon,
 int qemuMonitorJSONSetTraceEvent(qemuMonitorPtr mon,
                                  const char *event,
                                  bool enable);
+
+int
+qemuMonitorJSONStartDirtyRateCalc(qemuMonitorPtr mon,
+                                  int seconds);
