@@ -943,8 +943,11 @@ qemuProcessHandleBlockJob(qemuMonitorPtr mon G_GNUC_UNUSED,
 
     priv = vm->privateData;
 
-    /* with QEMU_CAPS_BLOCKDEV we handle block job events via JOB_STATUS_CHANGE */
-    if (virQEMUCapsGet(priv->qemuCaps, QEMU_CAPS_BLOCKDEV))
+    /* with QEMU_CAPS_BLOCKDEV or libvirt6.9 with qemu2.12 suporting rbd hot migration
+     * we handle block job events via JOB_STATUS_CHANGE
+     */
+    if (virQEMUCapsGet(priv->qemuCaps, QEMU_CAPS_BLOCKDEV) ||
+        vm->support_rbd_blockcopy)
         goto cleanup;
 
     VIR_DEBUG("Block job for device %s (domain: %p,%s) type %d status %d",
@@ -1007,7 +1010,12 @@ qemuProcessHandleJobStatusChange(qemuMonitorPtr mon G_GNUC_UNUSED,
               jobname, vm, vm->def->name,
               qemuMonitorJobStatusTypeToString(status), status);
 
-    if (!virQEMUCapsGet(priv->qemuCaps, QEMU_CAPS_BLOCKDEV)) {
+    /* libvirt6.9 and qeumu2.12 support rbd hot migration by using blockcopy
+     * command need to handle job status change event,
+     * if not do so, blocck job might hangup.
+     */
+    if (!virQEMUCapsGet(priv->qemuCaps, QEMU_CAPS_BLOCKDEV) &&
+        !vm->support_rbd_blockcopy) {
         VIR_DEBUG("job '%s' handled by old blockjob handler", jobname);
         goto cleanup;
     }
@@ -7891,6 +7899,7 @@ void qemuProcessStop(virQEMUDriverPtr driver,
 
     vm->taint = 0;
     vm->pid = -1;
+    vm->support_rbd_blockcopy = false;
     virDomainObjSetState(vm, VIR_DOMAIN_SHUTOFF, reason);
     for (i = 0; i < vm->def->niothreadids; i++)
         vm->def->iothreadids[i]->thread_id = 0;
