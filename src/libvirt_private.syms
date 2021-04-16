@@ -3533,6 +3533,7 @@ virXMLParseHelper;
 virXMLPickShellSafeComment;
 virXMLPropString;
 virXMLPropStringLimit;
+virXMLPropTristateBool;
 virXMLPropUInt;
 virXMLSaveFile;
 virXMLValidateAgainstSchema;
