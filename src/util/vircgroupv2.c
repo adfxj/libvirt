@@ -1583,6 +1583,24 @@ virCgroupV2GetCpuCfsQuota(virCgroupPtr group,
     return 0;
 }
 
+static int
+virCgroupV2SetCpuCfsBurst(virCgroupPtr group,
+                          unsigned long long cfs_burst)
+{
+    return virCgroupSetValueU64(group,
+                                VIR_CGROUP_CONTROLLER_CPU,
+                                "cpu.cfs_burst_us", cfs_burst);
+}
+
+
+static int
+virCgroupV2GetCpuCfsBurst(virCgroupPtr group,
+                          unsigned long long *cfs_burst)
+{
+    return virCgroupGetValueU64(group,
+                                VIR_CGROUP_CONTROLLER_CPU,
+                                "cpu.cfs_burst_us", cfs_burst);
+}
 
 static bool
 virCgroupV2SupportsCpuBW(virCgroupPtr cgroup)
@@ -1591,6 +1609,24 @@ virCgroupV2SupportsCpuBW(virCgroupPtr cgroup)
 
     if (virCgroupV2PathOfController(cgroup, VIR_CGROUP_CONTROLLER_CPU,
                                     "cpu.max", &path) < 0) {
+        virResetLastError();
+        return false;
+    }
+
+    return virFileExists(path);
+}
+
+
+static bool
+virCgroupV2SupportsCpuBurst(virCgroupPtr cgroup)
+{
+    g_autofree char *path = NULL;
+
+    if (!cgroup)
+        return false;
+
+    if (virCgroupV2PathOfController(cgroup, VIR_CGROUP_CONTROLLER_CPU,
+                                    "cpu.cfs_burst_us", &path) < 0) {
         virResetLastError();
         return false;
     }
@@ -1895,7 +1931,10 @@ virCgroupBackend virCgroupV2Backend = {
     .getCpuCfsPeriod = virCgroupV2GetCpuCfsPeriod,
     .setCpuCfsQuota = virCgroupV2SetCpuCfsQuota,
     .getCpuCfsQuota = virCgroupV2GetCpuCfsQuota,
+    .setCpuCfsBurst = virCgroupV2SetCpuCfsBurst,
+    .getCpuCfsBurst = virCgroupV2GetCpuCfsBurst,
     .supportsCpuBW = virCgroupV2SupportsCpuBW,
+    .supportsCpuBurst = virCgroupV2SupportsCpuBurst,
 
     .getCpuacctUsage = virCgroupV2GetCpuacctUsage,
     .getCpuacctStat = virCgroupV2GetCpuacctStat,

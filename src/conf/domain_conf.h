@@ -2397,6 +2397,7 @@ struct _virDomainCputune {
     long long quota;
     unsigned long long global_period;
     long long global_quota;
+    unsigned long long global_burst;
     unsigned long long emulator_period;
     long long emulator_quota;
     unsigned long long iothread_period;

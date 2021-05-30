@@ -904,6 +904,11 @@
           </element>
         </optional>
         <optional>
+          <element name="global_burst">
+            <ref name="cpuburst"/>
+          </element>
+        </optional>
+        <optional>
           <element name="period">
             <ref name="cpuperiod"/>
           </element>
@@ -6914,6 +6919,13 @@
       <param name="pattern">-?[0-9]+</param>
       <param name="maxInclusive">18446744073709551</param>
       <param name="minInclusive">-1</param>
+    </data>
+  </define>
+  <define name="cpuburst">
+    <data type="unsignedLong">
+      <param name="pattern">-?[0-9]+</param>
+      <param name="maxInclusive">18446744073709551</param>
+      <param name="minInclusive">0</param>
     </data>
   </define>
   <define name="rebootTimeoutDelay">

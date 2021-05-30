@@ -236,6 +236,9 @@ int virCgroupSetupCpuPeriodQuota(virCgroupPtr cgroup, unsigned long long period,
 int virCgroupSetCpuCfsQuota(virCgroupPtr group, long long cfs_quota);
 int virCgroupGetCpuCfsQuota(virCgroupPtr group, long long *cfs_quota);
 
+int virCgroupSetCpuCfsBurst(virCgroupPtr group, unsigned long long cfs_burst);
+int virCgroupGetCpuCfsBurst(virCgroupPtr group, unsigned long long *cfs_burst);
+
 int virCgroupGetCpuacctUsage(virCgroupPtr group, unsigned long long *usage);
 int virCgroupGetCpuacctPercpuUsage(virCgroupPtr group, char **usage);
 int virCgroupGetCpuacctStat(virCgroupPtr group, unsigned long long *user,
@@ -264,6 +267,7 @@ int virCgroupBindMount(virCgroupPtr group,
                        const char *mountopts);
 
 bool virCgroupSupportsCpuBW(virCgroupPtr cgroup);
+bool virCgroupSupportsCpuBurst(virCgroupPtr cgroup);
 
 int virCgroupSetOwner(virCgroupPtr cgroup,
                       uid_t uid,

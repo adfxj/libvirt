@@ -3763,7 +3763,7 @@ LXC (posix scheduler) : cpu_shares, vcpu_period, vcpu_quota
 
 QEMU/KVM (posix scheduler): cpu_shares, vcpu_period, vcpu_quota,
 emulator_period, emulator_quota, global_period, global_quota,
-iothread_period, iothread_quota
+global_burst, iothread_period, iothread_quota
 
 Xen (credit scheduler): weight, cap
 

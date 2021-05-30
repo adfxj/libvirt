@@ -2292,6 +2292,38 @@ virCgroupSetCpuCfsQuota(virCgroupPtr group, long long cfs_quota)
 }
 
 
+/**
+ * virCgroupSetCpuCfsBurst:
+ *
+ * @group: The cgroup to change cpu.cfs_burst_us for
+ * @cfs_burst: The max times in microseconds that cpu credits can be accrued
+ *
+ * Returns: 0 on success
+ */
+int
+virCgroupSetCpuCfsBurst(virCgroupPtr group, unsigned long long cfs_burst)
+{
+    VIR_CGROUP_BACKEND_CALL(group, VIR_CGROUP_CONTROLLER_CPU,
+                            setCpuCfsBurst, -1, cfs_burst);
+}
+
+
+/**
+ * virCgroupGetCpuCfsBurst:
+ *
+ * @group: The cgroup to get cpu.cfs_period_us for
+ * @cfs_period: Pointer to the returned cpu credit accrual limit
+ *
+ * Returns: 0 on success
+ */
+int
+virCgroupGetCpuCfsBurst(virCgroupPtr group, unsigned long long *cfs_burst)
+{
+    VIR_CGROUP_BACKEND_CALL(group, VIR_CGROUP_CONTROLLER_CPU,
+                            getCpuCfsBurst, -1, cfs_burst);
+}
+
+
 int
 virCgroupGetCpuacctPercpuUsage(virCgroupPtr group, char **usage)
 {
@@ -2691,6 +2723,22 @@ virCgroupSupportsCpuBW(virCgroupPtr cgroup)
     VIR_CGROUP_BACKEND_CALL(cgroup, VIR_CGROUP_CONTROLLER_CPU,
                             supportsCpuBW, false);
 }
+
+
+/**
+ * virCgroupSupportsCpuBurst():
+ * Check whether the host supports cpu burst feature.
+ *
+ * Return true when cpu burst is supported,
+ * false when cpu burst is not supported.
+ */
+bool
+virCgroupSupportsCpuBurst(virCgroupPtr cgroup)
+{
+    VIR_CGROUP_BACKEND_CALL(cgroup, VIR_CGROUP_CONTROLLER_CPU,
+                            supportsCpuBurst, false);
+}
+
 
 int
 virCgroupHasEmptyTasks(virCgroupPtr cgroup, int controller)
@@ -3314,6 +3362,24 @@ virCgroupSetCpuCfsQuota(virCgroupPtr group G_GNUC_UNUSED,
     return -1;
 }
 
+int
+virCgroupSetCpuCfsBurst(virCgroupPtr group G_GNUC_UNUSED,
+                        unsigned long long cfs_burst G_GNUC_UNUSED)
+{
+    virReportSystemError(ENOSYS, "%s",
+                         _("Control groups not supported on this platform"));
+    return -1;
+}
+
+int
+virCgroupGetCpuCfsBurst(virCgroupPtr group G_GNUC_UNUSED,
+                        unsigned long long *cfs_burst G_GNUC_UNUSED)
+{
+    virReportSystemError(ENOSYS, "%s",
+                             _("Control groups not supported on this platform"));
+    return -1;
+}
+
 
 int
 virCgroupRemove(virCgroupPtr group G_GNUC_UNUSED)
@@ -3428,6 +3494,14 @@ virCgroupBindMount(virCgroupPtr group G_GNUC_UNUSED,
 
 bool
 virCgroupSupportsCpuBW(virCgroupPtr cgroup G_GNUC_UNUSED)
+{
+    VIR_DEBUG("Control groups not supported on this platform");
+    return false;
+}
+
+
+bool
+virCgroupSupportsCpuBurst(virCgroupPtr cgroup G_GNUC_UNUSED)
 {
     VIR_DEBUG("Control groups not supported on this platform");
     return false;

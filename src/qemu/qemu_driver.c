@@ -8396,7 +8396,7 @@ static char *qemuDomainGetSchedulerType(virDomainPtr dom,
     /* Domain not running, thus no cgroups - return defaults */
     if (!virDomainObjIsActive(vm)) {
         if (nparams)
-            *nparams = 9;
+            *nparams = 10;
         ret = g_strdup("posix");
         goto cleanup;
     }
@@ -8408,8 +8408,13 @@ static char *qemuDomainGetSchedulerType(virDomainPtr dom,
     }
 
     if (nparams) {
-        if (virCgroupSupportsCpuBW(priv->cgroup))
-            *nparams = 9;
+        if (virCgroupSupportsCpuBW(priv->cgroup)) {
+            if (virCgroupSupportsCpuBurst(priv->cgroup)) {
+                *nparams = 10;
+            } else {
+                *nparams = 9;
+            }
+        }
         else
             *nparams = 1;
     }
@@ -9340,6 +9345,8 @@ qemuDomainSetSchedulerParametersFlags(virDomainPtr dom,
                                VIR_TYPED_PARAM_ULLONG,
                                VIR_DOMAIN_SCHEDULER_GLOBAL_QUOTA,
                                VIR_TYPED_PARAM_LLONG,
+                               VIR_DOMAIN_SCHEDULER_GLOBAL_BURST,
+                               VIR_TYPED_PARAM_ULLONG,
                                VIR_DOMAIN_SCHEDULER_EMULATOR_PERIOD,
                                VIR_TYPED_PARAM_ULLONG,
                                VIR_DOMAIN_SCHEDULER_EMULATOR_QUOTA,
@@ -9493,6 +9500,23 @@ qemuDomainSetSchedulerParametersFlags(virDomainPtr dom,
 
             if (persistentDef)
                 persistentDefCopy->cputune.global_quota = value_l;
+
+        } else if (STREQ(param->field, VIR_DOMAIN_SCHEDULER_GLOBAL_BURST)) {
+            if (def) {
+                if ((rc = virCgroupSetCpuCfsBurst(priv->cgroup, value_ul)))
+                    goto endjob;
+
+                def->cputune.global_burst = value_ul;
+
+                if (virTypedParamsAddULLong(&eventParams, &eventNparams,
+                                            &eventMaxNparams,
+                                            VIR_DOMAIN_TUNABLE_CPU_GLOBAL_BURST,
+                                            value_ul) < 0)
+                    goto endjob;
+            }
+
+            if (persistentDef)
+                persistentDefCopy->cputune.global_burst = value_ul;
 
         } else if (STREQ(param->field, VIR_DOMAIN_SCHEDULER_EMULATOR_PERIOD)) {
             SCHED_RANGE_CHECK(value_ul, VIR_DOMAIN_SCHEDULER_EMULATOR_PERIOD,
@@ -9731,6 +9755,7 @@ qemuDomainGetSchedulerParametersFlags(virDomainPtr dom,
     virDomainCputune data = {0};
     int ret = -1;
     bool cpu_bw_status = true;
+    bool cpu_burst_status = true;
     virDomainDefPtr persistentDef;
     virDomainDefPtr def;
     qemuDomainObjPrivatePtr priv;
@@ -9790,6 +9815,14 @@ qemuDomainGetSchedulerParametersFlags(virDomainPtr dom,
                 qemuGetIOThreadsBWLive(vm, &data.iothread_period,
                                        &data.iothread_quota) < 0)
                 goto cleanup;
+
+            if (virCgroupSupportsCpuBurst(priv->cgroup)) {
+                if (maxparams > 9 &&
+                    virCgroupGetCpuCfsBurst(priv->cgroup, &data.global_burst) < 0)
+                    goto cleanup;
+            } else {
+                cpu_burst_status = false;
+            }
         } else {
             cpu_bw_status = false;
         }
@@ -9817,6 +9850,10 @@ qemuDomainGetSchedulerParametersFlags(virDomainPtr dom,
 
         QEMU_SCHED_ASSIGN(iothread_period, IOTHREAD_PERIOD, ULLONG);
         QEMU_SCHED_ASSIGN(iothread_quota, IOTHREAD_QUOTA, LLONG);
+
+        if (cpu_burst_status) {
+            QEMU_SCHED_ASSIGN(global_burst, GLOBAL_BURST, ULLONG);
+        }
     }
 
 #undef QEMU_SCHED_ASSIGN

@@ -21475,6 +21475,13 @@ virDomainDefTunablesParse(virDomainDefPtr def,
         goto error;
     }
 
+    if (virXPathULongLong("string(./cputune/global_burst[1])", ctxt,
+                          &def->cputune.global_burst) < -1) {
+        virReportError(VIR_ERR_XML_ERROR, "%s",
+                       _("can't parse cputune global burst value"));
+        goto error;
+    }
+
     if (virXPathULongLong("string(./cputune/emulator_period[1])", ctxt,
                           &def->cputune.emulator_period) < -1) {
         virReportError(VIR_ERR_XML_ERROR, "%s",
@@ -29281,6 +29288,10 @@ virDomainCputuneDefFormat(virBufferPtr buf,
     if (def->cputune.global_quota)
         virBufferAsprintf(&childrenBuf, "<global_quota>%lld</global_quota>\n",
                           def->cputune.global_quota);
+
+    if (def->cputune.global_burst > 0)
+        virBufferAsprintf(&childrenBuf, "<global_burst>%llu</global_burst>\n",
+                          def->cputune.global_burst);
 
     if (def->cputune.emulator_period)
         virBufferAsprintf(&childrenBuf, "<emulator_period>%llu"

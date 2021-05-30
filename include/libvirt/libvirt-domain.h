@@ -332,6 +332,14 @@ typedef enum {
 # define VIR_DOMAIN_SCHEDULER_GLOBAL_QUOTA "global_quota"
 
 /**
+ * VIR_DOMAIN_SCHEDULER_GLOBAL_BURST:
+ *
+ * Macro represents the cpu credit accural limit in microseconds,
+ * for whole domain, when using the posix scheduler, as a llong.
+ */
+# define VIR_DOMAIN_SCHEDULER_GLOBAL_BURST "global_burst"
+
+/**
  * VIR_DOMAIN_SCHEDULER_VCPU_PERIOD:
  *
  * Macro represents the enforcement period for a quota, in microseconds,
@@ -4301,6 +4309,14 @@ typedef void (*virConnectDomainEventJobCompletedCallback)(virConnectPtr conn,
  * whole domain, when using the posix scheduler, as VIR_TYPED_PARAM_LLONG.
  */
 # define VIR_DOMAIN_TUNABLE_CPU_GLOBAL_QUOTA "cputune.global_quota"
+
+/**
+ * VIR_DOMAIN_TUNABLE_CPU_GLOBAL_BURST:
+ *
+ * Macro represents the cpu credit accural limit in microseconds, for
+ * whole domain, when using the posix scheduler, as VIR_TYPED_PARAM_LLONG.
+ */
+# define VIR_DOMAIN_TUNABLE_CPU_GLOBAL_BURST "cputune.global_burst"
 
 /**
  * VIR_DOMAIN_TUNABLE_CPU_VCPU_PERIOD:

@@ -311,8 +311,19 @@ typedef int
 (*virCgroupGetCpuCfsQuotaCB)(virCgroupPtr group,
                              long long *cfs_quota);
 
+typedef int
+(*virCgroupSetCpuCfsBurstCB)(virCgroupPtr group,
+                             unsigned long long cfs_burst);
+
+typedef int
+(*virCgroupGetCpuCfsBurstCB)(virCgroupPtr group,
+                             unsigned long long *cfs_burst);
+
 typedef bool
 (*virCgroupSupportsCpuBWCB)(virCgroupPtr cgroup);
+
+typedef bool
+(*virCgroupSupportsCpuBurstCB)(virCgroupPtr cgroup);
 
 typedef int
 (*virCgroupGetCpuacctUsageCB)(virCgroupPtr group,
@@ -421,7 +432,10 @@ struct _virCgroupBackend {
     virCgroupGetCpuCfsPeriodCB getCpuCfsPeriod;
     virCgroupSetCpuCfsQuotaCB setCpuCfsQuota;
     virCgroupGetCpuCfsQuotaCB getCpuCfsQuota;
+    virCgroupSetCpuCfsBurstCB setCpuCfsBurst;
+    virCgroupGetCpuCfsBurstCB getCpuCfsBurst;
     virCgroupSupportsCpuBWCB supportsCpuBW;
+    virCgroupSupportsCpuBurstCB supportsCpuBurst;;
 
     virCgroupGetCpuacctUsageCB getCpuacctUsage;
     virCgroupGetCpuacctPercpuUsageCB getCpuacctPercpuUsage;

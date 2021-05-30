@@ -1154,6 +1154,7 @@ qemuSetupGlobalCpuCgroup(virDomainObjPtr vm)
     qemuDomainObjPrivatePtr priv = vm->privateData;
     unsigned long long period = vm->def->cputune.global_period;
     long long quota = vm->def->cputune.global_quota;
+    unsigned long long burst = vm->def->cputune.global_burst;
     g_autofree char *mem_mask = NULL;
     virDomainNumatuneMemMode mem_mode;
 
@@ -1161,6 +1162,12 @@ qemuSetupGlobalCpuCgroup(virDomainObjPtr vm)
         !virCgroupHasController(priv->cgroup, VIR_CGROUP_CONTROLLER_CPU)) {
         virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
                        _("cgroup cpu is required for scheduler tuning"));
+        return -1;
+    }
+
+    if (burst > 0 && !virCgroupSupportsCpuBurst(priv->cgroup)) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                _("cgroup does not support cpu burst tuning"));
         return -1;
     }
 
@@ -1183,6 +1190,11 @@ qemuSetupGlobalCpuCgroup(virDomainObjPtr vm)
 
     if (period || quota) {
         if (qemuSetupCgroupVcpuBW(priv->cgroup, period, quota) < 0)
+            return -1;
+    }
+
+    if (burst > 0) {
+        if (virCgroupSetCpuCfsBurst(priv->cgroup, burst) < 0)
             return -1;
     }
 
