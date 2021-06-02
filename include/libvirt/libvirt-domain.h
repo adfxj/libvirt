@@ -340,6 +340,14 @@ typedef enum {
 # define VIR_DOMAIN_SCHEDULER_GLOBAL_BURST "global_burst"
 
 /**
+ * VIR_DOMAIN_SCHEDULER_GLOBAL_RECHARGE:
+ *
+ * Macro represents the times to be recharged in microseconds,
+ * for whole domain, when using the posix scheduler, as a ullong.
+ */
+# define VIR_DOMAIN_SCHEDULER_GLOBAL_RECHARGE "global_recharge"
+
+/**
  * VIR_DOMAIN_SCHEDULER_VCPU_PERIOD:
  *
  * Macro represents the enforcement period for a quota, in microseconds,
@@ -4317,6 +4325,14 @@ typedef void (*virConnectDomainEventJobCompletedCallback)(virConnectPtr conn,
  * whole domain, when using the posix scheduler, as VIR_TYPED_PARAM_LLONG.
  */
 # define VIR_DOMAIN_TUNABLE_CPU_GLOBAL_BURST "cputune.global_burst"
+
+/**
+ * VIR_DOMAIN_TUNABLE_CPU_GLOBAL_RECHARGE:
+ *
+ * Macro represents the times in microseconds to be recharged, for
+ * whole domain, when using the posix scheduler, as VIR_TYPED_PARAM_ULLONG.
+ */
+# define VIR_DOMAIN_TUNABLE_CPU_GLOBAL_RECHARGE "cputune.global_recharge"
 
 /**
  * VIR_DOMAIN_TUNABLE_CPU_VCPU_PERIOD:

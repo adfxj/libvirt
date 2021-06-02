@@ -319,6 +319,14 @@ typedef int
 (*virCgroupGetCpuCfsBurstCB)(virCgroupPtr group,
                              unsigned long long *cfs_burst);
 
+typedef int
+(*virCgroupSetCpuCfsRechargeCB)(virCgroupPtr group,
+                                unsigned long long cfs_recharge);
+
+typedef int
+(*virCgroupGetCpuCfsRechargeCB)(virCgroupPtr group,
+                                unsigned long long *cfs_recharge);
+
 typedef bool
 (*virCgroupSupportsCpuBWCB)(virCgroupPtr cgroup);
 
@@ -434,6 +442,8 @@ struct _virCgroupBackend {
     virCgroupGetCpuCfsQuotaCB getCpuCfsQuota;
     virCgroupSetCpuCfsBurstCB setCpuCfsBurst;
     virCgroupGetCpuCfsBurstCB getCpuCfsBurst;
+    virCgroupSetCpuCfsRechargeCB setCpuCfsRecharge;
+    virCgroupGetCpuCfsRechargeCB getCpuCfsRecharge;
     virCgroupSupportsCpuBWCB supportsCpuBW;
     virCgroupSupportsCpuBurstCB supportsCpuBurst;;
 

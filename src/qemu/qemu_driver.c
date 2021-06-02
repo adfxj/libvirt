@@ -8396,7 +8396,7 @@ static char *qemuDomainGetSchedulerType(virDomainPtr dom,
     /* Domain not running, thus no cgroups - return defaults */
     if (!virDomainObjIsActive(vm)) {
         if (nparams)
-            *nparams = 10;
+            *nparams = 11;
         ret = g_strdup("posix");
         goto cleanup;
     }
@@ -8410,7 +8410,7 @@ static char *qemuDomainGetSchedulerType(virDomainPtr dom,
     if (nparams) {
         if (virCgroupSupportsCpuBW(priv->cgroup)) {
             if (virCgroupSupportsCpuBurst(priv->cgroup)) {
-                *nparams = 10;
+                *nparams = 11;
             } else {
                 *nparams = 9;
             }
@@ -9347,6 +9347,8 @@ qemuDomainSetSchedulerParametersFlags(virDomainPtr dom,
                                VIR_TYPED_PARAM_LLONG,
                                VIR_DOMAIN_SCHEDULER_GLOBAL_BURST,
                                VIR_TYPED_PARAM_ULLONG,
+                               VIR_DOMAIN_SCHEDULER_GLOBAL_RECHARGE,
+                               VIR_TYPED_PARAM_ULLONG,
                                VIR_DOMAIN_SCHEDULER_EMULATOR_PERIOD,
                                VIR_TYPED_PARAM_ULLONG,
                                VIR_DOMAIN_SCHEDULER_EMULATOR_QUOTA,
@@ -9518,6 +9520,24 @@ qemuDomainSetSchedulerParametersFlags(virDomainPtr dom,
             if (persistentDef)
                 persistentDefCopy->cputune.global_burst = value_ul;
 
+        } else if (STREQ(param->field, VIR_DOMAIN_SCHEDULER_GLOBAL_RECHARGE)) {
+            /*
+             * Don't save recharge time into def or persistentDef, the upper
+             * layer must set it through API explicitly
+             */
+            if (def && value_ul) {
+                unsigned long long val;
+                if ((rc = virCgroupSetupCpuRecharge(priv->cgroup, value_ul, &val)))
+                    goto endjob;
+
+                def->cputune.global_recharge = val;
+
+                if (virTypedParamsAddLLong(&eventParams, &eventNparams,
+                                           &eventMaxNparams,
+                                           VIR_DOMAIN_TUNABLE_CPU_GLOBAL_RECHARGE,
+                                           val) < 0)
+                    goto endjob;
+            }
         } else if (STREQ(param->field, VIR_DOMAIN_SCHEDULER_EMULATOR_PERIOD)) {
             SCHED_RANGE_CHECK(value_ul, VIR_DOMAIN_SCHEDULER_EMULATOR_PERIOD,
                               QEMU_SCHED_MIN_PERIOD, QEMU_SCHED_MAX_PERIOD);
@@ -9820,6 +9840,10 @@ qemuDomainGetSchedulerParametersFlags(virDomainPtr dom,
                 if (maxparams > 9 &&
                     virCgroupGetCpuCfsBurst(priv->cgroup, &data.global_burst) < 0)
                     goto cleanup;
+                    
+                if (maxparams > 10 &&
+                    virCgroupGetCpuCfsRecharge(priv->cgroup, &data.global_recharge) < 0)
+                    goto cleanup;
             } else {
                 cpu_burst_status = false;
             }
@@ -9853,6 +9877,7 @@ qemuDomainGetSchedulerParametersFlags(virDomainPtr dom,
 
         if (cpu_burst_status) {
             QEMU_SCHED_ASSIGN(global_burst, GLOBAL_BURST, ULLONG);
+            QEMU_SCHED_ASSIGN(global_recharge, GLOBAL_RECHARGE, ULLONG);
         }
     }
 

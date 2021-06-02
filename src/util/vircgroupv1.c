@@ -1944,6 +1944,26 @@ virCgroupV1GetCpuCfsBurst(virCgroupPtr group,
 }
 
 
+static int
+virCgroupV1SetCpuCfsRecharge(virCgroupPtr group,
+                             unsigned long long cfs_recharge)
+{
+    return virCgroupSetValueU64(group,
+                                VIR_CGROUP_CONTROLLER_CPU,
+                                "cpu.cfs_recharge_time_us", cfs_recharge);
+}
+
+
+static int
+virCgroupV1GetCpuCfsRecharge(virCgroupPtr group,
+                             unsigned long long *cfs_recharge)
+{
+    return virCgroupGetValueU64(group,
+                                VIR_CGROUP_CONTROLLER_CPU,
+                                "cpu.cfs_recharge_time_us", cfs_recharge);
+}
+
+
 static bool
 virCgroupV1SupportsCpuBW(virCgroupPtr cgroup)
 {
@@ -2196,6 +2216,8 @@ virCgroupBackend virCgroupV1Backend = {
     .getCpuCfsQuota = virCgroupV1GetCpuCfsQuota,
     .setCpuCfsBurst = virCgroupV1SetCpuCfsBurst,
     .getCpuCfsBurst = virCgroupV1GetCpuCfsBurst,
+    .setCpuCfsRecharge = virCgroupV1SetCpuCfsRecharge,
+    .getCpuCfsRecharge = virCgroupV1GetCpuCfsRecharge,
     .supportsCpuBW = virCgroupV1SupportsCpuBW,
     .supportsCpuBurst = virCgroupV1SupportsCpuBurst,
 

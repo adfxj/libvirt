@@ -2324,6 +2324,41 @@ virCgroupGetCpuCfsBurst(virCgroupPtr group, unsigned long long *cfs_burst)
 }
 
 
+/**
+ * virCgroupSetCpuCfsRecharge:
+ *
+ * @group: The cgroup to change cpu.cfs_recharge_time for
+ * @cfs_recharge: The times in microseconds that will be set to
+ *                cpu.cfs_recharge_time_us
+ *
+ * Returns: 0 on success
+ */
+int
+virCgroupSetCpuCfsRecharge(virCgroupPtr group,
+                           unsigned long long cfs_recharge)
+{
+    VIR_CGROUP_BACKEND_CALL(group, VIR_CGROUP_CONTROLLER_CPU,
+                            setCpuCfsRecharge, -1, cfs_recharge);
+}
+
+
+/**
+ * virCgroupGetCpuCfsRecharge:
+ *
+ * @group: The cgroup to get cpu.cfs_period_us for
+ * @cfs_period: Pointer to the returned cpu.cfs_recharge_time_us
+ *
+ * Returns: 0 on success
+ */
+int
+virCgroupGetCpuCfsRecharge(virCgroupPtr group,
+                           unsigned long long *cfs_recharge)
+{
+    VIR_CGROUP_BACKEND_CALL(group, VIR_CGROUP_CONTROLLER_CPU,
+                            getCpuCfsRecharge, -1, cfs_recharge);
+}
+
+
 int
 virCgroupGetCpuacctPercpuUsage(virCgroupPtr group, char **usage)
 {
@@ -3382,6 +3417,26 @@ virCgroupGetCpuCfsBurst(virCgroupPtr group G_GNUC_UNUSED,
 
 
 int
+virCgroupSetCpuCfsRecharge(virCgroupPtr group G_GNUC_UNUSED,
+                           unsigned long long cfs_recharge G_GNUC_UNUSED)
+{
+    virReportSystemError(ENOSYS, "%s",
+                         _("Control groups not supported on this platform"));
+    return -1;
+}
+
+
+int
+virCgroupGetCpuCfsRecharge(virCgroupPtr group  G_GNUC_UNUSED,
+                           unsigned long long *cfs_recharge  G_GNUC_UNUSED)
+{
+    virReportSystemError(ENOSYS, "%s",
+                        _("Control groups not supported on this platform"));
+    return -1;
+}
+
+
+int
 virCgroupRemove(virCgroupPtr group G_GNUC_UNUSED)
 {
     virReportSystemError(ENXIO, "%s",
@@ -3762,6 +3817,20 @@ virCgroupGetCpuPeriodQuota(virCgroupPtr cgroup, unsigned long long *period,
         return -1;
 
     if (virCgroupGetCpuCfsQuota(cgroup, quota) < 0)
+        return -1;
+
+    return 0;
+}
+
+
+int
+virCgroupSetupCpuRecharge(virCgroupPtr cgroup, unsigned long long recharge,
+                          unsigned long long *realValue)
+{
+    if (virCgroupSetCpuCfsRecharge(cgroup, recharge) < 0)
+        return -1;
+
+    if (virCgroupGetCpuCfsRecharge(cgroup, realValue) < 0)
         return -1;
 
     return 0;

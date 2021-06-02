@@ -239,6 +239,12 @@ int virCgroupGetCpuCfsQuota(virCgroupPtr group, long long *cfs_quota);
 int virCgroupSetCpuCfsBurst(virCgroupPtr group, unsigned long long cfs_burst);
 int virCgroupGetCpuCfsBurst(virCgroupPtr group, unsigned long long *cfs_burst);
 
+int virCgroupSetCpuCfsRecharge(virCgroupPtr group, unsigned long long cfs_recharge);
+int virCgroupGetCpuCfsRecharge(virCgroupPtr group, unsigned long long *cfs_recharge);
+int virCgroupSetupCpuRecharge(virCgroupPtr cgroup, unsigned long long recharge,
+                              unsigned long long *realValue);
+int virCgroupGetCpuRecharge(virCgroupPtr cgroup, unsigned long long *recharge);
+
 int virCgroupGetCpuacctUsage(virCgroupPtr group, unsigned long long *usage);
 int virCgroupGetCpuacctPercpuUsage(virCgroupPtr group, char **usage);
 int virCgroupGetCpuacctStat(virCgroupPtr group, unsigned long long *user,
