@@ -245,6 +245,9 @@ int virCgroupSetupCpuRecharge(virCgroupPtr cgroup, unsigned long long recharge,
                               unsigned long long *realValue);
 int virCgroupGetCpuRecharge(virCgroupPtr cgroup, unsigned long long *recharge);
 
+int virCgroupGetCpuCfsRemainTime(virCgroupPtr group,
+                                 unsigned long long *remain_time_us);
+
 int virCgroupGetCpuacctUsage(virCgroupPtr group, unsigned long long *usage);
 int virCgroupGetCpuacctPercpuUsage(virCgroupPtr group, char **usage);
 int virCgroupGetCpuacctStat(virCgroupPtr group, unsigned long long *user,

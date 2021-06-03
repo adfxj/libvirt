@@ -1774,6 +1774,7 @@ virCgroupGetCpuCfsBurst;
 virCgroupGetCpuCfsPeriod;
 virCgroupGetCpuCfsQuota;
 virCgroupGetCpuCfsRecharge;
+virCgroupGetCpuCfsRemainTime;
 virCgroupGetCpuPeriodQuota;
 virCgroupGetCpusetCpus;
 virCgroupGetCpusetMemoryMigrate;

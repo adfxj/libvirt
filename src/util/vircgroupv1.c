@@ -1964,6 +1964,16 @@ virCgroupV1GetCpuCfsRecharge(virCgroupPtr group,
 }
 
 
+static int
+virCgroupV1GetCpuCfsRemainTime(virCgroupPtr group,
+                               unsigned long long *cfs_remain_time)
+{
+    return virCgroupGetValueU64(group,
+                                VIR_CGROUP_CONTROLLER_CPU,
+                                "cpu.cfs_remain_time_us", cfs_remain_time);
+}
+
+
 static bool
 virCgroupV1SupportsCpuBW(virCgroupPtr cgroup)
 {
@@ -2218,6 +2228,7 @@ virCgroupBackend virCgroupV1Backend = {
     .getCpuCfsBurst = virCgroupV1GetCpuCfsBurst,
     .setCpuCfsRecharge = virCgroupV1SetCpuCfsRecharge,
     .getCpuCfsRecharge = virCgroupV1GetCpuCfsRecharge,
+    .getCpuCfsRemainTime = virCgroupV1GetCpuCfsRemainTime,
     .supportsCpuBW = virCgroupV1SupportsCpuBW,
     .supportsCpuBurst = virCgroupV1SupportsCpuBurst,
 

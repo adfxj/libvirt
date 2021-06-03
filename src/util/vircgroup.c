@@ -2359,6 +2359,23 @@ virCgroupGetCpuCfsRecharge(virCgroupPtr group,
 }
 
 
+/**
+ * virCgroupGetCpuCfsRemainTime:
+ *
+ * @group: The cgroup to get cpu.cfs_period_us for
+ * @cfs_period: Pointer to the returned cpu.cfs_remain_time_us
+ *
+ * Returns: 0 on success
+ */
+int
+virCgroupGetCpuCfsRemainTime(virCgroupPtr group,
+                             unsigned long long *remain_time_us)
+{
+    VIR_CGROUP_BACKEND_CALL(group, VIR_CGROUP_CONTROLLER_CPU,
+                            getCpuCfsRemainTime, -1, remain_time_us);
+}
+
+
 int
 virCgroupGetCpuacctPercpuUsage(virCgroupPtr group, char **usage)
 {
@@ -3435,6 +3452,14 @@ virCgroupGetCpuCfsRecharge(virCgroupPtr group  G_GNUC_UNUSED,
     return -1;
 }
 
+int
+virCgroupGetCpuCfsRemainTime(virCgroupPtr group,
+                             unsigned long long *remain_time_us)
+{
+    virReportSystemError(ENOSYS, "%s",
+                        _("Control groups not supported on this platform"));
+    return -1;
+}
 
 int
 virCgroupRemove(virCgroupPtr group G_GNUC_UNUSED)

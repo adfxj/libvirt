@@ -8396,7 +8396,7 @@ static char *qemuDomainGetSchedulerType(virDomainPtr dom,
     /* Domain not running, thus no cgroups - return defaults */
     if (!virDomainObjIsActive(vm)) {
         if (nparams)
-            *nparams = 11;
+            *nparams = 12;
         ret = g_strdup("posix");
         goto cleanup;
     }
@@ -8410,7 +8410,7 @@ static char *qemuDomainGetSchedulerType(virDomainPtr dom,
     if (nparams) {
         if (virCgroupSupportsCpuBW(priv->cgroup)) {
             if (virCgroupSupportsCpuBurst(priv->cgroup)) {
-                *nparams = 11;
+                *nparams = 12;
             } else {
                 *nparams = 9;
             }
@@ -9844,6 +9844,10 @@ qemuDomainGetSchedulerParametersFlags(virDomainPtr dom,
                 if (maxparams > 10 &&
                     virCgroupGetCpuCfsRecharge(priv->cgroup, &data.global_recharge) < 0)
                     goto cleanup;
+
+                if (maxparams > 11 &&
+                    virCgroupGetCpuCfsRemainTime(priv->cgroup, &data.global_remain_time) < 0)
+                    goto cleanup;
             } else {
                 cpu_burst_status = false;
             }
@@ -9878,6 +9882,7 @@ qemuDomainGetSchedulerParametersFlags(virDomainPtr dom,
         if (cpu_burst_status) {
             QEMU_SCHED_ASSIGN(global_burst, GLOBAL_BURST, ULLONG);
             QEMU_SCHED_ASSIGN(global_recharge, GLOBAL_RECHARGE, ULLONG);
+            QEMU_SCHED_ASSIGN(global_remain_time, GLOBAL_REMAIN_TIME, ULLONG);
         }
     }
 
