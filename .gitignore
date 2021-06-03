@@ -21,3 +21,5 @@ tags
 # clangd related ignores
 .clangd
 compile_commands.json
+
+local-build/
