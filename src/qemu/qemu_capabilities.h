@@ -585,6 +585,9 @@ typedef enum { /* virQEMUCapsFlags grouping marker for syntax-check */
     QEMU_CAPS_NETDEV_VHOST_VDPA, /* -netdev vhost-vdpa*/
     QEMU_CAPS_WERROR_RETRY, /* werror/rerror=retry, retry_interval/retry_timeout */
 
+    /* 609 new dev */
+    QEMU_CAPS_BLOCKDEV_MIRROR, /* -support blockcopy blockdev-mirror */
+
     QEMU_CAPS_LAST /* this must always be the last item */
 } virQEMUCapsFlags;
 

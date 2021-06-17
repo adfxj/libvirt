@@ -2571,6 +2571,16 @@ qemuBlockStorageSourceCreateGeneric(virDomainObjPtr vm,
     if (!(job = qemuBlockJobNewCreate(vm, src, chain, storageCreate)))
         return -1;
 
+    /* For qemu2.12 support rbd hot migrate by blockcopy:
+     * If the asyncJob type is QEMU_ASYNC_JOB_NONE and support
+     * QEMU_CAPS_BLOCKDEV_MIRROR, should set the job flag(blockdev_mirror)
+     * to indicate this work flow will use blockdev-mirror and the related event might
+     * be processed by new blockjob event process interface
+     */
+     if ((asyncJob == QEMU_ASYNC_JOB_NONE) &&
+        virQEMUCapsGet(priv->qemuCaps, QEMU_CAPS_BLOCKDEV_MIRROR))
+        job->blockdev_mirror = true;
+
     qemuBlockJobSyncBegin(job);
 
     if (qemuDomainObjEnterMonitorAsync(priv->driver, vm, asyncJob) < 0)

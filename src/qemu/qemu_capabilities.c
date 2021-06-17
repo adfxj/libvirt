@@ -604,6 +604,9 @@ VIR_ENUM_IMPL(virQEMUCaps,
               "block-export-add",
               "netdev.vhost-vdpa",
               "virtio-blk-pci.retry_timeout",
+
+              /* 609 new dev */
+              "blockdev-mirror",
     );
 
 
@@ -5263,6 +5266,11 @@ virQEMUCapsInitProcessCaps(virQEMUCapsPtr qemuCaps)
         virQEMUCapsGet(qemuCaps, QEMU_CAPS_SCSI_DISK_DEVICE_ID) &&
         virQEMUCapsGet(qemuCaps, QEMU_CAPS_SAVEVM_MONITOR_NODES))
         virQEMUCapsSet(qemuCaps, QEMU_CAPS_BLOCKDEV);
+
+    /* To support blockcopy blockdev-mirror which qemu version greater than or
+     * equal to 2.12 */
+     if (qemuCaps->version >= 2012000)
+        virQEMUCapsSet(qemuCaps, QEMU_CAPS_BLOCKDEV_MIRROR);
 
     virQEMUCapsInitProcessCapsInterlock(qemuCaps);
 }

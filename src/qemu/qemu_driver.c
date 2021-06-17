@@ -14941,12 +14941,6 @@ qemuDomainBlockJobAbort(virDomainPtr dom,
     }
 
  endjob:
-     /* for support qemu2.12 rbd disk hot migrate with blockcopy command */
-    if (vm->support_rbd_blockcopy) {
-        VIR_WARN("clean up vm support_rbd_blockcopy flag");
-        vm->support_rbd_blockcopy = false;
-    }
-
     if (job && !async)
         qemuBlockJobSyncEnd(vm, job, QEMU_ASYNC_JOB_NONE);
     qemuDomainObjEndJob(driver, vm);
@@ -15266,6 +15260,7 @@ qemuDomainBlockCopyCommon(virDomainObjPtr vm,
     qemuBlockJobDataPtr job = NULL;
     g_autoptr(virStorageSource) mirror = mirrorsrc;
     bool blockdev = virQEMUCapsGet(priv->qemuCaps, QEMU_CAPS_BLOCKDEV);
+    bool blockdev_mirror = virQEMUCapsGet(priv->qemuCaps, QEMU_CAPS_BLOCKDEV_MIRROR);
     bool supports_create = false;
     bool supports_access = false;
     bool supports_detect = false;
@@ -15351,7 +15346,8 @@ qemuDomainBlockCopyCommon(virDomainObjPtr vm,
 
     /* qemu2.12 will suport rbd hot migrate so need ignore below restrict */
     /* Prepare the destination file.  */
-    if (!blockdev && !vm->support_rbd_blockcopy &&
+    if (!blockdev &&
+        !blockdev_mirror &&
         !virStorageSourceIsLocalStorage(mirror)) {
         virReportError(VIR_ERR_ARGUMENT_UNSUPPORTED, "%s",
                        _("non-file destination not supported yet"));
@@ -15431,7 +15427,7 @@ qemuDomainBlockCopyCommon(virDomainObjPtr vm,
 
     /* we must initialize XML-provided chain prior to detecting to keep semantics
      * with VM startup */
-    if (blockdev || vm->support_rbd_blockcopy) {
+    if (blockdev || blockdev_mirror) {
         /* For suport rbd hot migration with qemu2.12 */
         for (n = mirror; virStorageSourceIsBacking(n); n = n->backingStore) {
             if (qemuDomainPrepareStorageSourceBlockdev(disk, n, priv, cfg) < 0)
@@ -15451,7 +15447,7 @@ qemuDomainBlockCopyCommon(virDomainObjPtr vm,
         goto endjob;
     need_revoke = true;
 
-    if (blockdev || vm->support_rbd_blockcopy) {
+    if (blockdev || blockdev_mirror) {
         if (mirror_reuse) {
             /* oVirt depended on late-backing-chain-opening semantics the old
              * qemu command had to copy the backing chain data while the top
@@ -15525,7 +15521,7 @@ qemuDomainBlockCopyCommon(virDomainObjPtr vm,
     /* Actually start the mirroring */
     qemuDomainObjEnterMonitor(driver, vm);
 
-    if (blockdev || vm->support_rbd_blockcopy) {
+    if (blockdev || blockdev_mirror) {
         ret = qemuMonitorBlockdevMirror(priv->mon, job->name, true,
                                         qemuDomainDiskGetTopNodename(disk),
                                         mirror->nodeformat, bandwidth,
@@ -15663,7 +15659,6 @@ qemuDomainBlockCopy(virDomainPtr dom, const char *disk, const char *destxml,
     virDomainDiskDefPtr diskdef = NULL;
     virStorageSourcePtr dest = NULL;
     size_t i;
-    qemuDomainObjPrivatePtr priv;
 
     virCheckFlags(VIR_DOMAIN_BLOCK_COPY_SHALLOW |
                   VIR_DOMAIN_BLOCK_COPY_REUSE_EXT |
@@ -15720,14 +15715,6 @@ qemuDomainBlockCopy(virDomainPtr dom, const char *disk, const char *destxml,
         goto cleanup;
 
     dest = g_steal_pointer(&diskdef->src);
-
-    /* for support qemu2.12 rbd disk hot migrate with blockcopy command */
-    priv = vm->privateData;
-    if (priv && (!virQEMUCapsGet(priv->qemuCaps, QEMU_CAPS_BLOCKDEV))
-        && (VIR_STORAGE_NET_PROTOCOL_RBD == dest->protocol)) {
-        VIR_WARN("Set support_rbd_blockcopy flag which indicate that support rbd hot migrate");
-        vm->support_rbd_blockcopy = true;
-    }
 
     ret = qemuDomainBlockCopyCommon(vm, dom->conn, disk, dest, bandwidth,
                                     granularity, buf_size, flags, false);

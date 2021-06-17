@@ -943,11 +943,8 @@ qemuProcessHandleBlockJob(qemuMonitorPtr mon G_GNUC_UNUSED,
 
     priv = vm->privateData;
 
-    /* with QEMU_CAPS_BLOCKDEV or libvirt6.9 with qemu2.12 suporting rbd hot migration
-     * we handle block job events via JOB_STATUS_CHANGE
-     */
-    if (virQEMUCapsGet(priv->qemuCaps, QEMU_CAPS_BLOCKDEV) ||
-        vm->support_rbd_blockcopy)
+    /* with QEMU_CAPS_BLOCKDEV we handle block job events via JOB_STATUS_CHANGE */
+    if (virQEMUCapsGet(priv->qemuCaps, QEMU_CAPS_BLOCKDEV))
         goto cleanup;
 
     VIR_DEBUG("Block job for device %s (domain: %p,%s) type %d status %d",
@@ -957,6 +954,12 @@ qemuProcessHandleBlockJob(qemuMonitorPtr mon G_GNUC_UNUSED,
         goto cleanup;
 
     job = qemuBlockJobDiskGetJob(disk);
+
+    /* libvirt6.9 with qemu2.12 suporting rbd hot migration
+     * we handle block job events via JOB_STATUS_CHANGE
+     */
+    if (job->blockdev_mirror)
+        goto cleanup;
 
     if (job && job->synchronous) {
         /* We have a SYNC API waiting for this event, dispatch it back */
@@ -1010,12 +1013,12 @@ qemuProcessHandleJobStatusChange(qemuMonitorPtr mon G_GNUC_UNUSED,
               jobname, vm, vm->def->name,
               qemuMonitorJobStatusTypeToString(status), status);
 
-    /* libvirt6.9 and qeumu2.12 support rbd hot migration by using blockcopy
-     * command need to handle job status change event,
+    /* libvirt6.9 with qeumu2.12 support rbd hot migration by using blockcopy
+     * command so need to handle job status change event,
      * if not do so, blocck job might hangup.
      */
     if (!virQEMUCapsGet(priv->qemuCaps, QEMU_CAPS_BLOCKDEV) &&
-        !vm->support_rbd_blockcopy) {
+        !virQEMUCapsGet(priv->qemuCaps, QEMU_CAPS_BLOCKDEV_MIRROR)) {
         VIR_DEBUG("job '%s' handled by old blockjob handler", jobname);
         goto cleanup;
     }
@@ -1027,6 +1030,10 @@ qemuProcessHandleJobStatusChange(qemuMonitorPtr mon G_GNUC_UNUSED,
         VIR_DEBUG("job '%s' not registered", jobname);
         goto cleanup;
     }
+
+    /* job with blockde_mirror flag will handle block job events by this interface */
+    if (!job->blockdev_mirror)
+        goto cleanup;
 
     job->newstate = jobnewstate;
 
@@ -7899,7 +7906,6 @@ void qemuProcessStop(virQEMUDriverPtr driver,
 
     vm->taint = 0;
     vm->pid = -1;
-    vm->support_rbd_blockcopy = false;
     virDomainObjSetState(vm, VIR_DOMAIN_SHUTOFF, reason);
     for (i = 0; i < vm->def->niothreadids; i++)
         vm->def->iothreadids[i]->thread_id = 0;

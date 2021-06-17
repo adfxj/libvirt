@@ -151,6 +151,7 @@ struct _qemuBlockJobData {
 
     bool invalidData; /* the job data (except name) is not valid */
     bool reconnected; /* internal field for tracking whether job is live after reconnect to qemu */
+    bool blockdev_mirror; /* job use blockdev-mirror for qemu2.12 rbd hot migrate flag */
 };
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(qemuBlockJobData, virObjectUnref);
 

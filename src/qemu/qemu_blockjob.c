@@ -131,6 +131,7 @@ qemuBlockJobDataNew(qemuBlockJobType type,
     job->state = QEMU_BLOCKJOB_STATE_NEW;
     job->newstate = -1;
     job->type = type;
+    job->blockdev_mirror = false;
 
     return g_steal_pointer(&job);
 }
@@ -377,6 +378,10 @@ qemuBlockJobDiskNewCopy(virDomainObjPtr vm,
         job->data.copy.shallownew = true;
 
     job->jobflags = jobflags;
+
+    /*Set a flag for qemu2.12 support rbd hot migrate with blockdev-mirror */
+    if (virQEMUCapsGet(priv->qemuCaps, QEMU_CAPS_BLOCKDEV_MIRROR))
+        job->blockdev_mirror = true;
 
     if (qemuBlockJobRegister(job, vm, disk, true) < 0)
         return NULL;
@@ -781,8 +786,7 @@ qemuBlockJobEventProcessLegacy(virQEMUDriverPtr driver,
 {
     virDomainDiskDefPtr disk = job->disk;
 
-    if(disk)
-        VIR_DEBUG("disk=%s, mirrorState=%s, type=%d, state=%d, newstate=%d",
+    VIR_DEBUG("disk=%s, mirrorState=%s, type=%d, state=%d, newstate=%d",
               disk->dst,
               NULLSTR(virDomainDiskMirrorStateTypeToString(disk->mirrorState)),
               job->type,
@@ -805,16 +809,12 @@ qemuBlockJobEventProcessLegacy(virQEMUDriverPtr driver,
         break;
 
     case VIR_DOMAIN_BLOCK_JOB_READY:
-        if(!disk)
-            break;
         disk->mirrorState = VIR_DOMAIN_DISK_MIRROR_STATE_READY;
         qemuDomainSaveStatus(vm);
         break;
 
     case VIR_DOMAIN_BLOCK_JOB_FAILED:
     case VIR_DOMAIN_BLOCK_JOB_CANCELED:
-        if(!disk)
-            break;
         if (disk->mirror) {
             virDomainLockImageDetach(driver->lockManager, vm, disk->mirror);
 
@@ -1742,7 +1742,8 @@ qemuBlockJobUpdate(virDomainObjPtr vm,
         return;
 
     if (virQEMUCapsGet(priv->qemuCaps, QEMU_CAPS_BLOCKDEV) ||
-        vm->support_rbd_blockcopy)
+        (virQEMUCapsGet(priv->qemuCaps, QEMU_CAPS_BLOCKDEV_MIRROR) &&
+        job->blockdev_mirror))
         qemuBlockJobEventProcess(priv->driver, vm, job, asyncJob);
     else
         qemuBlockJobEventProcessLegacy(priv->driver, vm, job, asyncJob);
