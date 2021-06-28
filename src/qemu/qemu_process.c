@@ -7473,6 +7473,56 @@ qemuProcessCreatePretendCmdBuild(virQEMUDriverPtr driver,
 }
 
 
+static int
+qemuProcessReportCpuCredit(virDomainObjPtr vm)
+{
+    virObjectEventPtr event;
+    virTypedParameterPtr eventParams = NULL;
+    int eventNparams = 0;
+    int eventMaxparams = 0;
+    qemuDomainObjPrivatePtr priv = vm->privateData;
+    unsigned long long burst;
+    unsigned long long remain_time;
+
+    if (!priv->cgroup ||
+        !virCgroupHasController(priv->cgroup, VIR_CGROUP_CONTROLLER_CPU) ||
+        !virCgroupSupportsCpuBurst(priv->cgroup)) {
+        return 0;
+    }
+
+    if (virCgroupGetCpuBurstRemainTime(priv->cgroup,
+                                       &burst, &remain_time) < 0) {
+        VIR_WARN("Failed to get cpu credit info of VM '%s'", vm->def->name);
+        return -1;
+    }
+
+    if (burst == 0) {
+        return 0;
+    }
+
+    if (virTypedParamsAddULLong(&eventParams, &eventNparams,
+                                &eventMaxparams,
+                                VIR_DOMAIN_TUNABLE_CPU_GLOBAL_BURST,
+                                burst) < 0) {
+        goto cleanup;
+    }
+
+    if (virTypedParamsAddULLong(&eventParams, &eventNparams,
+                                &eventMaxparams,
+                                VIR_DOMAIN_TUNABLE_CPU_GLOBAL_REMAIN_TIME,
+                                remain_time) < 0) {
+        goto cleanup;
+    }
+    event = virDomainEventTunableNewFromObj(vm, eventParams, eventNparams);
+    virObjectEventStateQueue(priv->driver->domainEventState, event);
+
+    return 0;
+cleanup:
+    virTypedParamsFree(eventParams, eventNparams);
+    return -1;
+}
+
+
 int
 qemuProcessKill(virDomainObjPtr vm, unsigned int flags)
 {
@@ -7486,6 +7536,9 @@ qemuProcessKill(virDomainObjPtr vm, unsigned int flags)
             return 0;
         }
     }
+
+    /* Report cpu burst and remain_time before process get killed */
+    qemuProcessReportCpuCredit(vm);
 
     if (flags & VIR_QEMU_PROCESS_KILL_NOWAIT) {
         virProcessKill(vm->pid,
