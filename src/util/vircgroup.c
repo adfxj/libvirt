@@ -3860,3 +3860,17 @@ virCgroupSetupCpuRecharge(virCgroupPtr cgroup, unsigned long long recharge,
 
     return 0;
 }
+
+
+int
+virCgroupGetCpuBurstRemainTime(virCgroupPtr cgroup, unsigned long long *burst,
+                               unsigned long long *remain_time)
+{
+    if (virCgroupGetCpuCfsBurst(cgroup, burst) < 0)
+        return -1;
+
+    if (virCgroupGetCpuCfsRemainTime(cgroup, remain_time) < 0)
+        return -1;
+
+    return 0;
+}

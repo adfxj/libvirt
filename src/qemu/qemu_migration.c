@@ -4508,22 +4508,15 @@ qemuMigrationCpuCreditHandover(virDomainPtr ddom,
         return 0;
     }
 
-    if (virCgroupGetCpuCfsBurst(priv->cgroup, &burst) < 0) {
-        VIR_WARN("Cannot get cpu burst parameter");
+    if (virCgroupGetCpuBurstRemainTime(priv->cgroup, &burst, &remain_time) < 0) {
+        VIR_WARN("Cannot get cpu credits of domain %s", ddom->name);
         return -1;
     }
-
     if (burst == 0) {
         return 0;
     }
 
-    if (virCgroupGetCpuCfsRemainTime(priv->cgroup, &remain_time) < 0) {
-        VIR_WARN("Cannot get cpu remain_time parameter");
-        return -1;
-    }
-
     qemuDomainObjEnterRemote(vm);
-
     ret_val = qemuMigrationSetCpuCredit(ddom, burst, remain_time);
     ignore_value(qemuDomainObjExitRemote(vm, false));
     if (ret_val < 0) {

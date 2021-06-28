@@ -247,6 +247,8 @@ int virCgroupGetCpuRecharge(virCgroupPtr cgroup, unsigned long long *recharge);
 
 int virCgroupGetCpuCfsRemainTime(virCgroupPtr group,
                                  unsigned long long *remain_time_us);
+int virCgroupGetCpuBurstRemainTime(virCgroupPtr cgroup, unsigned long long *burst,
+                                   unsigned long long *remain_time);
 
 int virCgroupGetCpuacctUsage(virCgroupPtr group, unsigned long long *usage);
 int virCgroupGetCpuacctPercpuUsage(virCgroupPtr group, char **usage);

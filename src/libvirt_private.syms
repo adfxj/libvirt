@@ -1770,6 +1770,7 @@ virCgroupGetBlkioWeight;
 virCgroupGetCpuacctPercpuUsage;
 virCgroupGetCpuacctStat;
 virCgroupGetCpuacctUsage;
+virCgroupGetCpuBurstRemainTime;
 virCgroupGetCpuCfsBurst;
 virCgroupGetCpuCfsPeriod;
 virCgroupGetCpuCfsQuota;
