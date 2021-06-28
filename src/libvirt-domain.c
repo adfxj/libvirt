@@ -2921,6 +2921,101 @@ virDomainMigrateVersion2(virDomainPtr domain,
 }
 
 
+static int virDomainGetCpuCredit(virDomainPtr domain,
+                                 unsigned long long *burst,
+                                 unsigned long long *remain_time)
+{
+    char *schedulertype;
+    virTypedParameterPtr params = NULL;
+    int nparams = 0;
+    size_t i;
+    int ret = -1;
+
+    *burst = 0;
+    *remain_time = 0;
+
+     schedulertype = virDomainGetSchedulerType(domain, &nparams);
+     if (!schedulertype) {
+         VIR_WARN("Unknown Scheduler");
+         return -1;
+     }
+     VIR_FREE(schedulertype);
+     if (nparams == 0) {
+         return 0;
+     }
+
+     params = g_new0(virTypedParameter, nparams);
+     memset(params, 0, sizeof(*params) * nparams);
+     if (virDomainGetSchedulerParametersFlags(domain, params, &nparams,
+                                              VIR_DOMAIN_AFFECT_LIVE) < 0) {
+         VIR_WARN("Failed to get scheduler parameter");
+         goto cleanup;
+     }
+
+     for (i = 0; i < nparams; i++) {
+         if (STREQ(params[i].field, VIR_DOMAIN_SCHEDULER_GLOBAL_BURST)) {
+             *burst = params[i].value.ul;
+         } else if (STREQ(params[i].field,
+                    VIR_DOMAIN_SCHEDULER_GLOBAL_REMAIN_TIME)) {
+             *remain_time = params[i].value.ul;
+         }
+     }
+    ret = 0;
+
+cleanup:
+    virTypedParamsFree(params, nparams);
+    return ret;
+}
+
+
+static int
+virDomainMigrateCpuCreditHandover(virDomainPtr domain,
+                                  virDomainPtr ddomain)
+{
+    unsigned long long burst;
+    unsigned long long remain_time;
+    virTypedParameterPtr params = NULL;
+    int nparams = 0;
+    int maxparams = 0;
+    int ret = -1;
+
+    if (virDomainGetCpuCredit(domain, &burst, &remain_time) < 0 ||
+        burst == 0) {
+        return 0;
+    }
+
+    /*
+     * at first we reset the remaining time by set cpu.globle_busrt parameter,
+     * then recharge the remaining time queried form source domain.
+     */
+    if (virTypedParamsAddULLong(&params, &nparams, &maxparams,
+                                VIR_DOMAIN_SCHEDULER_GLOBAL_BURST,
+                                burst) < 0) {
+        goto cleanup;
+    }
+
+    if (remain_time > 0) {
+        if (virTypedParamsAddULLong(&params, &nparams, &maxparams,
+                                    VIR_DOMAIN_SCHEDULER_GLOBAL_RECHARGE,
+                                    remain_time) < 0) {
+            goto cleanup;
+        }
+    }
+
+    if (virDomainSetSchedulerParametersFlags(ddomain, params, nparams,
+                                             VIR_DOMAIN_AFFECT_LIVE) < 0) {
+        VIR_WARN("Failed to set CPU tunnable parameters for global_burst and "
+                 "global_recharge_time for domain %s", ddomain->name);
+        goto cleanup;
+    }
+
+    ret = 0;
+cleanup:
+    virTypedParamsFree(params, nparams);
+    return ret;
+}
+
+
 /*
  * Sequence v3:
  *
@@ -3186,6 +3281,13 @@ virDomainMigrateVersion3Full(virDomainPtr domain,
                     virFreeError(orig_err);
                     orig_err = NULL;
                 }
+            }
+        }
+    } else {
+        if (ddomain && !(flags & VIR_MIGRATE_OFFLINE)) {
+            if (virDomainMigrateCpuCreditHandover(domain, ddomain) < 0) {
+                VIR_ERROR("Failed to hand over CPU credits for domain '%s'",
+                           domain->name);
             }
         }
     }

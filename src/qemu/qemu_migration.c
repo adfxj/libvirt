@@ -4459,6 +4459,81 @@ qemuMigrationSrcPerformPeer2Peer2(virQEMUDriverPtr driver,
 }
 
 
+static int
+qemuMigrationSetCpuCredit(virDomainPtr dom,
+                          unsigned long long burst,
+                          unsigned long long recharge)
+{
+    virTypedParameterPtr params = NULL;
+    int nparams = 0;
+    int maxparams = 0;
+    int ret = -1;
+
+    if (virTypedParamsAddULLong(&params, &nparams, &maxparams,
+                                VIR_DOMAIN_SCHEDULER_GLOBAL_BURST,
+                                burst) < 0) {
+        goto cleanup;
+    }
+    if (recharge > 0) {
+        if (virTypedParamsAddULLong(&params, &nparams, &maxparams,
+                                    VIR_DOMAIN_SCHEDULER_GLOBAL_RECHARGE,
+                                    recharge) < 0) {
+            goto cleanup;
+        }
+    }
+
+    if (virDomainSetSchedulerParametersFlags(dom, params, nparams,
+                                             VIR_DOMAIN_AFFECT_LIVE) < 0) {
+        goto cleanup;
+    }
+    ret = 0;
+
+cleanup:
+    virTypedParamsFree(params, nparams);
+    return ret;
+}
+
+
+static int
+qemuMigrationCpuCreditHandover(virDomainPtr ddom,
+                               virDomainObjPtr vm)
+{
+    int ret_val = -1;
+    unsigned long long burst = 0;
+    unsigned long long remain_time = 0;
+    qemuDomainObjPrivatePtr priv = vm->privateData;
+
+    if (!virCgroupHasController(priv->cgroup, VIR_CGROUP_CONTROLLER_CPU) ||
+        !virCgroupSupportsCpuBurst(priv->cgroup)) {
+        return 0;
+    }
+
+    if (virCgroupGetCpuCfsBurst(priv->cgroup, &burst) < 0) {
+        VIR_WARN("Cannot get cpu burst parameter");
+        return -1;
+    }
+
+    if (burst == 0) {
+        return 0;
+    }
+
+    if (virCgroupGetCpuCfsRemainTime(priv->cgroup, &remain_time) < 0) {
+        VIR_WARN("Cannot get cpu remain_time parameter");
+        return -1;
+    }
+
+    qemuDomainObjEnterRemote(vm);
+
+    ret_val = qemuMigrationSetCpuCredit(ddom, burst, remain_time);
+    ignore_value(qemuDomainObjExitRemote(vm, false));
+    if (ret_val < 0) {
+        VIR_ERROR("Failed to set cpu.burst and remain_time parameters");
+    }
+
+    return ret_val;
+}
+
+
 /* This is essentially a re-impl of virDomainMigrateVersion3
  * from libvirt.c, but running in source libvirtd context,
  * instead of client app context & also adding in tunnel
@@ -4753,6 +4828,13 @@ qemuMigrationSrcPerformPeer2Peer3(virQEMUDriverPtr driver,
                     virFreeError(orig_err);
                     orig_err = NULL;
                 }
+            }
+        }
+    } else {
+        if (ddomain && !offline) {
+            if (qemuMigrationCpuCreditHandover(ddomain, vm) < 0) {
+                VIR_ERROR("Failed to hand over cpu credits for domain '%s'",
+                           vm->def->name);
             }
         }
     }
