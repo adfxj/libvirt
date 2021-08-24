@@ -121,6 +121,8 @@ struct _qemuMigrationCookie {
     unsigned char uuid[VIR_UUID_BUFLEN];
     char *name;
 
+    char jobuuidstr[VIR_UUID_STRING_BUFLEN];
+
     /* If (flags & QEMU_MIGRATION_COOKIE_LOCKSTATE) */
     char *lockState;
     char *lockDriver;

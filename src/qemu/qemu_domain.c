@@ -11094,3 +11094,40 @@ qemuDomainInterfaceSetDefaultQDisc(virQEMUDriverPtr driver,
 
     return 0;
 }
+
+
+int
+qemuDomainSetMigrationJobUUIDStr(virDomainObjPtr vm, const char *uuidstr)
+{
+    qemuDomainObjPrivatePtr priv = vm->privateData;
+    qemuDomainJobPrivatePtr jobPriv = priv->job.privateData;
+
+    return virStrcpyStatic(jobPriv->uuidstr, uuidstr);
+}
+
+
+int
+qemuDomainCreateMigrationJobUUIDStr(virDomainObjPtr vm)
+{
+    qemuDomainObjPrivatePtr priv = vm->privateData;
+    qemuDomainJobPrivatePtr jobPriv = priv->job.privateData;
+    unsigned char uuid[VIR_UUID_BUFLEN];
+
+    if (virUUIDGenerate(uuid) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "%s", _("Failed to generate uuid for migration job"));
+        return -1;
+    }
+    virUUIDFormat(uuid, jobPriv->uuidstr);
+    return 0;
+}
+
+
+const char *
+qemuDomainGetMigrationJobUUIDStr(virDomainObjPtr vm)
+{
+    qemuDomainObjPrivatePtr priv = vm->privateData;
+    qemuDomainJobPrivatePtr jobPriv = priv->job.privateData;
+
+    return jobPriv->uuidstr;
+}

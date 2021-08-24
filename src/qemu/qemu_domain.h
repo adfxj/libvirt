@@ -495,6 +495,7 @@ struct _qemuDomainJobPrivate {
     bool spiceMigrated;                 /* spice migration completed */
     bool dumpCompleted;                 /* dump completed */
     qemuMigrationParamsPtr migParams;
+    char uuidstr[VIR_UUID_STRING_BUFLEN];
 };
 
 int qemuDomainObjStartWorker(virDomainObjPtr dom);
@@ -1050,3 +1051,14 @@ qemuDomainFileWrapperFDClose(virDomainObjPtr vm,
 int
 qemuDomainInterfaceSetDefaultQDisc(virQEMUDriverPtr driver,
                                    virDomainNetDefPtr net);
+
+
+int
+qemuDomainSetMigrationJobUUIDStr(virDomainObjPtr vm,
+                                 const char *uuidstr);
+
+int
+qemuDomainCreateMigrationJobUUIDStr(virDomainObjPtr vm);
+
+const char *
+qemuDomainGetMigrationJobUUIDStr(virDomainObjPtr vm);

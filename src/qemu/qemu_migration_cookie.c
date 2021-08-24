@@ -777,6 +777,7 @@ qemuMigrationCookieXMLFormat(virQEMUDriverPtr driver,
     virBufferAsprintf(buf, "<uuid>%s</uuid>\n", uuidstr);
     virBufferEscapeString(buf, "<hostname>%s</hostname>\n", mig->localHostname);
     virBufferAsprintf(buf, "<hostuuid>%s</hostuuid>\n", hostuuidstr);
+    virBufferAsprintf(buf, "<jobuuid>%s</jobuuid>\n", mig->jobuuidstr);
 
     for (i = 0; i < QEMU_MIGRATION_COOKIE_FLAG_LAST; i++) {
         if (mig->flagsMandatory & (1 << i))
@@ -1143,6 +1144,7 @@ qemuMigrationCookieXMLParse(qemuMigrationCookiePtr mig,
     g_autofree char *name = NULL;
     g_autofree char *uuid = NULL;
     g_autofree char *hostuuid = NULL;
+    g_autofree char *jobuuid = NULL;
     char localdomuuid[VIR_UUID_STRING_BUFLEN];
 
     /* We don't store the uuid, name, hostname, or hostuuid
@@ -1203,6 +1205,16 @@ qemuMigrationCookieXMLParse(qemuMigrationCookiePtr mig,
                        _("Attempt to migrate guest to the same host %s"),
                        hostuuid);
         return -1;
+    }
+
+    if (!(jobuuid = virXPathString("string(./jobuuid[1])", ctxt))) {
+        VIR_WARN("missing jobuuid element in migration data");
+    } else {
+        if (virStrcpyStatic(mig->jobuuidstr, jobuuid) < 0) {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           _("Migration job uuid %s too long"), jobuuid);
+            return -1;
+        }
     }
 
     if (qemuMigrationCookieXMLParseMandatoryFeatures(ctxt, flags) < 0)
@@ -1316,6 +1328,7 @@ qemuMigrationCookieFormat(qemuMigrationCookiePtr mig,
 {
     qemuDomainObjPrivatePtr priv = dom->privateData;
     g_auto(virBuffer) buf = VIR_BUFFER_INITIALIZER;
+    const char *uuidstr = NULL;
 
     if (!cookieout || !cookieoutlen)
         return 0;
@@ -1359,6 +1372,13 @@ qemuMigrationCookieFormat(qemuMigrationCookiePtr mig,
     if (flags & QEMU_MIGRATION_COOKIE_CAPS &&
         qemuMigrationCookieAddCaps(mig, dom, party) < 0)
         return -1;
+
+    uuidstr = qemuDomainGetMigrationJobUUIDStr(dom);
+    if (virStrcpyStatic(mig->jobuuidstr, uuidstr) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       _("Migration job uuid %s too long"), uuidstr);
+        return -1;
+    }
 
     if (qemuMigrationCookieXMLFormat(driver, priv->qemuCaps, &buf, mig) < 0)
         return -1;
