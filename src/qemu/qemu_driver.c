@@ -130,6 +130,7 @@ VIR_LOG_INIT("qemu.qemu_driver");
 #define QEMU_SCHED_MAX_PERIOD           1000000LL
 #define QEMU_SCHED_MIN_QUOTA               1000LL
 #define QEMU_SCHED_MAX_QUOTA  18446744073709551LL
+#define QEMU_SCHED_MAX_BURST    17592186044415ULL
 
 #define QEMU_GUEST_VCPU_MAX_ID 4096
 
@@ -9504,6 +9505,14 @@ qemuDomainSetSchedulerParametersFlags(virDomainPtr dom,
                 persistentDefCopy->cputune.global_quota = value_l;
 
         } else if (STREQ(param->field, VIR_DOMAIN_SCHEDULER_GLOBAL_BURST)) {
+            if (value_ul > QEMU_SCHED_MAX_BURST) {
+                virReportError(VIR_ERR_INVALID_ARG,
+                               _("value of global_burst is out of range [0, %llu]"),
+                               QEMU_SCHED_MAX_BURST);
+                rc = -1;
+                goto endjob;
+            }
+
             if (def) {
                 if ((rc = virCgroupSetCpuCfsBurst(priv->cgroup, value_ul)))
                     goto endjob;
