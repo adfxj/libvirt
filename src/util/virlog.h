@@ -65,6 +65,12 @@ struct _virLogSource {
     unsigned int serial;
 };
 
+typedef enum {
+    VIR_LOG_MIG_DISABLED = 0,
+    VIR_LOG_MIG_ENABLED,
+    VIR_LOG_MIG_VERBOSE,
+} virLogMigrateValue;
+
 /*
  * G_GNUC_UNUSED is to make gcc keep quiet if all the
  * log statements in a file are conditionally disabled
@@ -198,3 +204,5 @@ int virLogParseOutputs(const char *src,
                        virLogOutputPtr **outputs) ATTRIBUTE_NONNULL(1);
 int virLogParseFilters(const char *src,
                        virLogFilterPtr **filters) ATTRIBUTE_NONNULL(1);
+int virLogSetMigrate(const int value);
+virLogMigrateValue virLogGetMigrate(void);

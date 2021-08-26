@@ -919,6 +919,7 @@ int main(int argc, char **argv) {
                           privileged,
                           verbose,
                           godaemon);
+    virLogSetMigrate(config->log_migrate);
 
     /* Let's try to initialize global variable that holds the host's boot time. */
     if (virHostBootTimeInit() < 0) {

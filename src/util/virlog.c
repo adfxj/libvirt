@@ -103,6 +103,8 @@ static char *virLogDefaultOutput;
 static virLogOutputPtr *virLogOutputs;
 static size_t virLogNbOutputs;
 
+static virLogMigrateValue virLogMigrate;
+
 /*
  * Default priorities
  */
@@ -1792,3 +1794,17 @@ virLogSetFilters(const char *src)
     virLogFilterListFree(filters, nfilters);
     return ret;
 }
+
+int virLogSetMigrate(const int value)
+{
+    VIR_DEBUG("Set migrate logging to %d", value);
+    virLogMigrate = value;
+
+    return 0;
+}
+
+virLogMigrateValue virLogGetMigrate(void)
+{
+    return virLogMigrate;
+}
+

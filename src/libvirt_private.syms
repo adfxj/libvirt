@@ -2454,6 +2454,7 @@ virLogFindOutput;
 virLogGetDefaultOutput;
 virLogGetDefaultPriority;
 virLogGetFilters;
+virLogGetMigrate;
 virLogGetNbFilters;
 virLogGetNbOutputs;
 virLogGetOutputs;
@@ -2474,6 +2475,7 @@ virLogSetDefaultOutput;
 virLogSetDefaultPriority;
 virLogSetFilters;
 virLogSetFromEnv;
+virLogSetMigrate;
 virLogSetOutputs;
 virLogUnlock;
 

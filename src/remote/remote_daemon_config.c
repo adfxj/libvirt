@@ -144,6 +144,8 @@ daemonConfigNew(bool privileged G_GNUC_UNUSED)
 
     data->max_client_requests = 5;
 
+    data->log_migrate = VIR_LOG_MIG_ENABLED;
+
     data->audit_level = 1;
     data->audit_logging = false;
 
@@ -352,6 +354,8 @@ daemonConfigLoadOptions(struct daemonConfig *data,
     if (virConfGetValueString(conf, "log_filters", &data->log_filters) < 0)
         return -1;
     if (virConfGetValueString(conf, "log_outputs", &data->log_outputs) < 0)
+        return -1;
+    if (virConfGetValueUInt(conf, "log_migrate", &data->log_migrate) < 0)
         return -1;
 
     if (virConfGetValueInt(conf, "keepalive_interval", &data->keepalive_interval) < 0)

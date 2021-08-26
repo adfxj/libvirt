@@ -55,6 +55,7 @@ module Test_@DAEMON_NAME@ =
         { "log_level" = "3" }
         { "log_filters" = "1:qemu 1:libvirt 4:object 4:json 4:event 1:util" }
         { "log_outputs" = "3:syslog:@DAEMON_NAME@" }
+        { "log_migrate" = "0" }
         { "audit_level" = "2" }
         { "audit_logging" = "1" }
         { "host_uuid" = "00000000-0000-0000-0000-000000000000" }

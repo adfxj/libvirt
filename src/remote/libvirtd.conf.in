@@ -447,6 +447,14 @@
 # e.g. to log all warnings and errors to syslog under the @DAEMON_NAME@ ident:
 #log_outputs="3:syslog:@DAEMON_NAME@"
 
+# Logging migrate:
+# Output migration related logs to specified log_outputs.
+#    0: disabled
+#    1: enabled
+#  >=2: verbose
+#
+# This is enabled by default, uncomment this to disabled it.
+#log_migrate = 0
 
 ##################################################################
 #
