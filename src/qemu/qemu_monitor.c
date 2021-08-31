@@ -4769,3 +4769,14 @@ qemuMonitorTransactionBackup(virJSONValuePtr actions,
     return qemuMonitorJSONTransactionBackup(actions, device, jobname, target,
                                             bitmap, syncmode);
 }
+
+
+int
+qemuMonitorSetTraceEvent(qemuMonitorPtr mon,
+                         const char *event,
+                         bool enable)
+{
+    VIR_DEBUG("event=%s, enable=%d", event, enable);
+
+    return qemuMonitorJSONSetTraceEvent(mon, event, enable);
+}

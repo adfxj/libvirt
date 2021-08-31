@@ -710,3 +710,7 @@ int qemuMonitorJSONSetDBusVMStateIdList(qemuMonitorPtr mon,
 int
 qemuMonitorJSONGetCPUMigratable(qemuMonitorPtr mon,
                                 bool *migratable);
+
+int qemuMonitorJSONSetTraceEvent(qemuMonitorPtr mon,
+                                 const char *event,
+                                 bool enable);

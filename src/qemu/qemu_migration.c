@@ -81,6 +81,8 @@ VIR_ENUM_IMPL(qemuMigrationJobPhase,
               "finish3",
 );
 
+#define LOG_MIGRATE_ENABLED() (virLogGetMigrate() >= VIR_LOG_MIG_ENABLED)
+
 static int
 qemuMigrationJobStart(virQEMUDriverPtr driver,
                       virDomainObjPtr vm,
@@ -1703,6 +1705,43 @@ qemuMigrationJobCheckStatus(virQEMUDriverPtr driver,
 }
 
 
+static int qemuMigrationSetTraceEvents(virQEMUDriverPtr driver,
+                                       virDomainObjPtr vm,
+                                       qemuDomainAsyncJob asyncJob,
+                                       bool enable)
+{
+    static const char events[][64] = {
+            "migrate_set_state",
+            "runstate_set",
+            "migration_thread_setup_complete",
+            "migration_thread_low_pending",
+            "savevm_state_complete_precopy",
+            ""
+    };
+    qemuDomainObjPrivatePtr priv = vm->privateData;
+    int i;
+
+    if (!LOG_MIGRATE_ENABLED() || asyncJob != QEMU_ASYNC_JOB_MIGRATION_OUT) {
+        return 0;
+    }
+
+    if (qemuDomainObjEnterMonitorAsync(driver, vm, asyncJob) < 0)
+        return -1;
+
+    for (i = 0; events[i][0] != 0; i++) {
+        if (qemuMonitorSetTraceEvent(priv->mon, events[i], enable) < 0) {
+            VIR_WARN("unable to enable migration trace event '%s'", events[i]);
+            break;
+        }
+    }
+
+    if (qemuDomainObjExitMonitor(driver, vm) < 0) {
+        return -1;
+    }
+    return 0;
+}
+
+
 enum qemuMigrationCompletedFlags {
     QEMU_MIGRATION_COMPLETED_ABORT_ON_ERROR = (1 << 0),
     /* This flag should only be set when run on src host */
@@ -3208,6 +3247,10 @@ qemuMigrationSrcConfirmPhase(virQEMUDriverPtr driver,
         qemuMigrationParamsReset(driver, vm, QEMU_ASYNC_JOB_MIGRATION_OUT,
                                  jobPriv->migParams, priv->job.apiFlags);
 
+        qemuMigrationSetTraceEvents(driver, vm,
+                                    QEMU_ASYNC_JOB_MIGRATION_OUT,
+                                    false);
+
         if (virDomainObjSave(vm, driver->xmlopt, cfg->stateDir) < 0)
             VIR_WARN("Failed to save status on vm %s", vm->def->name);
     }
@@ -3724,6 +3767,10 @@ qemuMigrationSrcRun(virQEMUDriverPtr driver,
 
     if (qemuMigrationParamsApply(driver, vm, QEMU_ASYNC_JOB_MIGRATION_OUT,
                                  migParams) < 0)
+        goto error;
+
+    if (qemuMigrationSetTraceEvents(driver, vm, QEMU_ASYNC_JOB_MIGRATION_OUT,
+                                    true) < 0)
         goto error;
 
     if (migrate_flags & (QEMU_MONITOR_MIGRATE_NON_SHARED_DISK |
