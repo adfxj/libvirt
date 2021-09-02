@@ -2654,6 +2654,11 @@ qemuMigrationDstPrepareAny(virQEMUDriverPtr driver,
     if (qemuMigrationJobStart(driver, vm, QEMU_ASYNC_JOB_MIGRATION_IN,
                               flags) < 0)
         goto cleanup;
+
+    /* migration job uuid is created automatically in qemuMigrationJobStart,
+     * so it should be reset to the same uuid of source migration job */
+    qemuDomainSetMigrationJobUUIDStr(vm, mig->jobuuidstr);
+
     qemuMigrationJobSetPhase(driver, vm, QEMU_MIGRATION_PHASE_PREPARE);
 
     /* Domain starts inactive, even if the domain XML had an id field. */
@@ -5671,10 +5676,17 @@ qemuMigrationJobStart(virQEMUDriverPtr driver,
     if (qemuDomainObjBeginAsyncJob(driver, vm, job, op, apiFlags) < 0)
         return -1;
 
+    if (qemuDomainCreateMigrationJobUUIDStr(vm) < 0)
+        goto endjob;
+
     priv->job.current->statsType = QEMU_DOMAIN_JOB_STATS_TYPE_MIGRATION;
 
     qemuDomainObjSetAsyncJobMask(vm, mask);
     return 0;
+
+endjob:
+    qemuDomainObjEndAsyncJob(driver, vm);
+    return -1;
 }
 
 static void
@@ -5731,6 +5743,7 @@ qemuMigrationJobIsActive(virDomainObjPtr vm,
 static void
 qemuMigrationJobFinish(virQEMUDriverPtr driver, virDomainObjPtr vm)
 {
+    qemuDomainSetMigrationJobUUIDStr(vm, "");
     qemuDomainObjEndAsyncJob(driver, vm);
 }
 
