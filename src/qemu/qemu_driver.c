@@ -15302,6 +15302,14 @@ qemuDomainBlockCopyCommon(virDomainObjPtr vm,
     if (!(disk = qemuDomainDiskByName(vm->def, path)))
         goto endjob;
 
+    /* For suport rbd hot migration with qemu2.12 */
+    if ( ((disk->src->nodeformat == NULL) || (disk->src->nodestorage == NULL)) &&
+        !blockdev && blockdev_mirror) {
+       VIR_DEBUG("nodeformat or nodestorage is null need call"
+                 "qemuBlockNodeNamesDetect to init");
+       qemuBlockNodeNamesDetect(driver, vm, QEMU_ASYNC_JOB_NONE);
+    }
+
     if (qemuDomainDiskBlockJobIsActive(disk))
         goto endjob;
 
