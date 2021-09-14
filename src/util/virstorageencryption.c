@@ -47,6 +47,11 @@ VIR_ENUM_IMPL(virStorageEncryptionFormat,
               "default", "qcow", "luks",
 );
 
+VIR_ENUM_IMPL(virStorageEncryptionHWAccel,
+              VIR_STORAGE_ENCRYPTION_HW_ACCEL_LAST,
+              "off", "kae",
+);
+
 static void
 virStorageEncryptionInfoDefFree(virStorageEncryptionInfoDefPtr def)
 {
@@ -120,6 +125,7 @@ virStorageEncryptionCopy(const virStorageEncryption *src)
     ret->secrets = g_new0(virStorageEncryptionSecretPtr, src->nsecrets);
     ret->nsecrets = src->nsecrets;
     ret->format = src->format;
+    ret->hwaccel = src->hwaccel;
 
     for (i = 0; i < src->nsecrets; i++) {
         if (!(ret->secrets[i] = virStorageEncryptionSecretCopy(src->secrets[i])))
@@ -238,6 +244,7 @@ virStorageEncryptionParseNode(xmlNodePtr node,
     virStorageEncryptionPtr encdef = NULL;
     virStorageEncryptionPtr ret = NULL;
     char *format_str = NULL;
+    char *hwaccel_str = NULL;
     int n;
     size_t i;
 
@@ -257,6 +264,19 @@ virStorageEncryptionParseNode(xmlNodePtr node,
                        _("unknown volume encryption format type %s"),
                        format_str);
         goto cleanup;
+    }
+
+    hwaccel_str = virXPathString("string(./@hwaccel)", ctxt);
+    if (!hwaccel_str) {
+        encdef->hwaccel = VIR_STORAGE_ENCRYPTION_HW_ACCEL_OFF;
+    } else {
+        if ((encdef->hwaccel =
+             virStorageEncryptionHWAccelTypeFromString(hwaccel_str)) < 0) {
+            virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                           _("unknown volume encryption hwaccel type %s"),
+                           hwaccel_str);
+            goto cleanup;
+        }
     }
 
     if ((n = virXPathNodeSet("./secret", ctxt, &nodes)) < 0)
@@ -298,6 +318,7 @@ virStorageEncryptionParseNode(xmlNodePtr node,
 
  cleanup:
     VIR_FREE(format_str);
+    VIR_FREE(hwaccel_str);
     VIR_FREE(nodes);
     virStorageEncryptionFree(encdef);
 
@@ -356,7 +377,12 @@ virStorageEncryptionFormat(virBufferPtr buf,
                        "%s", _("unexpected encryption format"));
         return -1;
     }
-    virBufferAsprintf(buf, "<encryption format='%s'>\n", format);
+
+    if (enc->hwaccel == VIR_STORAGE_ENCRYPTION_HW_ACCEL_KAE) {
+        virBufferAsprintf(buf, "<encryption format='%s' hwaccel='kae'>\n", format);
+    } else {
+        virBufferAsprintf(buf, "<encryption format='%s'>\n", format);
+    }
     virBufferAdjustIndent(buf, 2);
 
     for (i = 0; i < enc->nsecrets; i++) {

@@ -23,6 +23,14 @@
           <value>luks</value>
         </choice>
       </attribute>
+      <optional>
+        <attribute name="hwaccel">
+          <choice>
+            <value>off</value>
+            <value>kae</value>
+          </choice>
+        </attribute>
+      </optional>
       <interleave>
         <ref name="secret"/>
         <optional>

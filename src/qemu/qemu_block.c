@@ -1230,11 +1230,20 @@ qemuBlockStorageSourceGetFormatLUKSProps(virStorageSourcePtr src,
         return -1;
     }
 
-    if (virJSONValueObjectAdd(props,
+    if (src->encryption->hwaccel == VIR_STORAGE_ENCRYPTION_HW_ACCEL_KAE) {
+        if (virJSONValueObjectAdd(props,
+                              "s:driver", "luks",
+                              "s:key-secret", srcPriv->encinfo->s.aes.alias,
+                              "s:hw-accel", "kae",
+                              NULL) < 0)
+        return -1;
+    } else {
+        if (virJSONValueObjectAdd(props,
                               "s:driver", "luks",
                               "s:key-secret", srcPriv->encinfo->s.aes.alias,
                               NULL) < 0)
         return -1;
+    }
 
     return 0;
 }
@@ -1297,10 +1306,18 @@ qemuBlockStorageSourceGetCryptoProps(virStorageSourcePtr src,
         return -1;
     }
 
-    return virJSONValueObjectCreate(encprops,
-                                    "s:format", encformat,
-                                    "s:key-secret", srcpriv->encinfo->s.aes.alias,
-                                    NULL);
+    if (src->encryption->hwaccel == VIR_STORAGE_ENCRYPTION_HW_ACCEL_KAE) {
+        return virJSONValueObjectCreate(encprops,
+                                        "s:format", encformat,
+                                        "s:key-secret", srcpriv->encinfo->s.aes.alias,
+                                        "s:hw-accel", "kae",
+                                        NULL);
+    } else {
+        return virJSONValueObjectCreate(encprops,
+                                        "s:format", encformat,
+                                        "s:key-secret", srcpriv->encinfo->s.aes.alias,
+                                        NULL);
+    }
 }
 
 

@@ -49,6 +49,10 @@
 #include "storage_conf.h"
 #include "virutil.h"
 #include "configmake.h"
+#include "qemu_cgroup.h"
+
+#define UACCE_CLASS_DIR "/sys/class/uacce"
+#define LINUX_DEV_DIR	"/dev"
 
 #define VIR_FROM_THIS VIR_FROM_QEMU
 
@@ -865,6 +869,50 @@ virQEMUDriverConfigLoadDebugEntry(virQEMUDriverConfigPtr cfg,
 }
 
 
+static int virQEMUDriverConfigAddKAEDeviceACL(char ***deviceACL)
+{
+    char **devlist = NULL;
+    DIR *d = NULL;
+    struct dirent *ent;
+    char *name;
+    char *devname = NULL;
+    size_t i;
+    const char *const *devices = defaultDeviceACL;
+
+    d = opendir(UACCE_CLASS_DIR);
+    if (!d) {
+        VIR_WARN("Failed to opendir %s, errno %d", UACCE_CLASS_DIR, errno);
+        goto merge;
+    }
+
+    while (true) {
+        ent = readdir(d);
+        if (!ent)
+            break;
+        name = ent->d_name;
+        if (STREQ(name, ".") || STREQ(name, ".."))
+			continue;
+        devname = vir_g_strdup_printf("%s/%s", LINUX_DEV_DIR, name);
+        virStringListAdd(&devlist, devname);
+        g_free(devname);
+        devname = NULL;
+    }
+    closedir(d);
+
+merge:
+    if (!(*deviceACL)) {
+        for (i = 0; devices[i]; i++) {
+            virStringListAdd(&devlist, devices[i]);
+        }
+        *deviceACL = devlist;
+    } else {
+        if (virStringListMerge(deviceACL, &devlist) < 0)
+            return -1;
+    }
+    return 0;
+}
+
+
 static int
 virQEMUDriverConfigLoadSecurityEntry(virQEMUDriverConfigPtr cfg,
                                      virConfPtr conf,
@@ -932,6 +980,9 @@ virQEMUDriverConfigLoadSecurityEntry(virQEMUDriverConfigPtr cfg,
 
     if (virConfGetValueStringList(conf, "cgroup_device_acl", false,
                                   &cfg->cgroupDeviceACL) < 0)
+        return -1;
+
+    if (virQEMUDriverConfigAddKAEDeviceACL(&cfg->cgroupDeviceACL) < 0)
         return -1;
 
     if (virConfGetValueInt(conf, "seccomp_sandbox", &cfg->seccompSandbox) < 0)

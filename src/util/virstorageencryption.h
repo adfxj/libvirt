@@ -63,10 +63,19 @@ typedef enum {
 } virStorageEncryptionFormatType;
 VIR_ENUM_DECL(virStorageEncryptionFormat);
 
+typedef enum {
+    VIR_STORAGE_ENCRYPTION_HW_ACCEL_OFF = 0,
+    VIR_STORAGE_ENCRYPTION_HW_ACCEL_KAE,
+
+    VIR_STORAGE_ENCRYPTION_HW_ACCEL_LAST
+}virStorageEncryptionHWAccelType;
+VIR_ENUM_DECL(virStorageEncryptionHWAccel);
+
 typedef struct _virStorageEncryption virStorageEncryption;
 typedef virStorageEncryption *virStorageEncryptionPtr;
 struct _virStorageEncryption {
     int format; /* virStorageEncryptionFormatType */
+    int hwaccel; /* virStorageEncryptionHWAccelType */
     int payload_offset;
 
     size_t nsecrets;
