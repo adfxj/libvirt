@@ -891,7 +891,7 @@ static int virQEMUDriverConfigAddKAEDeviceACL(char ***deviceACL)
             break;
         name = ent->d_name;
         if (STREQ(name, ".") || STREQ(name, ".."))
-			continue;
+            continue;
         devname = vir_g_strdup_printf("%s/%s", LINUX_DEV_DIR, name);
         virStringListAdd(&devlist, devname);
         g_free(devname);
