@@ -81,7 +81,45 @@ VIR_ENUM_IMPL(qemuMigrationJobPhase,
               "finish3",
 );
 
+
 #define LOG_MIGRATE_ENABLED() (virLogGetMigrate() >= VIR_LOG_MIG_ENABLED)
+
+#define VIR_MIGRATE_LOG_INTERNAL(minlevel, jobuuid, ...) \
+    do { \
+        if (virLogGetMigrate() >= minlevel) { \
+            virLogMessage(&virLogSelf, VIR_LOG_MIGRATE, NULL, -9999, \
+                          jobuuid, NULL, __VA_ARGS__); \
+        } \
+    } while (0)
+
+#define JOBUUID(dom) ((dom) ? qemuDomainGetMigrationJobUUIDStr(dom) : "")
+#define VIR_MIGRATE_LOG(dom, ...) \
+    VIR_MIGRATE_LOG_INTERNAL(VIR_LOG_MIG_ENABLED, JOBUUID(dom), __VA_ARGS__)
+
+#define VIR_MIGRATE_VLOG(dom, ...) \
+        VIR_MIGRATE_LOG_INTERNAL(VIR_LOG_MIG_VERBOSE, JOBUUID(dom), __VA_ARGS__)
+
+#define VIR_MIGRATE_LOG_UUID(jobuuid, ...) \
+        VIR_MIGRATE_LOG_INTERNAL(VIR_LOG_MIG_ENABLED, jobuuid, __VA_ARGS__)
+
+#define QEMU_MIGRATE_LOG_APPEND(driver, dom, ...) \
+    do { \
+        g_autofree char *_timestamp = NULL; \
+        if (LOG_MIGRATE_ENABLED() && (_timestamp = virTimeStringNow()) != NULL) { \
+            g_autofree char *m = NULL; \
+            m = g_strdup_printf(__VA_ARGS__);    \
+            qemuDomainLogAppendMessage(driver, vm, "%s: %s jobuuid=%s\n", \
+                                       _timestamp, m, JOBUUID(dom)); \
+        } \
+    } while (0)
+
+
+static const char *MIGRATE_FLAGS_STRING[sizeof(uint64_t) * CHAR_BIT] = {
+    "LIVE", "P2P", "TUNNELLED", "PERSIST_DEST", "UNDEFINE_SOURCE",
+    "PAUSED", "NON_SHARED_DISK", "NON_SHARED_INC", "CHANGE_PROTECTION",
+    "UNSAFE", "OFFLINE", "COMPRESSED", "ABORT_ON_ERROR", "AUTO_CONVERGE",
+    "RDMA_PIN_ALL", "POSTCOPY", "TLS", "PARALLEL"
+};
 
 static int
 qemuMigrationJobStart(virQEMUDriverPtr driver,
@@ -117,11 +155,23 @@ qemuMigrationJobFinish(virQEMUDriverPtr driver,
     ATTRIBUTE_NONNULL(1) ATTRIBUTE_NONNULL(2);
 
 static void
+qemuMigrationLogCookie(virDomainObjPtr vm,
+                     const char *cookiein,
+                     int cookieinlen,
+                     unsigned int flags,
+                     const char *phase,
+                     bool details);
+static char *
+qemuMigrationReplaceLineFeed(const char *str);
+
+static void
 qemuMigrationSrcStoreDomainState(virDomainObjPtr vm)
 {
     qemuDomainObjPrivatePtr priv = vm->privateData;
     priv->preMigrationState = virDomainObjGetState(vm, NULL);
 
+    VIR_MIGRATE_LOG(vm, "Store src vm state %s",
+                    virDomainStateTypeToString(priv->preMigrationState));
     VIR_DEBUG("Storing pre-migration state=%d domain=%p",
               priv->preMigrationState, vm);
 }
@@ -141,6 +191,10 @@ qemuMigrationSrcRestoreDomainState(virQEMUDriverPtr driver, virDomainObjPtr vm)
               virDomainStateTypeToString(state),
               virDomainStateReasonToString(state, reason));
 
+    VIR_MIGRATE_LOG(vm, "Current src vm state %s reason %s",
+                    virDomainStateTypeToString(state),
+                    virDomainStateReasonToString(state, reason));
+
     if (state != VIR_DOMAIN_PAUSED ||
         reason == VIR_DOMAIN_PAUSED_POSTCOPY_FAILED)
         goto cleanup;
@@ -151,6 +205,8 @@ qemuMigrationSrcRestoreDomainState(virQEMUDriverPtr driver, virDomainObjPtr vm)
 
         VIR_DEBUG("Restoring pre-migration state due to migration error");
 
+        VIR_MIGRATE_LOG(vm, "Resume src vm");
+
         /* we got here through some sort of failure; start the domain again */
         if (qemuProcessStartCPUs(driver, vm,
                                  VIR_DOMAIN_RUNNING_MIGRATION_CANCELED,
@@ -159,6 +215,7 @@ qemuMigrationSrcRestoreDomainState(virQEMUDriverPtr driver, virDomainObjPtr vm)
              * overwrite the previous error, though, so we just throw something
              * to the logs and hope for the best */
             VIR_ERROR(_("Failed to resume guest %s after failure"), vm->def->name);
+            VIR_MIGRATE_LOG(vm, "Resume src vm failed");
             goto cleanup;
         }
         ret = true;
@@ -309,7 +366,7 @@ qemuMigrationAnyCopyDisk(virDomainDiskDef const *disk,
 
 static int
 qemuMigrationDstPrecreateStorage(virDomainObjPtr vm,
-                                 qemuMigrationCookieNBDPtr nbd,
+                                 qemuMigrationCookiePtr cookie,
                                  size_t nmigrate_disks,
                                  const char **migrate_disks,
                                  bool incremental)
@@ -317,6 +374,10 @@ qemuMigrationDstPrecreateStorage(virDomainObjPtr vm,
     int ret = -1;
     size_t i = 0;
     virConnectPtr conn = NULL;
+    qemuMigrationCookieNBDPtr nbd = cookie->nbd;
+
+    VIR_MIGRATE_LOG_UUID(cookie->jobuuidstr, "Precreate storage ndisks %ld",
+                         nbd ? nbd->ndisks : -1L);
 
     if (!nbd || !nbd->ndisks)
         return 0;
@@ -357,6 +418,11 @@ qemuMigrationDstPrecreateStorage(virDomainObjPtr vm,
         }
 
         VIR_DEBUG("Proceeding with disk source %s", NULLSTR(diskSrcPath));
+
+        VIR_MIGRATE_LOG_UUID(cookie->jobuuidstr,
+                             "Precreate disk type %s source %s",
+                             virStorageTypeToString(disk->src->type),
+                             NULLSTR(diskSrcPath));
 
         if (qemuMigrationDstPrecreateDisk(&conn,
                                           disk, nbd->disks[i].capacity) < 0)
@@ -402,6 +468,9 @@ qemuMigrationDstStartNBDServer(virQEMUDriverPtr driver,
     };
     bool server_started = false;
     g_autoptr(virURI) uri = NULL;
+
+    VIR_MIGRATE_LOG(vm, "Start dest nbd server uri %s port %d",
+                    NULLSTR(nbdURI), nbdPort);
 
     /* Prefer nbdURI */
     if (nbdURI) {
@@ -522,6 +591,8 @@ qemuMigrationDstStopNBDServer(virQEMUDriverPtr driver,
     if (qemuDomainObjEnterMonitorAsync(driver, vm,
                                        QEMU_ASYNC_JOB_MIGRATION_IN) < 0)
         return -1;
+
+    VIR_MIGRATE_LOG(vm, "Stop dest nbd server");
 
     if (qemuMonitorNBDServerStop(priv->mon) < 0)
         VIR_WARN("Unable to stop NBD server");
@@ -758,6 +829,7 @@ qemuMigrationSrcNBDCopyCancel(virQEMUDriverPtr driver,
     bool failed = false;
 
     VIR_DEBUG("Cancelling drive mirrors for domain %s", vm->def->name);
+    VIR_MIGRATE_LOG(vm, "Cancel drive mirrors");
 
     for (i = 0; i < vm->def->ndisks; i++) {
         virDomainDiskDefPtr disk = vm->def->disks[i];
@@ -1078,6 +1150,7 @@ qemuMigrationSrcNBDStorageCopy(virQEMUDriverPtr driver,
     const char *socket = NULL;
 
     VIR_DEBUG("Starting drive mirrors for domain %s", vm->def->name);
+    VIR_MIGRATE_LOG(vm, "Start drive mirrors");
 
     if (mirror_speed > LLONG_MAX >> 20) {
         virReportError(VIR_ERR_OVERFLOW,
@@ -1165,6 +1238,8 @@ qemuMigrationSrcNBDStorageCopy(virQEMUDriverPtr driver,
     /* Okay, all disks are ready. Modify migrate_flags */
     *migrate_flags &= ~(QEMU_MONITOR_MIGRATE_NON_SHARED_DISK |
                         QEMU_MONITOR_MIGRATE_NON_SHARED_INC);
+
+    VIR_MIGRATE_LOG(vm, "Drive mirrors done");
 
     return 0;
 }
@@ -1768,13 +1843,17 @@ qemuMigrationAnyCompleted(virQEMUDriverPtr driver,
     qemuDomainJobInfoPtr jobInfo = priv->job.current;
     int pauseReason;
 
-    if (qemuMigrationJobCheckStatus(driver, vm, asyncJob) < 0)
+    if (qemuMigrationJobCheckStatus(driver, vm, asyncJob) < 0) {
+        VIR_MIGRATE_LOG(vm, "Check job status %d failed", jobInfo->status);
         goto error;
+    }
 
     /* This flag should only be set when run on src host */
     if (flags & QEMU_MIGRATION_COMPLETED_CHECK_STORAGE &&
-        qemuMigrationSrcNBDStorageCopyReady(vm, asyncJob) < 0)
+        qemuMigrationSrcNBDStorageCopyReady(vm, asyncJob) < 0) {
+        VIR_MIGRATE_LOG(vm, "Driver mirrors error");
         goto error;
+    }
 
     if (flags & QEMU_MIGRATION_COMPLETED_ABORT_ON_ERROR &&
         virDomainObjGetState(vm, &pauseReason) == VIR_DOMAIN_PAUSED &&
@@ -1797,6 +1876,7 @@ qemuMigrationAnyCompleted(virQEMUDriverPtr driver,
     if (flags & QEMU_MIGRATION_COMPLETED_PRE_SWITCHOVER &&
         jobInfo->status == QEMU_DOMAIN_JOB_STATUS_PAUSED) {
         VIR_DEBUG("Migration paused before switchover");
+        VIR_MIGRATE_LOG(vm, "Migration paused before switchover");
         return 1;
     }
 
@@ -1871,6 +1951,8 @@ qemuMigrationSrcWaitForCompletion(virQEMUDriverPtr driver,
             if (virDomainObjWait(vm) < 0) {
                 if (virDomainObjIsActive(vm))
                     jobInfo->status = QEMU_DOMAIN_JOB_STATUS_FAILED;
+                VIR_MIGRATE_LOG(vm, "Domain wait error active %d status %d",
+                                virDomainObjIsActive(vm), jobInfo->status);
                 return -2;
             }
         } else {
@@ -2341,6 +2423,8 @@ qemuMigrationSrcBeginPhase(virQEMUDriverPtr driver,
         }
     }
 
+    VIR_MIGRATE_LOG(vm, "Cookie flags 0x%x", cookieFlags);
+
     if (xmlin) {
         if (!(def = virDomainDefParseString(xmlin, driver->xmlopt, priv->qemuCaps,
                                             VIR_DOMAIN_DEF_PARSE_INACTIVE |
@@ -2391,9 +2475,11 @@ qemuMigrationSrcBegin(virConnectPtr conn,
     /* Check if there is any ejected media.
      * We don't want to require them on the destination.
      */
-    if (!(flags & VIR_MIGRATE_OFFLINE) &&
-        qemuProcessRefreshDisks(driver, vm, asyncJob) < 0)
-        goto endjob;
+    if (!(flags & VIR_MIGRATE_OFFLINE)) {
+        VIR_MIGRATE_LOG(vm, "Refresh disks");
+        if (qemuProcessRefreshDisks(driver, vm, asyncJob) < 0)
+            goto endjob;
+    }
 
     if (!(xml = qemuMigrationSrcBeginPhase(driver, vm, xmlin, dname,
                                            cookieout, cookieoutlen,
@@ -2513,6 +2599,8 @@ qemuMigrationDstPrepare(virDomainObjPtr vm,
         migrateFrom = g_strdup_printf(incFormat, protocol, listenAddress, port);
     }
 
+    VIR_MIGRATE_LOG(vm, "Incoming from %s", NULLSTR(migrateFrom));
+
     return qemuProcessIncomingDefNew(priv->qemuCaps, listenAddress,
                                      migrateFrom, fd, NULL);
 }
@@ -2556,6 +2644,7 @@ qemuMigrationDstPrepareAny(virQEMUDriverPtr driver,
     bool relabel = false;
     int rv;
     g_autofree char *tlsAlias = NULL;
+    char uuidstr[VIR_UUID_STRING_BUFLEN];
 
     virNWFilterReadLockFilterUpdates();
 
@@ -2677,6 +2766,10 @@ qemuMigrationDstPrepareAny(virQEMUDriverPtr driver,
         priv->hookRun = true;
     }
 
+    virUUIDFormat(vm->def->uuid, uuidstr);
+    VIR_MIGRATE_LOG_UUID(mig->jobuuidstr, "Migrate in vmuuid=%s, vmname=%s, "
+                         "vm=%p with flags 0x%lx", uuidstr,
+                         vm->def->name, vm, flags);
     if (STREQ_NULLABLE(protocol, "rdma") &&
         !virMemoryLimitIsSet(vm->def->mem.hard_limit)) {
         virReportError(VIR_ERR_OPERATION_INVALID, "%s",
@@ -2685,7 +2778,7 @@ qemuMigrationDstPrepareAny(virQEMUDriverPtr driver,
         goto cleanup;
     }
 
-    if (qemuMigrationDstPrecreateStorage(vm, mig->nbd,
+    if (qemuMigrationDstPrecreateStorage(vm, mig,
                                          nmigrate_disks, migrate_disks,
                                          !!(flags & VIR_MIGRATE_NON_SHARED_INC)) < 0)
         goto cleanup;
@@ -2700,6 +2793,15 @@ qemuMigrationDstPrepareAny(virQEMUDriverPtr driver,
 
     qemuMigrationJobSetPhase(driver, vm, QEMU_MIGRATION_PHASE_PREPARE);
 
+    qemuMigrationLogCookie(vm, cookiein, cookieinlen,
+                           QEMU_MIGRATION_COOKIE_LOCKSTATE |
+                           QEMU_MIGRATION_COOKIE_NBD |
+                           QEMU_MIGRATION_COOKIE_MEMORY_HOTPLUG |
+                           QEMU_MIGRATION_COOKIE_CPU_HOTPLUG |
+                           QEMU_MIGRATION_COOKIE_CPU |
+                           QEMU_MIGRATION_COOKIE_ALLOW_REBOOT |
+                           QEMU_MIGRATION_COOKIE_CAPS,
+                           "Prepare", true);
     /* Domain starts inactive, even if the domain XML had an id field. */
     vm->def->id = -1;
 
@@ -2762,6 +2864,7 @@ qemuMigrationDstPrepareAny(virQEMUDriverPtr driver,
     /* Migrations using TLS need to add the "tls-creds-x509" object and
      * set the migration TLS parameters */
     if (flags & VIR_MIGRATE_TLS) {
+        VIR_MIGRATE_LOG(vm, "Migration enable tls");
         if (qemuMigrationParamsEnableTLS(driver, vm, true,
                                          QEMU_ASYNC_JOB_MIGRATION_IN,
                                          &tlsAlias, NULL,
@@ -2888,10 +2991,12 @@ qemuMigrationDstPrepareAny(virQEMUDriverPtr driver,
         if (!relabel)
             stopFlags |= VIR_QEMU_PROCESS_STOP_NO_RELABEL;
         virDomainAuditStart(vm, "migrated", false);
+        VIR_MIGRATE_LOG(vm, "Stop dest vm");
         qemuProcessStop(driver, vm, VIR_DOMAIN_SHUTOFF_FAILED,
                         QEMU_ASYNC_JOB_MIGRATION_IN, stopFlags);
     }
 
+    qemuDomainSetMigrationJobUUIDStr(vm, "");
     qemuMigrationJobFinish(driver, vm);
     goto cleanup;
 }
@@ -3174,6 +3279,9 @@ qemuMigrationSrcConfirmPhase(virQEMUDriverPtr driver,
                              ? QEMU_MIGRATION_PHASE_CONFIRM3
                              : QEMU_MIGRATION_PHASE_CONFIRM3_CANCELLED);
 
+    qemuMigrationLogCookie(vm, cookiein, cookieinlen,
+                           QEMU_MIGRATION_COOKIE_STATS,
+                           "Confirm", true);
     if (!(mig = qemuMigrationCookieParse(driver, vm->def, priv->origname, priv,
                                          cookiein, cookieinlen,
                                          QEMU_MIGRATION_COOKIE_STATS)))
@@ -3215,7 +3323,7 @@ qemuMigrationSrcConfirmPhase(virQEMUDriverPtr driver,
         /* If guest uses SPICE and supports seamless migration we have to hold
          * up domain shutdown until SPICE server transfers its data */
         qemuMigrationSrcWaitForSpice(vm);
-
+        VIR_MIGRATE_LOG(vm, "Stop src vm");
         qemuProcessStop(driver, vm, VIR_DOMAIN_SHUTOFF_MIGRATED,
                         QEMU_ASYNC_JOB_MIGRATION_OUT,
                         VIR_QEMU_PROCESS_STOP_MIGRATED);
@@ -3225,6 +3333,7 @@ qemuMigrationSrcConfirmPhase(virQEMUDriverPtr driver,
                                          VIR_DOMAIN_EVENT_STOPPED,
                                          VIR_DOMAIN_EVENT_STOPPED_MIGRATED);
         virObjectEventStateQueue(driver->domainEventState, event);
+        VIR_MIGRATE_LOG(vm, "Emit job completed");
         qemuDomainEventEmitJobCompleted(driver, vm);
     } else {
         virErrorPtr orig_err;
@@ -3232,6 +3341,7 @@ qemuMigrationSrcConfirmPhase(virQEMUDriverPtr driver,
 
         virErrorPreserveLast(&orig_err);
 
+        VIR_MIGRATE_LOG(vm, "Cancel src nbd copy");
         /* cancel any outstanding NBD jobs */
         qemuMigrationSrcNBDCopyCancel(driver, vm, false,
                                       QEMU_ASYNC_JOB_MIGRATION_OUT, NULL);
@@ -3601,7 +3711,8 @@ qemuMigrationSrcContinue(virQEMUDriverPtr driver,
 
     if (qemuDomainObjEnterMonitorAsync(driver, vm, asyncJob) < 0)
         return -1;
-
+    VIR_MIGRATE_LOG(vm, "Migration continue status %s",
+                    qemuMonitorMigrationStatusTypeToString(status));
     ret = qemuMonitorMigrateContinue(priv->mon, status);
 
     if (qemuDomainObjExitMonitor(driver, vm) < 0)
@@ -3726,6 +3837,10 @@ qemuMigrationSrcRun(virQEMUDriverPtr driver,
         }
     }
 
+    qemuMigrationLogCookie(vm, cookiein, cookieinlen, cookieFlags |
+                           QEMU_MIGRATION_COOKIE_GRAPHICS |
+                           QEMU_MIGRATION_COOKIE_CAPS,
+                           "Perform", false);
     mig = qemuMigrationCookieParse(driver, vm->def, priv->origname, priv,
                                    cookiein, cookieinlen,
                                    cookieFlags |
@@ -3750,6 +3865,7 @@ qemuMigrationSrcRun(virQEMUDriverPtr driver,
             spec->destType == MIGRATION_DEST_FD)
             hostname = spec->dest.host.name;
 
+        VIR_MIGRATE_LOG(vm, "Migration enable tls");
         if (qemuMigrationParamsEnableTLS(driver, vm, false,
                                          QEMU_ASYNC_JOB_MIGRATION_OUT,
                                          &tlsAlias, hostname,
@@ -3819,6 +3935,7 @@ qemuMigrationSrcRun(virQEMUDriverPtr driver,
     /* Before EnterMonitor, since already qemuProcessStopCPUs does that */
     if (!(flags & VIR_MIGRATE_LIVE) &&
         virDomainObjGetState(vm, NULL) == VIR_DOMAIN_RUNNING) {
+        VIR_MIGRATE_LOG(vm, "Migration suspend vm");
         if (qemuProcessStopCPUs(driver, vm, VIR_DOMAIN_PAUSED_MIGRATION,
                                 QEMU_ASYNC_JOB_MIGRATION_OUT) < 0)
             goto error;
@@ -3854,6 +3971,8 @@ qemuMigrationSrcRun(virQEMUDriverPtr driver,
     if ((timestamp = virTimeStringNow()) != NULL)
         qemuDomainLogAppendMessage(driver, vm, "%s: initiating migration\n", timestamp);
 
+    QEMU_MIGRATE_LOG_APPEND(driver, vm, "Migration job start.");
+
     rc = -1;
     switch (spec->destType) {
     case MIGRATION_DEST_HOST:
@@ -3883,6 +4002,8 @@ qemuMigrationSrcRun(virQEMUDriverPtr driver,
             fd = spec->dest.fd.local;
             spec->dest.fd.local = -1;
         }
+        VIR_MIGRATE_LOG(vm, "Migrate ram to fd %d flags 0x%x",
+                        spec->dest.fd.qemu, migrate_flags);
         rc = qemuMonitorMigrateToFd(priv->mon, migrate_flags,
                                     spec->dest.fd.qemu);
         VIR_FORCE_CLOSE(spec->dest.fd.qemu);
@@ -4008,6 +4129,7 @@ qemuMigrationSrcRun(virQEMUDriverPtr driver,
             priv->job.current->status != QEMU_DOMAIN_JOB_STATUS_QEMU_COMPLETED &&
             qemuDomainObjEnterMonitorAsync(driver, vm,
                                            QEMU_ASYNC_JOB_MIGRATION_OUT) == 0) {
+            VIR_MIGRATE_LOG(vm, "Cancel src ram migration");
             qemuMonitorMigrateCancel(priv->mon);
             ignore_value(qemuDomainObjExitMonitor(driver, vm));
         }
@@ -4367,6 +4489,7 @@ qemuMigrationSrcPerformPeer2Peer3(virQEMUDriverPtr driver,
     char *cookiein = NULL;
     char *cookieout = NULL;
     char *dom_xml = NULL;
+    char *linexml = NULL;
     int cookieinlen = 0;
     int cookieoutlen = 0;
     int ret = -1;
@@ -4393,10 +4516,13 @@ qemuMigrationSrcPerformPeer2Peer3(virQEMUDriverPtr driver,
      * to worry about auto-setting the VIR_MIGRATE_CHANGE_PROTECTION
      * bit here, because we are already running inside the context of
      * a single job.  */
-
+    VIR_MIGRATE_LOG(vm, "===========2.SRC Begin Phase===========");
     dom_xml = qemuMigrationSrcBeginPhase(driver, vm, xmlin, dname,
                                          &cookieout, &cookieoutlen,
                                          nmigrate_disks, migrate_disks, flags);
+    linexml = qemuMigrationReplaceLineFeed(dom_xml);
+    VIR_MIGRATE_VLOG(vm, "Domain xml:%s", NULLSTR(linexml));
+    g_free(linexml);
     if (!dom_xml)
         goto cleanup;
 
@@ -4452,13 +4578,16 @@ qemuMigrationSrcPerformPeer2Peer3(virQEMUDriverPtr driver,
             goto cleanup;
     }
 
-    if (virDomainObjGetState(vm, NULL) == VIR_DOMAIN_PAUSED)
+    if (virDomainObjGetState(vm, NULL) == VIR_DOMAIN_PAUSED) {
         flags |= VIR_MIGRATE_PAUSED;
+        VIR_MIGRATE_LOG(vm, "Src vm paused");
+    }
 
     destflags = flags & ~(VIR_MIGRATE_ABORT_ON_ERROR |
                           VIR_MIGRATE_AUTO_CONVERGE);
 
     VIR_DEBUG("Prepare3 %p", dconn);
+    VIR_MIGRATE_LOG(vm, "===========3.DST Prepare Phase===========");
     cookiein = g_steal_pointer(&cookieout);
     cookieinlen = cookieoutlen;
     cookieoutlen = 0;
@@ -4525,6 +4654,7 @@ qemuMigrationSrcPerformPeer2Peer3(virQEMUDriverPtr driver,
      * confirm migration completion.
      */
     VIR_DEBUG("Perform3 %p uri=%s", sconn, NULLSTR(uri));
+    VIR_MIGRATE_LOG(vm, "===========5.SRC Perform Phase===========");
     qemuMigrationJobSetPhase(driver, vm, QEMU_MIGRATION_PHASE_PERFORM3);
     VIR_FREE(cookiein);
     cookiein = g_steal_pointer(&cookieout);
@@ -4571,7 +4701,8 @@ qemuMigrationSrcPerformPeer2Peer3(virQEMUDriverPtr driver,
     cookiein = g_steal_pointer(&cookieout);
     cookieinlen = cookieoutlen;
     cookieoutlen = 0;
-
+    VIR_MIGRATE_LOG(vm, "===========6.DST Finish Phase(%s)===========",
+                    cancelled ? "Failed" : "Success");
     if (useParams) {
         if (virTypedParamsGetString(params, nparams,
                                     VIR_MIGRATE_PARAM_DEST_NAME, NULL) <= 0 &&
@@ -4651,6 +4782,8 @@ qemuMigrationSrcPerformPeer2Peer3(virQEMUDriverPtr driver,
     cookiein = g_steal_pointer(&cookieout);
     cookieinlen = cookieoutlen;
     cookieoutlen = 0;
+    VIR_MIGRATE_LOG(vm, "===========9.SRC Confirm Phase(%s)===========",
+                    cancelled ? "Failed" : "Success");
     ret = qemuMigrationSrcConfirmPhase(driver, vm,
                                        cookiein, cookieinlen,
                                        flags, cancelled);
@@ -4680,6 +4813,18 @@ qemuMigrationSrcPerformPeer2Peer3(virQEMUDriverPtr driver,
     return ret;
 }
 
+static const char *
+qemuMigrationConnectionClosedReasonString(int reason)
+{
+    const char *reasonstring[] = {"ERROR", "EOF", "KEEPALIVE", "CLIENT"};
+
+    if (reason < 0 ||
+        reason >= (sizeof(reasonstring) / sizeof(reasonstring[0]))) {
+        return "unknown";
+    }
+
+    return reasonstring[reason];
+}
 
 static void
 qemuMigrationSrcConnectionClosed(virConnectPtr conn,
@@ -4689,6 +4834,9 @@ qemuMigrationSrcConnectionClosed(virConnectPtr conn,
     virDomainObjPtr vm = opaque;
 
     VIR_DEBUG("conn=%p, reason=%d, vm=%s", conn, reason, vm->def->name);
+    VIR_MIGRATE_LOG(vm, "Migration connection closed reason %s",
+                    qemuMigrationConnectionClosedReasonString(reason));
+
     virDomainObjBroadcast(vm);
 }
 
@@ -4770,6 +4918,8 @@ qemuMigrationSrcPerformPeer2Peer(virQEMUDriverPtr driver,
 
     qemuDomainObjEnterRemote(vm);
     dconn = virConnectOpenAuth(dconnuri, &virConnectAuthConfig, 0);
+    VIR_MIGRATE_LOG(vm, "Connect to dest libvirtd %s",
+                    dconn ? "ok" : "failed");
     if (qemuDomainObjExitRemote(vm, !offline) < 0)
         goto cleanup;
 
@@ -4783,6 +4933,8 @@ qemuMigrationSrcPerformPeer2Peer(virQEMUDriverPtr driver,
     if (virConnectSetKeepAlive(dconn, cfg->keepAliveInterval,
                                cfg->keepAliveCount) < 0)
         goto cleanup;
+    VIR_MIGRATE_LOG(vm, "Set keepalive %ds x %d",
+                    cfg->keepAliveInterval, cfg->keepAliveCount);
 
     if (virConnectRegisterCloseCallback(dconn, qemuMigrationSrcConnectionClosed,
                                         vm, NULL) < 0) {
@@ -4887,26 +5039,51 @@ qemuMigrationSrcPerformJob(virQEMUDriverPtr driver,
                            bool v3proto)
 {
     virObjectEventPtr event = NULL;
-    int ret = -1;
+    int ret = -1, i;
     virErrorPtr orig_err = NULL;
     g_autoptr(virQEMUDriverConfig) cfg = virQEMUDriverGetConfig(driver);
     qemuDomainObjPrivatePtr priv = vm->privateData;
     qemuDomainJobPrivatePtr jobPriv = priv->job.privateData;
+    char uuidstr[VIR_UUID_STRING_BUFLEN];
+    g_auto(virBuffer) parambuf = VIR_BUFFER_INITIALIZER;
 
     if (qemuMigrationJobStart(driver, vm, QEMU_ASYNC_JOB_MIGRATION_OUT,
                               flags) < 0)
         goto cleanup;
+
+    virUUIDFormat(vm->def->uuid, uuidstr);
+    VIR_MIGRATE_LOG(vm, "Migrate out vmuuid=%s, vmname=%s, vm=%p with "
+                    "flags 0x%lx", uuidstr, vm->def->name, vm, flags);
+    VIR_MIGRATE_LOG(vm, "Migration Dest: %s", dconnuri);
+
+    for (i = 0; flags && i < sizeof(flags) * CHAR_BIT; i++) {
+        if (flags & (1UL << i)) {
+            virBufferAsprintf(&parambuf, " [%s]",
+                              NULLSTR(MIGRATE_FLAGS_STRING[i]));
+        }
+    }
+
+    if (resource)
+        virBufferAsprintf(&parambuf, " [Bandwidth=%luMiB/s]", resource);
+
+    qemuMigrationParamsToStr(migParams, &parambuf);
+
+    VIR_MIGRATE_LOG(vm, "Migration Param:%s",
+                    virBufferCurrentContent(&parambuf));
 
     if (!(flags & VIR_MIGRATE_OFFLINE) && virDomainObjCheckActive(vm) < 0)
         goto endjob;
 
     if (!qemuMigrationSrcIsAllowed(driver, vm, true, flags))
         goto endjob;
+    VIR_MIGRATE_LOG(vm, "Migration is allowed");
 
-    if (!(flags & (VIR_MIGRATE_UNSAFE | VIR_MIGRATE_OFFLINE)) &&
-        !qemuMigrationSrcIsSafe(vm->def, priv->qemuCaps,
-                                nmigrate_disks, migrate_disks, flags))
-        goto endjob;
+    if (!(flags & (VIR_MIGRATE_UNSAFE | VIR_MIGRATE_OFFLINE))) {
+        if (!qemuMigrationSrcIsSafe(vm->def, priv->qemuCaps,
+                                    nmigrate_disks, migrate_disks, flags))
+            goto endjob;
+        VIR_MIGRATE_LOG(vm, "Migration is safe");
+    }
 
     qemuMigrationSrcStoreDomainState(vm);
 
@@ -4953,6 +5130,16 @@ qemuMigrationSrcPerformJob(virQEMUDriverPtr driver,
                                  jobPriv->migParams, priv->job.apiFlags);
 
     qemuMigrationSrcRestoreDomainState(driver, vm);
+
+    if (ret < 0) {
+        VIR_MIGRATE_LOG(vm, "Migrate error: %s",
+                        NULLSTR(virGetLastErrorMessage()));
+        VIR_MIGRATE_LOG(vm, "===========11.Migrate Abort===========");
+    } else {
+        VIR_MIGRATE_LOG(vm, "===========10.Migrate Done===========");
+    }
+
+    QEMU_MIGRATE_LOG_APPEND(driver, vm, "Migration job complete.");
 
     qemuMigrationJobFinish(driver, vm);
     if (!virDomainObjIsActive(vm) && ret == 0) {
@@ -5242,6 +5429,8 @@ qemuMigrationDstFinish(virQEMUDriverPtr driver,
               driver, dconn, vm, NULLSTR(cookiein), cookieinlen,
               cookieout, cookieoutlen, flags, retcode);
 
+    VIR_MIGRATE_LOG(vm, "===========6.DST Finish Phase(%s)===========",
+                    retcode ? "Failed" : "Success");
     port = priv->migrationPort;
     priv->migrationPort = 0;
 
@@ -5266,6 +5455,8 @@ qemuMigrationDstFinish(virQEMUDriverPtr driver,
      * even though VIR_MIGRATE_PERSIST_DEST was not used. */
     cookie_flags |= QEMU_MIGRATION_COOKIE_PERSISTENT;
 
+    qemuMigrationLogCookie(vm, cookiein, cookieinlen,
+                           cookie_flags, "Finish", false);
     if (!(mig = qemuMigrationCookieParse(driver, vm->def, priv->origname, priv,
                                          cookiein, cookieinlen, cookie_flags)))
         goto endjob;
@@ -5309,6 +5500,7 @@ qemuMigrationDstFinish(virQEMUDriverPtr driver,
         goto endjob;
 
     if (flags & VIR_MIGRATE_PERSIST_DEST) {
+        VIR_MIGRATE_LOG(vm, "Persist dest xml");
         if (qemuMigrationDstPersist(driver, vm, mig, !v3proto) < 0) {
             /* Hmpf.  Migration was successful, but making it persistent
              * was not.  If we report successful, then when this domain
@@ -5357,6 +5549,7 @@ qemuMigrationDstFinish(virQEMUDriverPtr driver,
          * >= 0.10.6 to work properly.  This isn't strictly necessary on
          * older qemu's, but it also doesn't hurt anything there
          */
+        VIR_MIGRATE_LOG(vm, "Resume dest vm");
         if (qemuProcessStartCPUs(driver, vm,
                                  inPostCopy ? VIR_DOMAIN_RUNNING_POSTCOPY
                                             : VIR_DOMAIN_RUNNING_MIGRATED,
@@ -5448,6 +5641,7 @@ qemuMigrationDstFinish(virQEMUDriverPtr driver,
         !(flags & VIR_MIGRATE_OFFLINE) &&
         virDomainObjIsActive(vm)) {
         if (doKill) {
+            VIR_MIGRATE_LOG(vm, "Kill dest vm");
             qemuProcessStop(driver, vm, VIR_DOMAIN_SHUTOFF_FAILED,
                             QEMU_ASYNC_JOB_MIGRATION_IN,
                             VIR_QEMU_PROCESS_STOP_MIGRATED);
@@ -5483,6 +5677,13 @@ qemuMigrationDstFinish(virQEMUDriverPtr driver,
 
     qemuMigrationParamsReset(driver, vm, QEMU_ASYNC_JOB_MIGRATION_IN,
                              jobPriv->migParams, priv->job.apiFlags);
+    if (!retcode && dom) {
+        VIR_MIGRATE_LOG(vm, "===========7.DST Finish Done(%d)===========",
+                        virGetLastErrorCode());
+    } else {
+        VIR_MIGRATE_LOG(vm, "===========8.DST Finish Abort(%d)===========",
+                        virGetLastErrorCode());
+    }
 
     qemuMigrationJobFinish(driver, vm);
     if (!virDomainObjIsActive(vm))
@@ -5494,6 +5695,7 @@ qemuMigrationDstFinish(virQEMUDriverPtr driver,
     if (priv->mon)
         qemuMonitorSetDomainLog(priv->mon, NULL, NULL, NULL);
     VIR_FREE(priv->origname);
+
     virDomainObjEndAPI(&vm);
     virErrorRestore(&orig_err);
 
@@ -5750,6 +5952,10 @@ qemuMigrationJobSetPhase(virQEMUDriverPtr driver,
         return;
     }
 
+    VIR_MIGRATE_LOG(vm, "Migration set phase from %s to %s",
+                    qemuMigrationJobPhaseTypeToString(priv->job.phase),
+                    qemuMigrationJobPhaseTypeToString(phase));
+
     qemuDomainObjSetJobPhase(driver, vm, phase);
 }
 
@@ -5895,4 +6101,60 @@ qemuMigrationSrcFetchMirrorStats(virQEMUDriverPtr driver,
 
     virHashFree(blockinfo);
     return 0;
+}
+
+static char *
+qemuMigrationReplaceLineFeed(const char *str)
+{
+    char *linestr = NULL;
+    char *ptr = NULL;
+
+    if (!str)
+        return NULL;
+
+    linestr = g_strdup(str);
+    ptr = linestr;
+    while (*ptr) {
+        if (*ptr == '\n')
+            *ptr = ' ';
+        ptr++;
+    }
+
+    return linestr;
+}
+
+static void
+qemuMigrationLogCookie(virDomainObjPtr vm,
+                     const char *cookiein,
+                     int cookieinlen,
+                     unsigned int flags,
+                     const char *phase,
+                     bool details)
+{
+    char *compactxml = NULL;
+
+    if (cookiein && cookieinlen &&
+        cookiein[cookieinlen - 1] != '\0') {
+        return;
+    }
+
+    VIR_MIGRATE_LOG(vm, "%s phase cookie parse flags 0x%x len %d",
+                    NULLSTR(phase), flags, cookieinlen);
+
+    compactxml = qemuMigrationReplaceLineFeed(cookiein);
+
+    if (details)
+        VIR_MIGRATE_LOG(vm, "%s phase cookie xml:%s", NULLSTR(phase),
+                        NULLSTR(compactxml));
+    else
+        VIR_MIGRATE_VLOG(vm, "%s phase cookie xml:%s", NULLSTR(phase),
+                         NULLSTR(compactxml));
+
+    g_free(compactxml);
+}
+
+void
+qemuMigrationLogEvt(virDomainObjPtr vm, const char *msg, const char *status)
+{
+    VIR_MIGRATE_LOG(vm, msg, status);
 }

@@ -162,3 +162,7 @@ qemuMigrationCapsCheck(virQEMUDriverPtr driver,
 bool
 qemuMigrationCapsGet(virDomainObjPtr vm,
                      qemuMigrationCapability cap);
+
+void
+qemuMigrationParamsToStr(qemuMigrationParamsPtr migParams,
+                         virBufferPtr buf);

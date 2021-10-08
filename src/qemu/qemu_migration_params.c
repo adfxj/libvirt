@@ -1428,3 +1428,69 @@ qemuMigrationCapsGet(virDomainObjPtr vm,
 
     return enabled;
 }
+
+
+void
+qemuMigrationParamsToStr(qemuMigrationParamsPtr migParams, virBufferPtr buf)
+{
+    qemuMigrationParamValuePtr pv;
+    qemuMigrationCapability cap;
+    bool caps_enabled = false;
+    size_t i;
+
+    if (!migParams)
+        return;
+
+    if (migParams->compMethods)
+        virBufferAsprintf(buf, " [CompMethods=%llu]", migParams->compMethods);
+
+    for (cap = 0; cap < QEMU_MIGRATION_CAP_LAST; cap++) {
+        bool state = false;
+
+        ignore_value(virBitmapGetBit(migParams->caps, cap, &state));
+
+        if (!state)
+            continue;
+
+        if (caps_enabled) {
+            virBufferAsprintf(buf, " %s",
+                              qemuMigrationCapabilityTypeToString(cap));
+        } else {
+            caps_enabled = true;
+            virBufferAsprintf(buf, " [Caps=%s",
+                              qemuMigrationCapabilityTypeToString(cap));
+        }
+    }
+
+    if (caps_enabled) {
+        virBufferAsprintf(buf, "]");
+    }
+
+    for (i = 0; i < QEMU_MIGRATION_PARAM_LAST; i++) {
+        pv = &migParams->params[i];
+
+        if (!pv->set)
+            continue;
+
+        virBufferAsprintf(buf, " [%s=",
+                          qemuMigrationParamTypeToString(i));
+
+        switch (qemuMigrationParamTypes[i]) {
+        case QEMU_MIGRATION_PARAM_TYPE_INT:
+            virBufferAsprintf(buf, "%d]", pv->value.i);
+            break;
+
+        case QEMU_MIGRATION_PARAM_TYPE_ULL:
+            virBufferAsprintf(buf, "%llu]", pv->value.ull);
+            break;
+
+        case QEMU_MIGRATION_PARAM_TYPE_BOOL:
+            virBufferAsprintf(buf, "%s]", pv->value.b ? "yes" : "no");
+            break;
+
+        case QEMU_MIGRATION_PARAM_TYPE_STRING:
+            virBufferEscapeString(buf, "%s]", pv->value.s);
+            break;
+        }
+    }
+}

@@ -1642,7 +1642,13 @@ qemuProcessHandleMigrationStatus(qemuMonitorPtr mon G_GNUC_UNUSED,
     g_autoptr(virQEMUDriverConfig) cfg = virQEMUDriverGetConfig(driver);
     int reason;
 
+    qemuMigrationLogEvt(vm, "Event migration status %s",
+                        qemuMonitorMigrationStatusTypeToString(status));
+
     virObjectLock(vm);
+
+    qemuMigrationLogEvt(vm, "Handle migration status %s",
+                        qemuMonitorMigrationStatusTypeToString(status));
 
     VIR_DEBUG("Migration of domain %p %s changed state to %s",
               vm, vm->def->name,

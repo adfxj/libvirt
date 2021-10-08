@@ -44,6 +44,7 @@ typedef enum {
     VIR_LOG_INFO,
     VIR_LOG_WARN,
     VIR_LOG_ERROR,
+    VIR_LOG_MIGRATE = 1000,
 } virLogPriority;
 
 #define VIR_LOG_DEFAULT VIR_LOG_WARN

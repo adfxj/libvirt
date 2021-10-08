@@ -241,6 +241,8 @@ virLogPriorityString(virLogPriority lvl)
         return "warning";
     case VIR_LOG_ERROR:
         return "error";
+    case VIR_LOG_MIGRATE:
+        return "migrate";
     }
     return "unknown";
 }
@@ -735,6 +737,7 @@ virLogPrioritySyslog(virLogPriority priority)
         return LOG_WARNING;
     case VIR_LOG_ERROR:
         return LOG_ERR;
+    case VIR_LOG_MIGRATE:
     default:
         return LOG_ERR;
     }

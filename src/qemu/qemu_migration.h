@@ -258,3 +258,6 @@ qemuMigrationSrcFetchMirrorStats(virQEMUDriverPtr driver,
                                  virDomainObjPtr vm,
                                  qemuDomainAsyncJob asyncJob,
                                  qemuDomainJobInfoPtr jobInfo);
+void
+qemuMigrationLogEvt(virDomainObjPtr vm, const char *msg, const char *status);
+
