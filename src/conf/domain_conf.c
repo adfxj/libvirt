@@ -372,6 +372,7 @@ VIR_ENUM_IMPL(virDomainDiskErrorPolicy,
               "report",
               "ignore",
               "enospace",
+              "retry"
 );
 
 VIR_ENUM_IMPL(virDomainDiskIo,

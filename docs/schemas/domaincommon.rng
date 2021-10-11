@@ -2274,6 +2274,7 @@
         <value>report</value>
         <value>ignore</value>
         <value>enospace</value>
+        <value>retry</value>
       </choice>
     </attribute>
   </define>
@@ -2283,6 +2284,7 @@
         <value>stop</value>
         <value>report</value>
         <value>ignore</value>
+        <value>retry</value>
       </choice>
     </attribute>
   </define>
