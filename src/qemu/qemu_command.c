@@ -1353,7 +1353,8 @@ qemuBuildDiskThrottling(virDomainDiskDefPtr disk,
 
 static void
 qemuBuildDiskFrontendAttributeErrorPolicy(virDomainDiskDefPtr disk,
-                                          virBufferPtr buf)
+                                          virBufferPtr buf,
+                                          virQEMUCapsPtr qemuCaps)
 {
     const char *wpolicy = NULL;
     const char *rpolicy = NULL;
@@ -1379,6 +1380,15 @@ qemuBuildDiskFrontendAttributeErrorPolicy(virDomainDiskDefPtr disk,
         virBufferAsprintf(buf, ",werror=%s", wpolicy);
     if (rpolicy)
         virBufferAsprintf(buf, ",rerror=%s", rpolicy);
+
+    if (((disk->error_policy == VIR_DOMAIN_DISK_ERROR_POLICY_RETRY)
+        || (disk->rerror_policy == VIR_DOMAIN_DISK_ERROR_POLICY_RETRY))
+        && virQEMUCapsGet(qemuCaps, QEMU_CAPS_WERROR_RETRY)) {
+        if (disk->retry_interval)
+            virBufferAsprintf(buf, ",retry_interval=%u", disk->retry_interval);
+        if (disk->retry_timeout)
+            virBufferAsprintf(buf, ",retry_timeout=%u", disk->retry_timeout);
+    }
 }
 
 
@@ -1433,7 +1443,7 @@ qemuBuildDriveStr(virDomainDiskDefPtr disk,
     /* werror/rerror are really frontend attributes, but older
      * qemu requires them on -drive instead of -device */
     if (!virQEMUCapsGet(qemuCaps, QEMU_CAPS_STORAGE_WERROR))
-        qemuBuildDiskFrontendAttributeErrorPolicy(disk, &opt);
+        qemuBuildDiskFrontendAttributeErrorPolicy(disk, &opt, qemuCaps);
 
     if (disk->src->readonly)
         virBufferAddLit(&opt, ",readonly=on");
@@ -1778,7 +1788,7 @@ qemuBuildDiskDeviceStr(const virDomainDef *def,
     qemuBuildDiskFrontendAttributes(disk, &opt);
 
     if (virQEMUCapsGet(qemuCaps, QEMU_CAPS_STORAGE_WERROR))
-        qemuBuildDiskFrontendAttributeErrorPolicy(disk, &opt);
+        qemuBuildDiskFrontendAttributeErrorPolicy(disk, &opt, qemuCaps);
 
     return virBufferContentAndReset(&opt);
 }

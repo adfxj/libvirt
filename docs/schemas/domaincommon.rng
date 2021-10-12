@@ -2210,6 +2210,12 @@
         <ref name="driverRerrorPolicy"/>
       </optional>
       <optional>
+        <ref name="driverRetryInterval"/>
+      </optional>
+      <optional>
+        <ref name="driverRetryTimeout"/>
+      </optional>
+      <optional>
         <ref name="driverIO"/>
       </optional>
       <optional>
@@ -2286,6 +2292,16 @@
         <value>ignore</value>
         <value>retry</value>
       </choice>
+    </attribute>
+  </define>
+  <define name="driverRetryInterval">
+    <attribute name="retry_interval">
+      <ref name="unsignedInt"/>
+    </attribute>
+  </define>
+  <define name="driverRetryTimeout">
+    <attribute name="retry_timeout">
+      <ref name="unsignedInt"/>
     </attribute>
   </define>
   <define name="driverIO">

@@ -10348,6 +10348,25 @@ virDomainDiskDefDriverParseXML(virDomainDiskDefPtr def,
     }
     VIR_FREE(tmp);
 
+    if ((tmp = virXMLPropString(cur, "retry_interval")) &&
+        (virStrToLong_uip(tmp, NULL, 10, &def->retry_interval) < 0 ||
+         def->retry_interval == 0)) {
+        virReportError(VIR_ERR_XML_ERROR,
+                       _("Invalid retry attribute in disk driver element: %s"),
+                       tmp);
+        return -1;
+    }
+    VIR_FREE(tmp);
+
+    if ((tmp = virXMLPropString(cur, "retry_timeout")) &&
+        (virStrToLong_uip(tmp, NULL, 10, &def->retry_timeout) < 0)) {
+        virReportError(VIR_ERR_XML_ERROR,
+                       _("Invalid retry attribute in disk driver element: %s"),
+                       tmp);
+        return -1;
+    }
+    VIR_FREE(tmp);
+
     if ((tmp = virXMLPropString(cur, "io")) &&
         (def->iomode = virDomainDiskIoTypeFromString(tmp)) <= 0) {
         virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
@@ -25679,6 +25698,12 @@ virDomainDiskDefFormatDriver(virBufferPtr buf,
     if (disk->rerror_policy)
         virBufferAsprintf(&driverBuf, " rerror_policy='%s'",
                           virDomainDiskErrorPolicyTypeToString(disk->rerror_policy));
+
+    if (disk->retry_interval)
+        virBufferAsprintf(&driverBuf, " retry_interval='%u'", disk->retry_interval);
+
+    if (disk->retry_timeout)
+        virBufferAsprintf(&driverBuf, " retry_timeout='%u'", disk->retry_timeout);
 
     if (disk->iomode)
         virBufferAsprintf(&driverBuf, " io='%s'",
