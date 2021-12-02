@@ -6680,6 +6680,9 @@ qemuBuildMachineCommandLine(virCommandPtr cmd,
     if (def->mem.nosharepages)
         virBufferAddLit(&buf, ",mem-merge=off");
 
+    if (def->mem.memfd_alloc)
+        virBufferAddLit(&buf, ",memfd-alloc=on");
+
     if (def->keywrap &&
         !qemuAppendKeyWrapMachineParms(&buf, qemuCaps, def->keywrap))
         return -1;

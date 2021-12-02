@@ -21267,6 +21267,9 @@ virDomainDefParseMemory(virDomainDefPtr def,
     if ((node = virXPathNode("./memoryBacking/nosharepages", ctxt)))
         def->mem.nosharepages = true;
 
+    if ((node = virXPathNode("./memoryBacking/memfd-alloc", ctxt)))
+        def->mem.memfd_alloc = true;
+
     if (virXPathBoolean("boolean(./memoryBacking/locked)", ctxt))
         def->mem.locked = true;
 
@@ -29605,6 +29608,8 @@ virDomainMemorybackingFormat(virBufferPtr buf,
         virDomainHugepagesFormat(&childBuf, mem->hugepages, mem->nhugepages);
     if (mem->nosharepages)
         virBufferAddLit(&childBuf, "<nosharepages/>\n");
+    if (mem->memfd_alloc)
+        virBufferAddLit(&childBuf, "<memfd-alloc/>\n");
     if (mem->locked)
         virBufferAddLit(&childBuf, "<locked/>\n");
     if (mem->source)

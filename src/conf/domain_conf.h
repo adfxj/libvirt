@@ -2459,6 +2459,7 @@ struct _virDomainMemtune {
     unsigned int memory_slots; /* maximum count of RAM memory slots */
 
     bool nosharepages;
+    bool memfd_alloc;
     bool locked;
     int dump_core; /* enum virTristateSwitch */
     unsigned long long hard_limit; /* in kibibytes, limit at off_t bytes */

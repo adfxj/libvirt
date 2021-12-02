@@ -673,6 +673,11 @@
               </element>
             </optional>
             <optional>
+              <element name="memfd-alloc">
+                <empty/>
+              </element>
+            </optional>
+            <optional>
               <element name="locked">
                 <empty/>
               </element>
