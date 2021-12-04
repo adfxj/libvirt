@@ -4874,6 +4874,11 @@ qemuBuildChrChardevStr(virLogManagerPtr logManager,
         return NULL;
     }
 
+    if (dev->reopen != VIR_TRISTATE_SWITCH_ABSENT) {
+        virBufferAsprintf(&buf, ",reopen-on-cpr=%s",
+                          virTristateSwitchTypeToString(dev->reopen));
+    }
+
     if (dev->logfile) {
         if (qemuBuildChrChardevFileStr(logManager, cmd, def, &buf,
                                        "logfile", dev->logfile,

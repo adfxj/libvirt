@@ -4316,6 +4316,13 @@
       <ref name="qemucdevSrcTypeChoice"/>
     </attribute>
   </define>
+  <define name="reopen">
+    <optional>
+      <attribute name="reopen">
+        <ref name="virOnOff"/>
+      </attribute>
+    </optional>
+  </define>
   <define name="qemucdevSrcDef">
     <zeroOrMore>
       <element name="source">

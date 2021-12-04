@@ -13428,39 +13428,39 @@ virDomainChrDefNew(virDomainXMLOptionPtr xmlopt)
  *
  * The XML we're dealing with looks like
  *
- * <serial type="pty">
+ * <serial type="pty" reopen="on">
  *   <source path="/dev/pts/3"/>
  *   <target port="1"/>
  * </serial>
  *
- * <serial type="dev">
+ * <serial type="dev" reopen="on">
  *   <source path="/dev/ttyS0"/>
  *   <target port="1"/>
  * </serial>
  *
- * <serial type="tcp">
+ * <serial type="tcp" reopen="on">
  *   <source mode="connect" host="0.0.0.0" service="2445"/>
  *   <target port="1"/>
  * </serial>
  *
- * <serial type="tcp">
+ * <serial type="tcp" reopen="on">
  *   <source mode="bind" host="0.0.0.0" service="2445"/>
  *   <target port="1"/>
  *   <protocol type='raw'/>
  * </serial>
  *
- * <serial type="udp">
+ * <serial type="udp" reopen="on">
  *   <source mode="bind" host="0.0.0.0" service="2445"/>
  *   <source mode="connect" host="0.0.0.0" service="2445"/>
  *   <target port="1"/>
  * </serial>
  *
- * <serial type="unix">
+ * <serial type="unix" reopen="on">
  *   <source mode="bind" path="/tmp/foo"/>
  *   <target port="1"/>
  * </serial>
  *
- * <serial type="nmdm">
+ * <serial type="nmdm" reopen="on">
  *   <source master="/dev/nmdm0A" slave="/dev/nmdm0B"/>
  *   <target port="1">
  * </serial>
@@ -13477,6 +13477,7 @@ virDomainChrDefParseXML(virDomainXMLOptionPtr xmlopt,
     virDomainChrDefPtr def;
     bool seenTarget = false;
     g_autofree char *type = NULL;
+    g_autofree char *reopen = NULL;
 
     if (!(def = virDomainChrDefNew(xmlopt)))
         return NULL;
@@ -13488,6 +13489,12 @@ virDomainChrDefParseXML(virDomainXMLOptionPtr xmlopt,
         virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
                        _("unknown type presented to host for character device: %s"),
                        type);
+        goto error;
+    }
+    if ((reopen = virXMLPropString(node, "reopen")) &&
+        (def->source->reopen = virTristateSwitchTypeFromString(reopen)) <= 0) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                       _("unknown reopen mode '%s'"), reopen);
         goto error;
     }
 
@@ -27306,6 +27313,10 @@ virDomainChrAttrsDefFormat(virBufferPtr buf,
 
     /* Compat with legacy <console tty='/dev/pts/5'/> syntax */
     virBufferAsprintf(buf, " type='%s'", type);
+    if (def->reopen != VIR_TRISTATE_SWITCH_ABSENT) {
+        virBufferAsprintf(buf, " reopen='%s'",
+                          virTristateSwitchTypeToString(def->reopen));
+    }
     if (tty_compat) {
         virBufferEscapeString(buf, " tty='%s'",
                               def->data.file.path);

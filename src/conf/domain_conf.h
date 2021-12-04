@@ -1222,6 +1222,8 @@ struct _virDomainChrSourceReconnectDef {
 struct _virDomainChrSourceDef {
     virObject parent;
     int type; /* virDomainChrType */
+    int reopen; /* virTristateSwitch */
+
     virObjectPtr privateData;
     union {
         /* no <source> for null, vc, stdio */
