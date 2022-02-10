@@ -41,6 +41,7 @@ obs_build:
     - echo $CI_JOB_NAME
     - pwd
     - ls -l
+    - date
 
     # check obs OBS_PROJECT
     - osc -c $OSCRC co $OBS_PROJECT $OBS_PACKAGE
@@ -48,6 +49,7 @@ obs_build:
 
     - tar --transform="s/$GITLAB_PROJECT/$OBS_SPEC_VERSION/" --exclude=.git -cJf $OBS_SPEC_VERSION.tar.xz $GITLAB_PROJECT
     - cp -rf $OBS_SPEC_VERSION.tar.xz $OBS_PROJECT/$OBS_PACKAGE/
+    - cp -rf $GITLAB_PROJECT/$OBS_SPEC_FILE $OBS_PROJECT/$OBS_PACKAGE/
 
     - echo "wait until last build finished"
     - while true; do if osc -c $OSCRC results $OBS_PROJECT $OBS_PACKAGE -v | egrep -q 'building|signing'; then sleep 5; else break; fi; done
@@ -59,5 +61,6 @@ obs_build:
     - echo "waiting for build finish..."
     - sleep 10 # sleep for obs job to start
     - while true; do if osc -c $OSCRC results $OBS_PROJECT $OBS_PACKAGE -v | egrep -q 'building|signing'; then sleep 5; else break; fi; done
-    - if [ `osc -c $OSCRC results $OBS_PROJECT $OBS_PACKAGE -v | grep -c failed` != "0" ]; then echo "build failed"; echo "x86_64 log"; osc -c $OSCRC remotebuildlog $OBS_PROJECT $OBS_PACKAGE standard_x86_64 x86_64 | tail -100; echo "aarch64 log"; osc -c $OSCRC remotebuildlog $OBS_PROJECT $OBS_PACKAGE standard_aarch64 aarch64 | tail -100; exit 1;  fi 
+    - if [ `osc -c $OSCRC results $OBS_PROJECT $OBS_PACKAGE -v | grep -c failed` != "0" ]; then echo "build failed"; echo "x86_64 log"; osc -c $OSCRC remotebuildlog $OBS_PROJECT $OBS_PACKAGE standard_x86_64 x86_64 | tail -100; echo "aarch64 log"; osc -c $OSCRC remotebuildlog $OBS_PROJECT $OBS_PACKAGE standard_aarch64 aarch64 | tail -100; exit 1;  fi
+    - date
 
