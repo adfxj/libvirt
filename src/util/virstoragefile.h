@@ -23,8 +23,6 @@
 
 #include "internal.h"
 
-int virStorageFileChainGetBroken(virStorageSourcePtr chain,
-                                 char **broken_file);
 
 int virStorageFileParseChainIndex(const char *diskTarget,
                                   const char *name,

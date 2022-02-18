@@ -3245,7 +3245,6 @@ virSocketAddrSetPort;
 
 # util/virstoragefile.h
 virStorageFileCanonicalizePath;
-virStorageFileChainGetBroken;
 virStorageFileGetLVMKey;
 virStorageFileGetNPIVKey;
 virStorageFileGetSCSIKey;
