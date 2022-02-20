@@ -246,6 +246,7 @@
   <flag name='blockdev-hostdev-scsi'/>
   <flag name='blockdev-mirror'/>
   <flag name='calc-dirty-rate'/>
+  <flag name='dirtyrate-param.mode'/>
   <version>5000000</version>
   <kvmVersion>0</kvmVersion>
   <microcodeVersion>43100241</microcodeVersion>
