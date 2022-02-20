@@ -716,8 +716,9 @@ int qemuMonitorJSONSetTraceEvent(qemuMonitorPtr mon,
                                  bool enable);
 
 int
-qemuMonitorJSONStartDirtyRateCalc(qemuMonitorPtr mon,
-                                  int seconds);
+qemuMonitorJSONStartDirtyRateCalc(qemuMonitor *mon,
+                                  int seconds,
+                                  qemuMonitorDirtyRateCalcMode mode);
 
 int
 qemuMonitorJSONQueryDirtyRate(qemuMonitorPtr mon,

@@ -1532,9 +1532,23 @@ int qemuMonitorSetTraceEvent(qemuMonitorPtr mon,
                              const char *event,
                              bool enable);
 
+/**
+ * qemuMonitorDirtyRateCalcMode:
+ *
+ * Dirty page rate calculation mode used during measurement.
+ */
+typedef enum {
+    QEMU_MONITOR_DIRTYRATE_CALC_MODE_DIRTY_BITMAP = 0,
+    QEMU_MONITOR_DIRTYRATE_CALC_MODE_DIRTY_RING,
+    QEMU_MONITOR_DIRTYRATE_CALC_MODE_LAST,
+} qemuMonitorDirtyRateCalcMode;
+
+VIR_ENUM_DECL(qemuMonitorDirtyRateCalcMode);
+
 int
-qemuMonitorStartDirtyRateCalc(qemuMonitorPtr mon,
-                              int seconds);
+qemuMonitorStartDirtyRateCalc(qemuMonitor *mon,
+                              int seconds,
+                              qemuMonitorDirtyRateCalcMode mode);
 
 typedef struct _qemuMonitorDirtyRateInfo qemuMonitorDirtyRateInfo;
 typedef qemuMonitorDirtyRateInfo *qemuMonitorDirtyRateInfoPtr;

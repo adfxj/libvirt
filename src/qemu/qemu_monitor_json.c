@@ -9636,6 +9636,10 @@ qemuMonitorJSONGetCPUMigratable(qemuMonitorPtr mon,
                                   migratable);
 }
 
+VIR_ENUM_IMPL(qemuMonitorDirtyRateCalcMode,
+              QEMU_MONITOR_DIRTYRATE_CALC_MODE_LAST,
+              "dirty-bitmap",
+              "dirty-ring");
 
 int
 qemuMonitorJSONSetTraceEvent(qemuMonitorPtr mon,
@@ -9666,16 +9670,22 @@ qemuMonitorJSONSetTraceEvent(qemuMonitorPtr mon,
 
 
 int
-qemuMonitorJSONStartDirtyRateCalc(qemuMonitorPtr mon,
-                                  int seconds)
+qemuMonitorJSONStartDirtyRateCalc(qemuMonitor *mon,
+                                  int seconds,
+                                  qemuMonitorDirtyRateCalcMode mode)
 {
     g_autoptr(virJSONValue) cmd = NULL;
     g_autoptr(virJSONValue) reply = NULL;
+    const char *modestr = NULL;
+
+    modestr = qemuMonitorDirtyRateCalcModeTypeToString(mode);
 
     if (!(cmd = qemuMonitorJSONMakeCommand("calc-dirty-rate",
                                            "i:calc-time", seconds,
-                                           NULL)))
+                                           "S:mode", modestr,
+                                           NULL))) {
         return -1;
+    }
 
     if (qemuMonitorJSONCommand(mon, cmd, &reply) < 0)
         return -1;
