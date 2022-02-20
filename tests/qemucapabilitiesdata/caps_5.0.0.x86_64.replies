@@ -593,6 +593,9 @@
     },
     {
       "name": "query-status"
+    },
+    {
+      "name": "calc-dirty-rate"
     }
   ],
   "id": "libvirt-4"
@@ -12687,6 +12690,12 @@
       "ret-type": "220",
       "meta-type": "command",
       "arg-type": "0"
+    },
+    {
+      "name": "calc-dirty-rate",
+      "ret-type": "0",
+      "meta-type": "command",
+      "arg-type": "539"
     },
     {
       "name": "0",
@@ -25054,6 +25063,29 @@
       "values": [
         "in-use",
         "auto"
+      ]
+    },
+    {
+      "name": "539",
+      "members": [
+        {
+          "name": "calc-time",
+          "type": "int"
+        },
+        {
+          "name": "mode",
+          "default": null,
+          "type": "540"
+        }
+      ],
+      "meta-type": "object"
+    },
+    {
+      "name": "540",
+      "meta-type": "enum",
+      "values": [
+        "dirty-bitmap",
+        "dirty-ring"
       ]
     }
   ],

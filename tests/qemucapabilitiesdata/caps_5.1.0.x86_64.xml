@@ -247,6 +247,7 @@
   <flag name='virtio-balloon.free-page-reporting'/>
   <flag name='netdev.vhost-vdpa'/>
   <flag name='blockdev-mirror'/>
+  <flag name='calc-dirty-rate'/>
   <version>5001000</version>
   <kvmVersion>0</kvmVersion>
   <microcodeVersion>43100242</microcodeVersion>
