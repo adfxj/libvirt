@@ -208,6 +208,7 @@ VIR_ENUM_IMPL(virDomainKVM,
               VIR_DOMAIN_KVM_LAST,
               "hidden",
               "hint-dedicated",
+              "dirty-ring",
 );
 
 VIR_ENUM_IMPL(virDomainXen,
@@ -19866,6 +19867,7 @@ virDomainFeaturesDefParse(virDomainDefPtr def,
             switch ((virDomainKVM) feature) {
                 case VIR_DOMAIN_KVM_HIDDEN:
                 case VIR_DOMAIN_KVM_DEDICATED:
+                case VIR_DOMAIN_KVM_DIRTY_RING:
                     if (!(tmp = virXMLPropString(nodes[i], "state"))) {
                         virReportError(VIR_ERR_XML_ERROR,
                                        _("missing 'state' attribute for "
@@ -19884,6 +19886,26 @@ virDomainFeaturesDefParse(virDomainDefPtr def,
 
                     VIR_FREE(tmp);
                     def->kvm_features[feature] = value;
+
+                    /* dirty ring feature should parse size property */
+                    if ((virDomainKVM)feature == VIR_DOMAIN_KVM_DIRTY_RING &&
+                        value == VIR_TRISTATE_SWITCH_ON) {
+
+                        if (virXMLPropUInt(nodes[i], "size", 0, VIR_XML_PROP_REQUIRED,
+                                           &def->dirty_ring_size) < 0) {
+                            return -1;
+                        }
+
+                        if (!VIR_IS_POW2(def->dirty_ring_size) ||
+                            def->dirty_ring_size < 1024 ||
+                            def->dirty_ring_size > 65536) {
+                            virReportError(VIR_ERR_XML_ERROR, "%s",
+                                           _("dirty ring must be power of 2 and ranges [1024, 65536]"));
+
+                            return -1;
+                        }
+                    }
+
                     break;
 
                 /* coverity[dead_error_begin] */
@@ -24058,6 +24080,27 @@ virDomainDefFeaturesCheckABIStability(virDomainDefPtr src,
                                    virDomainKVMTypeToString(i),
                                    virTristateSwitchTypeToString(src->kvm_features[i]),
                                    virTristateSwitchTypeToString(dst->kvm_features[i]));
+                    return false;
+                }
+                break;
+
+            case VIR_DOMAIN_KVM_DIRTY_RING:
+                if (src->kvm_features[i] != dst->kvm_features[i]) {
+                    virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                   _("State of KVM feature '%s' differs: "
+                                     "source: '%s', destination: '%s'"),
+                                   virDomainKVMTypeToString(i),
+                                   virTristateSwitchTypeToString(src->kvm_features[i]),
+                                   virTristateSwitchTypeToString(dst->kvm_features[i]));
+                    return false;
+                }
+
+                if (src->dirty_ring_size != dst->dirty_ring_size) {
+                    virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                   _("dirty ring size of KVM feature '%s' differs: "
+                                     "source: '%d', destination: '%d'"),
+                                   virDomainKVMTypeToString(i),
+                                   src->dirty_ring_size, dst->dirty_ring_size);
                     return false;
                 }
 
@@ -29839,6 +29882,20 @@ virDomainDefFormatFeatures(virBufferPtr buf,
                                           virDomainKVMTypeToString(j),
                                           virTristateSwitchTypeToString(
                                               def->kvm_features[j]));
+                    break;
+
+                case VIR_DOMAIN_KVM_DIRTY_RING:
+                    if (def->kvm_features[j] != VIR_TRISTATE_SWITCH_ABSENT) {
+                        virBufferAsprintf(&childBuf, "<%s state='%s'",
+                                          virDomainKVMTypeToString(j),
+                                          virTristateSwitchTypeToString(def->kvm_features[j]));
+                        if (def->dirty_ring_size > 0) {
+                            virBufferAsprintf(&childBuf, " size='%d'/>\n",
+                                              def->dirty_ring_size);
+                        } else {
+                            virBufferAddLit(&childBuf, "/>\n");
+                        }
+                    }
                     break;
 
                 /* coverity[dead_error_begin] */
