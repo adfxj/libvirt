@@ -37,6 +37,9 @@ after_script:
  
 obs_build:
   stage: build
+  only:
+    - test-for-virt
+    - master
   script:
     - echo $CI_JOB_NAME
     - pwd
