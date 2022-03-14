@@ -9676,6 +9676,186 @@ qemuDomainSetSchedulerParameters(virDomainPtr dom,
 }
 
 static int
+qemuSetMetadataCPUPriorityFlags(virDomainPtr dom,
+                                const char* priority_str,
+                                unsigned int flags) {
+    virDomainObjPtr vm = NULL;
+    virQEMUDriverPtr driver = dom->conn->privateData;
+    g_autoptr(virQEMUDriverConfig) cfg = NULL;
+    g_autofree char* uri_metadata = NULL;
+    int ret = -1;
+
+    if (!(vm = qemuDomainObjFromDomain(dom))) {
+        ret = -1;
+        goto cleanup;
+    }
+
+    cfg = virQEMUDriverGetConfig(driver);
+
+    if (qemuDomainObjBeginJob(driver, vm, QEMU_JOB_MODIFY) < 0)
+        goto cleanup;
+
+    /* update metadata */
+    uri_metadata = VIR_DOMAIN_METADATA_CTYUN_NODE_CONTRUCTOR(VIR_DOMAIN_METADATA_CTYUN_NODE_CPU_PRIORITY,
+                                                             priority_str);
+    ret = virDomainObjSetMetadataNodeContent(vm,
+                                             VIR_DOMAIN_METADATA_CTYUN_NS_URI,
+                                             VIR_DOMAIN_METADATA_CTYUN_NS_PREFIX,
+                                             uri_metadata,
+                                             VIR_DOMAIN_METADATA_CTYUN_NODE_CPU_PRIORITY,
+                                             priority_str,
+                                             driver->xmlopt, cfg->stateDir,
+                                             cfg->configDir, flags);
+    if (ret < 0) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                       _("set %s in metadata of %s failed"),
+                       VIR_DOMAIN_METADATA_CTYUN_NODE_CPU_PRIORITY,
+                       VIR_DOMAIN_METADATA_CTYUN_NS_URI);
+        goto endjob;
+    }
+
+    ret = 0;
+
+ endjob:
+    qemuDomainObjEndJob(driver, vm);
+
+ cleanup:
+    virDomainObjEndAPI(&vm);
+    return ret;
+}
+
+static int
+qemuDomainSetCPUPriorityFlags(virDomainPtr dom,
+                              unsigned int priority,
+                              unsigned int flags) {
+
+    int ret = -1;
+    virTypedParameterPtr sched_params = NULL;
+    int nparams = 0, max_params=0;
+    const char *priority_str = NULL;
+
+    virCheckFlags(VIR_DOMAIN_AFFECT_LIVE |
+                  VIR_DOMAIN_AFFECT_CONFIG, -1);
+
+    /* set scheduler parameters */
+     if (virTypedParamsAddULLong(&sched_params, &nparams, &max_params,
+                                 VIR_DOMAIN_SCHEDULER_CPU_SHARES,
+                                 VIR_DOMAIN_WEIGHTED_CPU_SHARES(priority)) < 0) {
+            goto cleanup;
+    }
+
+    ret = qemuDomainSetSchedulerParametersFlags(dom, sched_params, nparams, flags);
+    if (ret < 0) {
+        goto cleanup;
+    }
+
+    /* update metadata */
+    priority_str = virDomainCPUPriorityTypeToString(priority);
+    ret = qemuSetMetadataCPUPriorityFlags(dom, priority_str, flags);
+    if (ret < 0) {
+        goto cleanup;
+    }
+
+    ret = 0;
+
+ cleanup:
+    virTypedParamsFree(sched_params, nparams);
+    return ret;
+}
+
+static int
+qemuDomainSetCPUPriority(virDomainPtr dom,
+                        unsigned int priority) {
+    VIR_DEBUG("vm=%s, priority=%d", dom->name, priority);
+    return qemuDomainSetCPUPriorityFlags(dom, priority, VIR_DOMAIN_AFFECT_CURRENT);
+}
+
+static int
+qemuDomainGetCPUPriorityFlags(virDomainPtr dom,
+                              unsigned int flags)
+{
+    virDomainObjPtr vm = NULL;
+    virQEMUDriverPtr driver = dom->conn->privateData;
+    qemuDomainObjPrivatePtr priv;
+    g_autofree char* priority_str = NULL;
+    unsigned long long realValue = 0;
+    int priority = -1;
+
+    virCheckFlags(VIR_DOMAIN_AFFECT_LIVE |
+                  VIR_DOMAIN_AFFECT_CONFIG, -1);
+
+    if (!(vm = qemuDomainObjFromDomain(dom)))
+        return -1;
+
+    priv = vm->privateData;
+
+    if (virDomainGetCPUPriorityFlagsEnsureACL(dom->conn, vm->def) < 0)
+        goto cleanup;
+
+    if (qemuDomainObjBeginJob(driver, vm, QEMU_JOB_QUERY) < 0)
+        goto cleanup;
+
+    /* becase we want to return default priority if it is not set,
+     * but we can`t determine if it is not set or vm is not running throuth return
+     * of virDomainObjGetMetadataNodeContent, so we check first;
+     */
+    if ((VIR_DOMAIN_AFFECT_LIVE == flags) && !virDomainObjIsActive(vm)) {
+        virReportError(VIR_ERR_OPERATION_INVALID, "%s",
+                       _("domain is not running"));
+        goto endjob;
+    }
+
+    priority_str = virDomainObjGetMetadataNodeContent(vm,
+                                                 VIR_DOMAIN_METADATA_CTYUN_NS_URI,
+                                                 VIR_DOMAIN_METADATA_CTYUN_NODE_CPU_PRIORITY,
+                                                 flags);
+    if (!priority_str) {
+        priority = VIR_DOMAIN_DEFAULT_CPU_PRIORITY;
+    } else {
+        priority = virDomainCPUPriorityTypeFromString(priority_str);
+        if (priority <= 0) {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           _("cpu priority %s is invalid"),
+                           priority_str);
+            priority = -1;
+            goto endjob;
+        }
+    }
+
+    /* check if living cpu_priority is consistent with cpu_shares,
+       in case someone modified it manually
+     */
+    if (virDomainObjIsActive(vm) &&
+        (VIR_DOMAIN_AFFECT_LIVE == flags || VIR_DOMAIN_AFFECT_CURRENT == flags)) {
+        if (virCgroupGetCpuShares(priv->cgroup, &realValue) < 0) {
+            VIR_WARN("%s", _("unable to get cpu.shares in cgroup."));
+        } else {
+            if (VIR_DOMAIN_WEIGHTED_CPU_SHARES(priority) != realValue) {
+                virReportError(VIR_ERR_INTERNAL_ERROR,
+                            _("cpu_priority %u isn`t consistent with cpu.shares(%llu) in cgroup, "
+                              "which should be %llu, it may have been changed manually."),
+                              priority, realValue, VIR_DOMAIN_WEIGHTED_CPU_SHARES(priority));
+                priority = -1;
+                goto endjob;
+            }
+        }
+    }
+
+ endjob:
+    qemuDomainObjEndJob(driver, vm);
+
+ cleanup:
+    virDomainObjEndAPI(&vm);
+    return priority;
+}
+
+static int
+qemuDomainGetCPUPriority(virDomainPtr dom)
+{
+    return qemuDomainGetCPUPriorityFlags(dom, VIR_DOMAIN_AFFECT_CURRENT);
+}
+
+static int
 qemuGetVcpuBWLive(virCgroupPtr cgroup, unsigned long long *period,
                   long long *quota)
 {
@@ -20320,6 +20500,10 @@ static virHypervisorDriver qemuHypervisorDriver = {
     .domainGetSchedulerParametersFlags = qemuDomainGetSchedulerParametersFlags, /* 0.9.2 */
     .domainSetSchedulerParameters = qemuDomainSetSchedulerParameters, /* 0.7.0 */
     .domainSetSchedulerParametersFlags = qemuDomainSetSchedulerParametersFlags, /* 0.9.2 */
+    .domainSetCPUPriority = qemuDomainSetCPUPriority, /* 6.9.1 */
+    .domainSetCPUPriorityFlags = qemuDomainSetCPUPriorityFlags, /* 6.9.1 */
+    .domainGetCPUPriority = qemuDomainGetCPUPriority, /* 6.9.1 */
+    .domainGetCPUPriorityFlags = qemuDomainGetCPUPriorityFlags, /* 6.9.1 */
     .domainMigratePerform = qemuDomainMigratePerform, /* 0.5.0 */
     .domainBlockResize = qemuDomainBlockResize, /* 0.9.8 */
     .domainBlockStats = qemuDomainBlockStats, /* 0.4.1 */
