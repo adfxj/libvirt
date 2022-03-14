@@ -5453,6 +5453,163 @@ virDomainSetSchedulerParametersFlags(virDomainPtr domain,
     return -1;
 }
 
+/**
+ * virDomainSetCPUPriority:
+ * @domain: pointer to domain object
+ * @priority: value of cpu priority, see virDomainCPUPriority
+ *
+ * Set cpu priority of a domain; domain with high priority
+ * can get more amount of CPU time when CPU resource is busy
+ *
+ * Returns -1 in case of error, 0 in case of success.
+ */
+int virDomainSetCPUPriority(virDomainPtr domain, unsigned int priority)
+{
+    virConnectPtr conn;
+
+    VIR_DOMAIN_DEBUG(domain, "cpu priority=%u", priority);
+
+    virResetLastError();
+
+    virCheckDomainReturn(domain, -1);
+    conn = domain->conn;
+
+    virCheckReadOnlyGoto(conn->flags, error);
+    if (priority < VIR_DOMAIN_CPU_PRIORITY_LOW ||
+        priority > VIR_DOMAIN_CPU_PRIORITY_HIGH) {
+            virReportInvalidArg(priority,
+                                _("value of CPU priority is out of range [%u, %u]"),
+                                VIR_DOMAIN_CPU_PRIORITY_LOW,
+                                VIR_DOMAIN_CPU_PRIORITY_HIGH);
+            goto error;
+        }
+
+    if (conn->driver->domainSetCPUPriority) {
+        int ret;
+        ret = conn->driver->domainSetCPUPriority(domain, priority);
+        if (ret < 0)
+            goto error;
+        return ret;
+    }
+
+    virReportUnsupportedError();
+
+ error:
+    virDispatchError(domain->conn);
+    return -1;
+}
+
+/**
+ * virDomainSetCPUPriorityFlags:
+ * @domain: pointer to domain object
+ * @priority: value of cpu priority, see virDomainCPUPriority
+ * @flags: bitwise-OR of virDomainModificationImpact
+ *
+ * Set cpu priority of a domain; domain with high priority
+ * can get more amount of CPU time when CPU resource is busy
+ *
+ * Returns -1 in case of error, 0 in case of success.
+ */
+int virDomainSetCPUPriorityFlags(virDomainPtr domain,
+                                 unsigned int priority,
+                                 unsigned int flags)
+{
+    virConnectPtr conn;
+
+    VIR_DOMAIN_DEBUG(domain, "cpu priority=%u", priority);
+
+    virResetLastError();
+
+    virCheckDomainReturn(domain, -1);
+    conn = domain->conn;
+
+    virCheckReadOnlyGoto(conn->flags, error);
+    if (priority < VIR_DOMAIN_CPU_PRIORITY_LOW ||
+        priority > VIR_DOMAIN_CPU_PRIORITY_HIGH) {
+            virReportInvalidArg(priority,
+                                _("value of CPU priority is out of range [%u, %u]"),
+                                VIR_DOMAIN_CPU_PRIORITY_LOW,
+                                VIR_DOMAIN_CPU_PRIORITY_HIGH);
+            goto error;
+        }
+
+    if (conn->driver->domainSetCPUPriorityFlags) {
+        int ret;
+        ret = conn->driver->domainSetCPUPriorityFlags(domain, priority, flags);
+        if (ret < 0)
+            goto error;
+        return ret;
+    }
+
+    virReportUnsupportedError();
+
+ error:
+    virDispatchError(domain->conn);
+    return -1;
+}
+
+/**
+ * virDomainGetCPUPriority:
+ * @domain: pointer to domain object
+ *
+ * Get cpu priority of a domain;
+ *
+ * Returns -1 in case of error, or cpu priority.
+ */
+int virDomainGetCPUPriority(virDomainPtr domain)
+{
+    virConnectPtr conn;
+
+    virResetLastError();
+
+    virCheckDomainReturn(domain, -1);
+    conn = domain->conn;
+
+    if (conn->driver->domainGetCPUPriority) {
+        int ret = conn->driver->domainGetCPUPriority(domain);
+        if (ret < 0)
+            goto error;
+        return ret;
+    }
+
+    virReportUnsupportedError();
+ error:
+    virDispatchError(conn);
+    return -1;
+}
+
+/**
+ * virDomainGetCPUPriorityFlags:
+ * @domain: pointer to domain object
+ * @flags: bitwise-OR of virDomainModificationImpact
+ *
+ * Get cpu priority of a domain;
+ *
+ * Returns -1 in case of error, or cpu priority.
+ */
+int virDomainGetCPUPriorityFlags(virDomainPtr domain,
+                                 unsigned int flags)
+{
+    virConnectPtr conn;
+
+    virResetLastError();
+
+    virCheckDomainReturn(domain, -1);
+
+    conn = domain->conn;
+
+    if (conn->driver->domainGetCPUPriorityFlags) {
+        int ret = conn->driver->domainGetCPUPriorityFlags(domain, flags);
+        if (ret < 0)
+            goto error;
+        return ret;
+    }
+
+    virReportUnsupportedError();
+ error:
+    virDispatchError(conn);
+    return -1;
+}
 
 /**
  * virDomainBlockStats:

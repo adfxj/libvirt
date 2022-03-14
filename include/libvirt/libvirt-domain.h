@@ -467,6 +467,17 @@ int     virDomainSetSchedulerParametersFlags (virDomainPtr domain,
                                               int nparams,
                                               unsigned int flags);
 
+typedef enum {
+    VIR_DOMAIN_CPU_PRIORITY_PLACEHOLER,             /* this is just a placeholder */
+    VIR_DOMAIN_CPU_PRIORITY_LOW        = 1,
+    VIR_DOMAIN_CPU_PRIORITY_MEDIUM     = 2,
+    VIR_DOMAIN_CPU_PRIORITY_HIGH       = 3,
+} virDomainCPUPriority;
+
+int virDomainSetCPUPriority(virDomainPtr dom, unsigned int priority);
+int virDomainSetCPUPriorityFlags(virDomainPtr dom, unsigned int priority, unsigned int flags);
+int virDomainGetCPUPriority(virDomainPtr domain);
+int virDomainGetCPUPriorityFlags(virDomainPtr domain, unsigned int flags);
 /**
  * virDomainBlockStats:
  *

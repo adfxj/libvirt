@@ -629,6 +629,34 @@ struct remote_domain_set_scheduler_parameters_flags_args {
     unsigned int flags;
 };
 
+struct remote_domain_set_cpu_priority_args {
+    remote_nonnull_domain dom;
+    unsigned int priority;
+};
+
+struct remote_domain_set_cpu_priority_flags_args {
+    remote_nonnull_domain dom;
+    unsigned int priority;
+    unsigned int flags;
+};
+
+struct remote_domain_get_cpu_priority_args {
+    remote_nonnull_domain dom;
+};
+
+struct remote_domain_get_cpu_priority_flags_args {
+    remote_nonnull_domain dom;
+    unsigned int flags;
+};
+
+struct remote_domain_get_cpu_priority_ret {
+    int priority;
+};
+
+struct remote_domain_get_cpu_priority_flags_ret {
+    int priority;
+};
+
 struct remote_domain_set_blkio_parameters_args {
     remote_nonnull_domain dom;
     remote_typed_param params<REMOTE_DOMAIN_BLKIO_PARAMETERS_MAX>;
@@ -6682,5 +6710,31 @@ enum remote_procedure {
      * @generate: both
      * @acl: none
      */
-    REMOTE_PROC_DOMAIN_EVENT_MEMORY_FAILURE = 423
+    REMOTE_PROC_DOMAIN_EVENT_MEMORY_FAILURE = 423,
+
+    /**
+     * @generate: both
+     * @acl: domain:read
+     */
+    REMOTE_PROC_DOMAIN_GET_CPU_PRIORITY = 424,
+
+    /**
+     * @generate: both
+     * @acl: domain:write
+     * @acl: domain:save
+     */
+    REMOTE_PROC_DOMAIN_SET_CPU_PRIORITY = 425,
+
+    /**
+     * @generate: both
+     * @acl: domain:read
+     */
+    REMOTE_PROC_DOMAIN_GET_CPU_PRIORITY_FLAGS = 426,
+
+    /**
+     * @generate: both
+     * @acl: domain:write
+     * @acl: domain:save
+     */
+    REMOTE_PROC_DOMAIN_SET_CPU_PRIORITY_FLAGS = 427
 };

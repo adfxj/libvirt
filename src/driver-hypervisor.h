@@ -491,6 +491,21 @@ typedef int
                                            virTypedParameterPtr params,
                                            int nparams,
                                            unsigned int flags);
+typedef int
+(*virDrvDomainSetCPUPriority)(virDomainPtr domain,
+                              unsigned int priority);
+
+typedef int
+(*virDrvDomainSetCPUPriorityFlags)(virDomainPtr domain,
+                                   unsigned int priority,
+                                   unsigned int flags);
+
+typedef int
+(*virDrvDomainGetCPUPriority)(virDomainPtr domain);
+
+typedef int
+(*virDrvDomainGetCPUPriorityFlags)(virDomainPtr domain,
+                                   unsigned int flags);
 
 typedef int
 (*virDrvDomainBlockStats)(virDomainPtr domain,
@@ -1502,6 +1517,10 @@ struct _virHypervisorDriver {
     virDrvDomainGetSchedulerParametersFlags domainGetSchedulerParametersFlags;
     virDrvDomainSetSchedulerParameters domainSetSchedulerParameters;
     virDrvDomainSetSchedulerParametersFlags domainSetSchedulerParametersFlags;
+    virDrvDomainSetCPUPriority domainSetCPUPriority;
+    virDrvDomainSetCPUPriorityFlags domainSetCPUPriorityFlags;
+    virDrvDomainGetCPUPriority domainGetCPUPriority;
+    virDrvDomainGetCPUPriorityFlags domainGetCPUPriorityFlags;
     virDrvDomainMigratePrepare domainMigratePrepare;
     virDrvDomainMigratePerform domainMigratePerform;
     virDrvDomainMigrateFinish domainMigrateFinish;
