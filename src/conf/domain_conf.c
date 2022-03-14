@@ -1351,10 +1351,22 @@ VIR_ENUM_IMPL(virDomainLaunchSecurity,
               "sev",
 );
 
+VIR_ENUM_IMPL(virDomainCPUPriority,
+              VIR_DOMAIN_CPU_PRIORITY_HIGH+1,
+              "placeholder",
+              "low",
+              "medium",
+              "high",
+);
+
 static virClassPtr virDomainObjClass;
 static virClassPtr virDomainXMLOptionClass;
 static void virDomainObjDispose(void *obj);
 static void virDomainXMLOptionDispose(void *obj);
+static char*
+virDomainDefGetMetadataNodeContent(virDomainDefPtr def,
+                                   const char *ns_uri,
+                                   const char *node_name);
 
 static int virDomainObjOnceInit(void)
 {
@@ -22617,8 +22629,27 @@ virDomainDefParseXML(xmlDocPtr xml,
         goto error;
 
     /* Extract custom metadata */
-    if ((node = virXPathNode("./metadata[1]", ctxt)) != NULL)
+    if ((node = virXPathNode("./metadata[1]", ctxt)) != NULL) {
+        g_autofree char *cpu_priority = NULL;
+
         def->metadata = xmlCopyNode(node, 1);
+
+        /* tweak any setting set by metadata */
+        cpu_priority = virDomainDefGetMetadataNodeContent(def,
+                                        VIR_DOMAIN_METADATA_CTYUN_NS_URI,
+                                        VIR_DOMAIN_METADATA_CTYUN_NODE_CPU_PRIORITY);
+
+        if (cpu_priority) {
+            unsigned int priority = virDomainCPUPriorityTypeFromString(cpu_priority);
+            if (priority <= 0) {
+                virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                               _("value of CPU priority should be low/medium/high"));
+                goto error;
+            }
+            def->cputune.shares = VIR_DOMAIN_WEIGHTED_CPU_SHARES(priority);
+            def->cputune.sharesSpecified = true;
+        }
+    }
 
     /* we have to make a copy of all of the callback pointers here since
      * we won't have the virCaps structure available during free
@@ -31879,6 +31910,191 @@ virDomainObjSetMetadata(virDomainObjPtr vm,
     return 0;
 }
 
+/**
+ * virDomainDefSetMetadataNodeContent:
+ * @def: def of adomain
+ * @ns_uri: uri of namespace
+ * @ns_prefix: the prefix is just an abbreviation of actual namespace name
+ * @ns_metadata: content used for creating @ns_uri if @ns_uri does not exists
+ * @node_name: name of new node to be added to @ns_uri, used when ns_uri exists
+ * @node_name: value of @node_name, used when ns_uri exists
+ * add/set a node to namespace if namespace exist,
+ * otherwise a namespace with content will be created.
+ *
+ * Returns -1 in case of error, 0 in case of success.
+ */
+static int
+virDomainDefSetMetadataNodeContent(virDomainDefPtr def,
+                                   const char *ns_uri,
+                                   const char* ns_prefix,
+                                   const char* ns_metadata,
+                                   const char *node_name,
+                                   const char *node_value)
+{
+    xmlNodePtr root;
+
+    root = virXMLFindChildNodeByNs(def->metadata, ns_uri);
+    if (!root) {
+        /* not exist yet, add uri_metadata */
+        return virDomainDefSetMetadata(def, VIR_DOMAIN_METADATA_ELEMENT,
+                                       ns_metadata, ns_prefix,
+                                       ns_uri);
+    } else {
+        xmlNodePtr old = NULL;
+        xmlNodePtr cur = root->children;
+
+        /* delete all node with node_name */
+        while (cur) {
+            if (cur->type != XML_ELEMENT_NODE ||
+                !virXMLNodeNameEqual(cur, node_name)) {
+                cur = cur->next;
+            } else {
+                old = cur;
+                cur = old->next;
+                xmlUnlinkNode(old);
+                xmlFreeNode(old);
+            }
+        }
+
+        /* add node with new value */
+        if (!xmlNewTextChild(root, NULL,
+                             BAD_CAST(node_name),
+                             BAD_CAST(node_value))){
+            return -1;
+        }
+    }
+
+    return 0;
+}
+
+/**
+ * virDomainObjSetMetadataNodeContent:
+ * @def: def of adomain
+ * @ns_uri: uri of namespace
+ * @ns_prefix: the prefix is just an abbreviation of actual namespace name
+ * @ns_metadata: content used for creating @ns_uri if @ns_uri does not exists
+ * @node_name: name of new node to be added to @ns_uri, used when ns_uri exists
+ * @node_name: value of @node_name, used when ns_uri exists
+ * @xmlopt: used for parsing and creating domain XMLs
+ * @stateDir: libvirt running dir
+ * @configDir: libvirt config dir
+ * @flags: see virDomainModificationImpact
+ *
+ * add/set a node to namespace if namespace exist,
+ * otherwise a namespace with content will be created.
+ * updated xml will be saved according @flags
+ *
+ * Returns -1 in case of error, 0 in case of success.
+ */
+int
+virDomainObjSetMetadataNodeContent(virDomainObjPtr vm,
+                                   const char *ns_uri,
+                                   const char *ns_prefix,
+                                   const char *ns_metadata,
+                                   const char *node_name,
+                                   const char *node_value,
+                                   virDomainXMLOptionPtr xmlopt,
+                                   const char *stateDir,
+                                   const char *configDir,
+                                   unsigned int flags) {
+    virDomainDefPtr def;
+    virDomainDefPtr persistentDef;
+
+    virCheckFlags(VIR_DOMAIN_AFFECT_LIVE |
+                  VIR_DOMAIN_AFFECT_CONFIG, -1);
+
+    if (virDomainObjGetDefs(vm, flags, &def, &persistentDef) < 0)
+        return -1;
+
+
+    if (def) {
+        if (virDomainDefSetMetadataNodeContent(def,
+                                               ns_uri, ns_prefix, ns_metadata,
+                                               node_name, node_value) < 0)
+            return -1;
+
+        if (virDomainObjSave(vm, xmlopt, stateDir) < 0)
+            return -1;
+    }
+
+    if (persistentDef) {
+        if (virDomainDefSetMetadataNodeContent(persistentDef,
+                                               ns_uri, ns_prefix, ns_metadata,
+                                               node_name, node_value) < 0)
+            return -1;
+
+        if (virDomainDefSave(persistentDef, xmlopt, configDir) < 0)
+            return -1;
+    }
+
+    return 0;
+}
+
+/**
+ * virDomainDefGetMetadataNodeContent:
+ * @def: def of adomain
+ * @ns_uri: uri of namespace
+ * @node_name: name of a node inside ns_uri
+ *
+ * return copy of content of an metadata node.
+ *
+ * Returns the content value as string or NULL in case of failure.
+ * The caller is responsible for freeing the returned buffer.
+ */
+static char*
+virDomainDefGetMetadataNodeContent(virDomainDefPtr def,
+                                   const char *ns_uri,
+                                   const char *node_name)
+{
+    xmlNodePtr root, node;
+
+    root = virXMLFindChildNodeByNs(def->metadata, ns_uri);
+    if (!root) {
+        return NULL;
+    }
+
+    for (node = root->children; node != NULL; node = node->next) {
+        char *c = NULL;
+
+        if (node->type != XML_ELEMENT_NODE)
+            continue;
+
+        if (virXMLNodeNameEqual(node, node_name)) {
+            if (!(c = virXMLNodeContentString(node)))
+                return NULL;
+            return c;
+        }
+
+    }
+
+    return NULL;
+}
+
+/**
+ * virDomainObjGetMetadataNodeContent:
+ * @vm: domain object pointer
+ * @uri: uri of a namespace
+ * @node_name: name of a node inside ns_uri
+ * @flags: see virDomainModificationImpact
+ *
+ * return copy of content of an metadata node.
+ *
+ * Returns the content value as string or NULL in case of failure.
+ * The caller is responsible for freeing the returned buffer.
+ */
+char *
+virDomainObjGetMetadataNodeContent(virDomainObjPtr vm,
+                                   const char *ns_uri,
+                                   const char *node_name,
+                                   unsigned int flags)
+{
+    virDomainDefPtr def;
+
+    if (!(def = virDomainObjGetOneDef(vm, flags)))
+        return NULL;
+
+    return virDomainDefGetMetadataNodeContent(def, ns_uri, node_name);
+}
 
 bool
 virDomainDefNeedsPlacementAdvice(virDomainDefPtr def)

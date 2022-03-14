@@ -3757,6 +3757,38 @@ int virDomainObjSetMetadata(virDomainObjPtr vm,
                             const char *configDir,
                             unsigned int flags);
 
+VIR_ENUM_DECL(virDomainCPUPriority);
+/* NS means namespace, eg: <nova:instance xmlns:nova="http://openstack.org/xmlns/libvirt/nova/1.0">
+ * 'http://openstack.org/xmlns/libvirt/nova/1.0' is uri of namespace
+ * 'nova' is the prefix of uri,it is just an abbreviation of the actual namespace name
+ */
+#define VIR_DOMAIN_METADATA_CTYUN_NS_URI "ctyun_private_data"
+#define VIR_DOMAIN_METADATA_CTYUN_NS_PREFIX "ctyun"
+#define VIR_DOMAIN_METADATA_CTYUN_NODE_CPU_PRIORITY "cpu_priority"
+#define VIR_DOMAIN_METADATA_CTYUN_NODE_CONTRUCTOR(node_name, node_vaule) \
+        g_strdup_printf("<instance><%s>%s</%s></instance>", (node_name), (node_vaule), (node_name))
+
+#define VIR_DOMAIN_CPU_PRIORITY_BASE 512ULL
+#define VIR_DOMAIN_WEIGHTED_CPU_SHARES(level) (VIR_DOMAIN_CPU_PRIORITY_BASE<<((level)-1))
+#define VIR_DOMAIN_DEFAULT_CPU_PRIORITY VIR_DOMAIN_CPU_PRIORITY_MEDIUM
+
+int
+virDomainObjSetMetadataNodeContent(virDomainObjPtr vm,
+                                   const char *ns_uri,
+                                   const char *ns_prefix,
+                                   const char *ns_metadata,
+                                   const char *node_name,
+                                   const char *node_value,
+                                   virDomainXMLOptionPtr xmlopt,
+                                   const char *stateDir,
+                                   const char *configDir,
+                                   unsigned int flags);
+char *
+virDomainObjGetMetadataNodeContent(virDomainObjPtr vm,
+                                   const char *ns_uri,
+                                   const char *node_name,
+                                   unsigned int flags);
+
 int
 virDomainParseMemory(const char *xpath,
                      const char *units_xpath,
