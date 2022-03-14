@@ -1427,6 +1427,26 @@ the *--force* flag may be specified, requesting to disconnect any existing
 sessions, such as in a case of a broken connection.
 
 
+cpu-priority
+------------
+
+**Syntax:**
+
+::
+
+   cpu-priority domain [[--config] [--live] | [--current]] [[--set] priority]
+
+Allows you to show (and set) the domain cpu priority parameter. The parameter
+available for each hypervisor are:
+
+QEMU/KVM (posix scheduler):low、medium、high
+
+If *--live* is specified, get/set cpu priority of a running guest.
+If *--config* is specified, affect the next start of a persistent guest.
+If *--current* is specified, it is equivalent to either *--live* or
+*--config*, depending on the current state of the guest.
+
+
 cpu-stats
 ---------
 

@@ -7,6 +7,22 @@ the changes introduced by each of them.
 
 For a more fine-grained view, use the `git log`_.
 
+v6.9.1 (2022-03-14)
+===================
+
+* **New features**
+
+  * qemu/cpu-qos: Introduce virDomain{Get,Set}CPUPriority APIs
+
+    These APIs allow users to get or set cpu priority of a domain,
+    which allow domains with different priorities can get different
+    cpu time when host cpu is busy: the higher priority it is, the
+    more time it gets; cpu priority is stored in metadata like this:
+    ``<ctyun:instance xmlns:ctyun="ctyun_private_data">``
+    ``  <ctyun:cpu_priority>low</ctyun:cpu_priority>``
+    ``</ctyun:instance>``
+
+
 
 v6.9.0 (2020-11-02)
 ===================

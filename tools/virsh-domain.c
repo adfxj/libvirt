@@ -8236,6 +8236,113 @@ cmdCPUStats(vshControl *ctl, const vshCmd *cmd)
     goto cleanup;
 }
 
+static const vshCmdOptDef opts_cpu_priority[] = {
+    VIRSH_COMMON_OPT_DOMAIN_FULL(0),
+    VIRSH_COMMON_OPT_CURRENT(N_("get/set current cpu priority")),
+    VIRSH_COMMON_OPT_CONFIG(N_("get/set value to be used on next boot")),
+    VIRSH_COMMON_OPT_LIVE(N_("get/set value from running domain")),
+
+    {.name = "set",
+     .type = VSH_OT_ARGV,
+     .flags = VSH_OFLAG_NONE,
+     .help = N_("new cpu priority, can be: high/medium/low")
+    },
+    {.name = NULL}
+};
+
+static const vshCmdInfo info_cpu_priority[] = {
+    {.name = "help",
+     .data = N_("show/set cpu priority")
+    },
+    {.name = "desc",
+     .data = N_("show/set cpu priority")
+    },
+    {.name = NULL}
+};
+
+static bool
+cmdCPUPriority(vshControl *ctl, const vshCmd *cmd)
+{
+    virDomainPtr dom;
+    const char *param = NULL;
+    int ret = -1;
+    bool ret_val = false;
+    unsigned int flags = VIR_DOMAIN_AFFECT_CURRENT;
+    bool current = vshCommandOptBool(cmd, "current");
+    bool config = vshCommandOptBool(cmd, "config");
+    bool live = vshCommandOptBool(cmd, "live");
+
+    VSH_EXCLUSIVE_OPTIONS_VAR(current, live);
+    VSH_EXCLUSIVE_OPTIONS_VAR(current, config);
+
+    if (config)
+        flags |= VIR_DOMAIN_AFFECT_CONFIG;
+    if (live)
+        flags |= VIR_DOMAIN_AFFECT_LIVE;
+
+    if (!(dom = virshCommandOptDomain(ctl, cmd, NULL)))
+        return ret_val;
+
+    if (vshCommandOptStringReq(ctl, cmd, "set", &param) < 0)
+        goto cleanup;
+
+    if (param) {
+        /* setter */
+        int priority = virDomainCPUPriorityTypeFromString(param);
+        if (priority <= 0) {
+            vshError(ctl, "unknown cpu priority, please check help info\n");
+            goto cleanup;
+        }
+
+        if (flags || current) {
+            ret = virDomainSetCPUPriorityFlags(dom, priority, flags);
+        } else {
+            ret = virDomainSetCPUPriority(dom, priority);
+        }
+
+        if (ret < 0) {
+            vshError(ctl, "set domain cpu priority failed\n");
+            goto cleanup;
+        }
+    } else {
+        /* getter */
+        int priority = -1;
+        const char* priority_str = NULL;
+
+        /* When querying, --live and --config do not mix.  */
+        if (live && config) {
+            vshError(ctl, "%s",
+                        _("cannot query both live and config at once"));
+            goto cleanup;
+        }
+
+        if (flags || current) {
+            priority = virDomainGetCPUPriorityFlags(dom, flags);
+        } else {
+            priority = virDomainGetCPUPriority(dom);
+        }
+
+        if (priority < 0) {
+            vshError(ctl, "get domain cpu priority failed\n");
+            goto cleanup;
+        }
+
+        priority_str = virDomainCPUPriorityTypeToString(priority);
+        if (priority_str) {
+            vshPrintExtra(ctl, "%s\n", priority_str);
+        } else {
+            vshError(ctl, "get domain cpu priority failed\n");
+            goto cleanup;
+        }
+    }
+
+    ret_val = true;
+
+ cleanup:
+    virshDomainFree(dom);
+    return ret_val;
+}
+
 /*
  * "create" command
  */
@@ -14459,6 +14566,12 @@ const vshCmdDef domManagementCmds[] = {
      .handler = cmdCPUStats,
      .opts = opts_cpu_stats,
      .info = info_cpu_stats,
+     .flags = 0
+    },
+    {.name = "cpu-priority",
+     .handler = cmdCPUPriority,
+     .opts = opts_cpu_priority,
+     .info = info_cpu_priority,
      .flags = 0
     },
     {.name = "create",
