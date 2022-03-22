@@ -5599,6 +5599,14 @@
           <optional>
             <ref name="ibs"/>
           </optional>
+          <optional>
+            <element name="upgrade">
+              <optional>
+                <ref name="featurestate"/>
+              </optional>
+              <empty/>
+            </element>
+          </optional>
         </interleave>
       </element>
     </optional>

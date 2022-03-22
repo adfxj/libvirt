@@ -177,6 +177,7 @@ VIR_ENUM_IMPL(virDomainFeature,
               "cfpc",
               "sbbc",
               "ibs",
+              "upgrade",
 );
 
 VIR_ENUM_IMPL(virDomainCapabilitiesPolicy,
@@ -7340,6 +7341,33 @@ virDomainDefOSValidate(const virDomainDef *def,
     return 0;
 }
 
+static int
+virDomainDefUpgradeValidate(const virDomainDef *def)
+{
+    int i;
+
+    if (def->features[VIR_DOMAIN_FEATURE_UPGRADE] == VIR_TRISTATE_SWITCH_ON) {
+        if (!def->mem.memfd_alloc) {
+            virReportError(VIR_ERR_XML_ERROR, "%s",
+                           _("Live update feature requires 'memfd-alloc' memeory "
+                           "backing"));
+            return -1;
+        }
+
+        for (i = 0; i < def->nnets; i++) {
+            virDomainNetDefPtr net = def->nets[i];
+            virDomainNetType actualType = virDomainNetGetActualType(net);
+            if (actualType != VIR_DOMAIN_NET_TYPE_VHOSTUSER) {
+                virReportError(VIR_ERR_INVALID_INTERFACE, "Unexpected %s type, upgrade "
+                               "feature requires interface with vhost-user backend",
+                               virDomainNetTypeToString(actualType));
+                return -1;
+            }
+        }
+    }
+
+    return 0;
+}
 
 static int
 virDomainDefValidateInternal(const virDomainDef *def,
@@ -7373,6 +7401,9 @@ virDomainDefValidateInternal(const virDomainDef *def,
                        _("IOMMU eim requires interrupt remapping to be enabled"));
         return -1;
     }
+
+    if (virDomainDefUpgradeValidate(def) < 0)
+        return -1;
 
     if (virDomainDefLifecycleActionValidate(def) < 0)
         return -1;
@@ -19570,6 +19601,7 @@ virDomainFeaturesDefParse(virDomainDefPtr def,
         case VIR_DOMAIN_FEATURE_PVSPINLOCK:
         case VIR_DOMAIN_FEATURE_VMPORT:
         case VIR_DOMAIN_FEATURE_SMM:
+        case VIR_DOMAIN_FEATURE_UPGRADE:
             if ((tmp = virXMLPropString(nodes[i], "state"))) {
                 if ((def->features[val] = virTristateSwitchTypeFromString(tmp)) == -1) {
                     virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
@@ -23844,6 +23876,7 @@ virDomainDefFeaturesCheckABIStability(virDomainDefPtr src,
         case VIR_DOMAIN_FEATURE_HTM:
         case VIR_DOMAIN_FEATURE_NESTED_HV:
         case VIR_DOMAIN_FEATURE_CCF_ASSIST:
+        case VIR_DOMAIN_FEATURE_UPGRADE:
             if (src->features[i] != dst->features[i]) {
                 virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
                                _("State of feature '%s' differs: "
@@ -29761,6 +29794,7 @@ virDomainDefFormatFeatures(virBufferPtr buf,
         case VIR_DOMAIN_FEATURE_HTM:
         case VIR_DOMAIN_FEATURE_NESTED_HV:
         case VIR_DOMAIN_FEATURE_CCF_ASSIST:
+        case VIR_DOMAIN_FEATURE_UPGRADE:
             switch ((virTristateSwitch) def->features[i]) {
             case VIR_TRISTATE_SWITCH_LAST:
             case VIR_TRISTATE_SWITCH_ABSENT:
