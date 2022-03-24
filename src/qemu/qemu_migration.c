@@ -1720,6 +1720,8 @@ qemuMigrationJobName(virDomainObjPtr vm)
         return _("start job");
     case QEMU_ASYNC_JOB_BACKUP:
         return _("backup job");
+    case QEMU_ASYNC_JOB_UPGRADE:
+        return _("upgrade job");
     case QEMU_ASYNC_JOB_LAST:
     default:
         return _("job");

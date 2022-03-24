@@ -45,6 +45,7 @@ VIR_ENUM_DECL(qemuSoundCodec);
 
 typedef enum {
     QEMU_BUILD_COMMANDLINE_VALIDATE_KEEP_JSON = 1 << 0,
+    QEMU_BUILD_COMMANDLINE_UPGRADE = 1 << 1,     /* Commandline for live upgrade */
 } qemuBuildCommandLineFlags;
 
 virCommandPtr qemuBuildCommandLine(virQEMUDriverPtr driver,
