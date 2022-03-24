@@ -362,3 +362,6 @@ typedef virDomainXMLPrivateDataCallbacks *virDomainXMLPrivateDataCallbacksPtr;
 
 typedef struct _virDomainXenbusControllerOpts virDomainXenbusControllerOpts;
 typedef virDomainXenbusControllerOpts *virDomainXenbusControllerOptsPtr;
+
+typedef struct _virDomainUpgradeConf virDomainUpgradeConf;
+typedef virDomainUpgradeConf *virDomainUpgradeConfPtr;

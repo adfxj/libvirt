@@ -2554,6 +2554,13 @@ struct _virDomainVirtioOptions {
     virTristateSwitch packed;
 };
 
+struct _virDomainUpgradeConf {
+    size_t nnets;
+    virDomainNetDefPtr *nets;
+    virDomainChrSourceDefPtr current_mon;
+    virDomainChrSourceDefPtr child_mon;
+};
+
 /*
  * Guest VM main configuration
  *
@@ -2735,6 +2742,9 @@ struct _virDomainDef {
 
     /* size of dirty ring for each vCPU, no units */
     unsigned int dirty_ring_size;
+
+    /* upgrade configuration info for vm */
+    virDomainUpgradeConfPtr upgrade_conf;
 };
 
 
