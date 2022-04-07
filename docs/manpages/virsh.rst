@@ -2734,6 +2734,17 @@ When selecting the *--user* information type, the following fields may be
 returned:
 
 
+upgrade
+----------
+
+**Syntax:**
+
+::
+
+   upgrade domain-name-or-uuid
+
+Upgrade Qemu version for a domain
+
 * ``user.count`` - the number of active users on this domain
 * ``user.<num>.name`` - username of user <num>
 * ``user.<num>.domain`` - domain of the user <num> (may only be present on certain

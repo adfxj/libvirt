@@ -256,3 +256,17 @@ void qemuProcessQMPFree(qemuProcessQMPPtr proc);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(qemuProcessQMP, qemuProcessQMPFree);
 
 int qemuProcessQMPStart(qemuProcessQMPPtr proc);
+
+int qemuProcessUpdateAndVerifyCPU(virQEMUDriverPtr driver,
+                                  virDomainObjPtr vm,
+                                  qemuDomainAsyncJob asyncJob);
+
+int qemuProcessSetupVcpus(virDomainObjPtr vm);
+
+int qemuProcessSetupEmulator(virDomainObjPtr vm);
+
+int qemuProcessDetectIOThreadPIDs(virQEMUDriverPtr driver,
+                                  virDomainObjPtr vm,
+                                  int asyncJob);
+
+int qemuProcessSetupIOThreads(virDomainObjPtr vm);

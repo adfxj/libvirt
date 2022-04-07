@@ -14576,6 +14576,49 @@ cmdDomDirtyRateCalc(vshControl *ctl, const vshCmd *cmd)
     return ret;
 }
 
+/*
+ * "upgrade" command
+ */
+static const vshCmdInfo info_upgrade[] = {
+    {.name = "help",
+     .data = N_("upgrade qemu for a domain")
+    },
+    {.name = "desc",
+     .data = ""
+    },
+    {.name = NULL}
+};
+
+static const vshCmdOptDef opts_upgrade[] = {
+    VIRSH_COMMON_OPT_DOMAIN(N_("domain name or uuid"),
+                            VIR_CONNECT_LIST_DOMAINS_ACTIVE),
+    {.name = NULL}
+};
+
+static bool
+cmdUpgrade(vshControl *ctl, const vshCmd *cmd)
+{
+    virDomainPtr dom;
+    bool ret = true;
+    const char *name;
+    int result;
+
+    if (!(dom = virshCommandOptDomainBy(ctl, cmd, &name,
+                                        VIRSH_BYNAME|VIRSH_BYUUID)))
+        return false;
+
+    result = virDomainUpgrade(dom, 0);
+    if (result == 0) {
+        vshPrintExtra(ctl, _("Domain %s upgraded\n"), name);
+    } else {
+        vshError(ctl, _("Failed to upgrade qemu for domain %s"), name);
+        ret = false;
+    }
+
+    virshDomainFree(dom);
+    return ret;
+}
+
 const vshCmdDef domManagementCmds[] = {
     {.name = "attach-device",
      .handler = cmdAttachDevice,
@@ -15213,6 +15256,12 @@ const vshCmdDef domManagementCmds[] = {
      .handler = cmdDomDirtyRateCalc,
      .opts = opts_domdirtyrate_calc,
      .info = info_domdirtyrate_calc,
+     .flags = 0
+    },
+    {.name = "upgrade",
+     .handler = cmdUpgrade,
+     .opts = opts_upgrade,
+     .info = info_upgrade,
      .flags = 0
     },
     {.name = NULL}

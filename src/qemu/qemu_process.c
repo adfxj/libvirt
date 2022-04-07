@@ -2549,7 +2549,7 @@ qemuProcessWaitForMonitor(virQEMUDriverPtr driver,
 }
 
 
-static int
+int
 qemuProcessDetectIOThreadPIDs(virQEMUDriverPtr driver,
                               virDomainObjPtr vm,
                               int asyncJob)
@@ -2882,7 +2882,7 @@ qemuProcessSetupPid(virDomainObjPtr vm,
 }
 
 
-static int
+int
 qemuProcessSetupEmulator(virDomainObjPtr vm)
 {
     return qemuProcessSetupPid(vm, vm->pid, VIR_CGROUP_THREAD_EMULATOR,
@@ -4457,7 +4457,7 @@ qemuProcessUpdateLiveGuestCPU(virDomainObjPtr vm,
 }
 
 
-static int
+int
 qemuProcessUpdateAndVerifyCPU(virQEMUDriverPtr driver,
                               virDomainObjPtr vm,
                               qemuDomainAsyncJob asyncJob)
@@ -5898,7 +5898,7 @@ qemuProcessSetupVcpu(virDomainObjPtr vm,
 }
 
 
-static int
+int
 qemuProcessSetupVcpus(virDomainObjPtr vm)
 {
     virDomainVcpuDefPtr vcpu;
@@ -5961,7 +5961,7 @@ qemuProcessSetupIOThread(virDomainObjPtr vm,
 }
 
 
-static int
+int
 qemuProcessSetupIOThreads(virDomainObjPtr vm)
 {
     size_t i;
