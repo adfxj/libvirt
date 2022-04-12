@@ -4038,6 +4038,33 @@ int qemuMonitorJSONAddFileHandleToSet(qemuMonitorPtr mon,
     return 0;
 }
 
+
+/* wrap up qemuMonitorJSONAddFileHandleToSet with cloexec, which is used to
+ * specify if close fd when qemu execute binary.
+ */
+int qemuMonitorJSONAddFileHandleToSetCloExec(qemuMonitorPtr mon,
+                                             int fd,
+                                             qemuMonitorAddFdInfoPtr fdinfo,
+                                             bool cloexec)
+{
+    g_autoptr(virJSONValue) reply = NULL;
+    g_autoptr(virJSONValue) cmd = qemuMonitorJSONMakeCommand("add-fd",
+                                                             "b:cloexec", cloexec,
+                                                             NULL);
+
+    if (qemuMonitorJSONCommandWithFd(mon, cmd, fd, &reply) < 0)
+        return -1;
+
+    if (qemuMonitorJSONCheckError(cmd, reply) < 0)
+        return -1;
+
+    if (qemuAddfdInfoParse(reply, fdinfo) < 0)
+        return -1;
+
+    return 0;
+}
+
+
 static int
 qemuMonitorJSONQueryFdsetsParse(virJSONValuePtr msg,
                                 qemuMonitorFdsetsPtr *fdsets)

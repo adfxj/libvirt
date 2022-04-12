@@ -1062,3 +1062,8 @@ qemuDomainCreateMigrationJobUUIDStr(virDomainObjPtr vm);
 
 const char *
 qemuDomainGetMigrationJobUUIDStr(virDomainObjPtr vm);
+
+
+int
+qemuDomainPassFD(virDomainObjPtr vm, int fd,
+                 qemuMonitorAddFdInfoPtr fdinfo);

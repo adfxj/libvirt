@@ -2701,6 +2701,25 @@ qemuMonitorAddFileHandleToSet(qemuMonitorPtr mon,
 }
 
 
+int
+qemuMonitorAddFileHandleToSetCloExec(qemuMonitorPtr mon,
+                                     int fd,
+                                     qemuMonitorAddFdInfoPtr info,
+                                     bool cloexec)
+{
+    QEMU_CHECK_MONITOR(mon);
+
+    if (fd < 0) {
+        virReportError(VIR_ERR_INVALID_ARG, "%s",
+                       _("fd must be valid"));
+        return -1;
+    }
+
+    return qemuMonitorJSONAddFileHandleToSetCloExec(mon, fd,
+                                                    info, cloexec);
+}
+
+
 /**
  * qemuMonitorRemoveFdset:
  * @mon: monitor object

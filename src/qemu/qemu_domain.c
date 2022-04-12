@@ -11134,3 +11134,17 @@ qemuDomainGetMigrationJobUUIDStr(virDomainObjPtr vm)
 
     return jobPriv->uuidstr;
 }
+
+
+int
+qemuDomainPassFD(virDomainObjPtr vm, int fd,
+                 qemuMonitorAddFdInfoPtr fdinfo)
+{
+    qemuDomainObjPrivatePtr priv = vm->privateData;
+
+    if (qemuMonitorAddFileHandleToSetCloExec(priv->mon, fd,
+                                              fdinfo, false) < 0)
+        return -1;
+
+    return 0;
+}

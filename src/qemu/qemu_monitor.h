@@ -933,6 +933,12 @@ qemuMonitorAddFileHandleToSet(qemuMonitorPtr mon,
                               qemuMonitorAddFdInfoPtr info);
 
 int
+qemuMonitorAddFileHandleToSetCloExec(qemuMonitorPtr mon,
+                                     int fd,
+                                     qemuMonitorAddFdInfoPtr info,
+                                     bool cloexec);
+
+int
 qemuMonitorRemoveFdset(qemuMonitorPtr mon,
                        int fdset);
 

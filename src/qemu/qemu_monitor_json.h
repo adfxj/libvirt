@@ -208,6 +208,11 @@ int qemuMonitorJSONAddFileHandleToSet(qemuMonitorPtr mon,
                                       const char *opaque,
                                       qemuMonitorAddFdInfoPtr info);
 
+int qemuMonitorJSONAddFileHandleToSetCloExec(qemuMonitorPtr mon,
+                                             int fd,
+                                             qemuMonitorAddFdInfoPtr fdinfo,
+                                             bool cloexec);
+
 int qemuMonitorJSONRemoveFdset(qemuMonitorPtr mon,
                                int fdset);
 
