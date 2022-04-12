@@ -2152,6 +2152,29 @@ virCommandGetArgList(virCommandPtr cmd,
 }
 
 
+int
+virCommandGetArgListRaw(virCommandPtr cmd,
+                        char ***args,
+                        size_t *nargs)
+{
+    size_t i;
+
+    if (cmd->has_error) {
+        virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
+                       _("invalid use of command API"));
+        return -1;
+    }
+
+    *args = g_new0(char *, cmd->nargs + 1);
+    *nargs = cmd->nargs;
+
+    for (i = 0; i < cmd->nargs; i++)
+        (*args)[i] = g_strdup(cmd->args[i]);
+
+    return 0;
+}
+
+
 #ifndef WIN32
 /*
  * Manage input and output to the child process.
