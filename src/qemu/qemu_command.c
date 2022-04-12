@@ -8285,6 +8285,64 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
 }
 
 
+static int
+qemuBuildInterfaceCommandLineUpgradeInternal(virDomainObjPtr vm,
+                                             virCommandPtr cmd,
+                                             virDomainNetDefPtr net,
+                                             virQEMUCapsPtr qemuCaps,
+                                             unsigned int bootindex,
+                                             char **tapfdName,
+                                             size_t tapfdSize,
+                                             char **vhostfdName,
+                                             size_t vhostfdSize,
+                                             char *slirpfdName,
+                                             unsigned int flags)
+{
+    virDomainDefPtr def = vm->def;
+    g_autofree char *nic = NULL;
+    g_autofree char *host = NULL;
+    g_autoptr(virJSONValue) hostnetprops = NULL;
+
+    if (!(hostnetprops = qemuBuildHostNetStr(net,
+                                             tapfdName, tapfdSize,
+                                             vhostfdName, vhostfdSize,
+                                             slirpfdName, NULL)))
+        return -1;
+
+    if (!(host = virQEMUBuildNetdevCommandlineFromJSON(hostnetprops,
+                                                       (flags & QEMU_BUILD_COMMANDLINE_VALIDATE_KEEP_JSON))))
+        return -1;
+
+    virCommandAddArgList(cmd, "-netdev", host, NULL);
+
+    /* Possible combinations:
+     *
+     *   Old way: -netdev type=tap,id=netdev1 \
+     *            -net nic,model=e1000,netdev=netdev1
+     *   New way: -netdev type=tap,id=netdev1 -device e1000,id=netdev1
+     */
+    if (qemuDomainSupportsNicdev(def, net)) {
+        if (qemuCommandAddExtDevice(cmd, &net->info) < 0)
+            return -1;
+
+        if (!(nic = qemuBuildNicDevStr(def, net, bootindex,
+                                       net->driver.virtio.queues, qemuCaps)))
+            return -1;
+        virCommandAddArgList(cmd, "-device", nic, NULL);
+    } else {
+        /* Build the commandline in old way */
+        if (qemuCommandAddExtDevice(cmd, &net->info) < 0)
+            return -1;
+
+        if (!(nic = qemuBuildLegacyNicStr(net)))
+            return -1;
+        virCommandAddArgList(cmd, "-net", nic, NULL);
+    }
+
+    return 0;
+}
+
+
 /* NOTE: Not using const virDomainDef here since eventually a call is made
  *       into qemuSecuritySetTapFDLabel which calls it's driver
  *       API domainSetSecurityTapFDLabel that doesn't use the const format.
@@ -8342,6 +8400,251 @@ qemuBuildNetCommandLine(virQEMUDriverPtr driver,
             bootNet = 0;
         }
     }
+    return 0;
+
+ error:
+    /* free up any resources in the network driver
+     * but don't overwrite the original error */
+    virErrorPreserveLast(&originalError);
+    for (i = 0; last_good_net != -1 && i <= last_good_net; i++)
+        virDomainConfNWFilterTeardown(def->nets[i]);
+    virErrorRestore(&originalError);
+    return -1;
+}
+
+
+static int
+qemuInterfaceSetBandwidth(virDomainNetDefPtr net)
+{
+    virDomainNetType actualType = virDomainNetGetActualType(net);
+    const virNetDevBandwidth *actualBandwidth;
+
+    /* Set bandwidth or warn if requested and not supported. */
+    actualBandwidth = virDomainNetGetActualBandwidth(net);
+    if (actualBandwidth) {
+        if (virNetDevSupportsBandwidth(actualType)) {
+            if (virNetDevBandwidthSet(net->ifname, actualBandwidth, false,
+                                      !virDomainNetTypeSharesHostView(net)) < 0)
+                return -1;;
+        } else {
+            VIR_WARN("setting bandwidth on interfaces of "
+                     "type '%s' is not implemented yet",
+                     virDomainNetTypeToString(actualType));
+        }
+    }
+
+    return 0;
+}
+
+static int
+qemuInterfaceSetUp(virQEMUDriverPtr driver,
+                   virDomainNetDefPtr net)
+{
+    if (qemuDomainInterfaceSetDefaultQDisc(driver, net) < 0)
+        return -1;
+
+    if (qemuInterfaceSetBandwidth(net) < 0)
+        return -1;
+
+    if (net->mtu && net->managed_tap != VIR_TRISTATE_BOOL_NO &&
+        virNetDevSetMTU(net->ifname, net->mtu) < 0)
+        return -1;
+
+    return 0;
+}
+
+
+static int
+qemuBuildInterfaceCommandLineUpgrade(virQEMUDriverPtr driver,
+                                     virDomainObjPtr vm,
+                                     virCommandPtr cmd,
+                                     virDomainNetDefPtr net,
+                                     virQEMUCapsPtr qemuCaps,
+                                     unsigned int bootindex,
+                                     size_t *nnicindexes,
+                                     int **nicindexes,
+                                     unsigned int flags)
+{
+    int i;
+    virDomainDefPtr def = vm->def;
+    int *fd = NULL;
+    size_t fdSize = 0;
+    qemuMonitorAddFdInfo fdinfo;
+    size_t tapfdSize = 0;
+    char **tapfdName = NULL;
+    size_t vhostfdSize = 0;
+    char **vhostfdName = NULL;
+    virDomainNetType actualType = virDomainNetGetActualType(net);
+    int nicindex;
+    int ret = -1;
+
+    if (!bootindex)
+        bootindex = net->info.bootIndex;
+
+    switch (actualType) {
+    case VIR_DOMAIN_NET_TYPE_NETWORK:
+    case VIR_DOMAIN_NET_TYPE_BRIDGE:
+        /* open /dev/tun and create tap device */
+        if (qemuInterfaceOpenDevice(def, driver, net, &fd, &fdSize, true) < 0)
+            goto cleanup;
+
+        if (qemuDomainObjEnterMonitorAsync(driver, vm,
+                                           QEMU_ASYNC_JOB_UPGRADE) < 0)
+            goto cleanup;
+
+        tapfdSize = fdSize;
+        tapfdName = g_new0(char *, fdSize);
+        for (i = 0; i < fdSize; i++) {
+            /* store fd and close it later after cpr-fork */
+            virCommandPassFD(cmd, fd[i],
+                             VIR_COMMAND_PASS_FD_CLOSE_PARENT);
+
+            /* transform fd of libvirtd process to qemu */
+            if (qemuDomainPassFD(vm, fd[i], &fdinfo) < 0) {
+                ignore_value(qemuDomainObjExitMonitor(driver, vm));
+                goto cleanup;
+            }
+
+            /* store qemu process fd and pass it to cpr-fork */
+            tapfdName[i] = g_strdup_printf("%d", fdinfo.fd);
+        }
+        VIR_FREE(fd);
+        fdSize = 0;
+
+        if (qemuDomainObjExitMonitor(driver, vm) < 0)
+            goto cleanup;
+
+        /* network and bridge use a tap device, and direct uses a
+         * macvtap device
+         */
+        if (driver->privileged && nicindexes && nnicindexes &&
+            net->ifname) {
+            if (virNetDevGetIndex(net->ifname, &nicindex) < 0 ||
+                VIR_APPEND_ELEMENT(*nicindexes, *nnicindexes, nicindex) < 0)
+                goto cleanup;
+        }
+
+        /* interface setup: qos, bandwidth, mtu ... */
+        if (qemuInterfaceSetUp(driver, net) < 0)
+            goto cleanup;
+
+        /* open /dev/vhost-net and open vhost-net device */
+        if (qemuInterfaceOpenDevice(def, driver, net, &fd, &fdSize, false) < 0)
+            goto cleanup;
+
+        if (qemuDomainObjEnterMonitorAsync(driver, vm,
+                                           QEMU_ASYNC_JOB_UPGRADE) < 0)
+            goto cleanup;
+
+        vhostfdSize = fdSize;
+        vhostfdName = g_new0(char *, fdSize);
+        for (i = 0; i < fdSize; i++) {
+            /* store fd and close it later after cpr-fork */
+            virCommandPassFD(cmd, fd[i],
+                             VIR_COMMAND_PASS_FD_CLOSE_PARENT);
+
+            /* transform fd of libvirtd process to qemu */
+            if (qemuDomainPassFD(vm, fd[i], &fdinfo) < 0) {
+                ignore_value(qemuDomainObjExitMonitor(driver, vm));
+                goto cleanup;
+            }
+
+            /* store qemu process fd and pass it to cpr-fork */
+            vhostfdName[i] = g_strdup_printf("%d", fdinfo.fd);
+        }
+        VIR_FREE(fd);
+        fdSize = 0;
+
+        if (qemuDomainObjExitMonitor(driver, vm) < 0)
+            goto cleanup;
+
+        break;
+
+    case VIR_DOMAIN_NET_TYPE_USER:
+    case VIR_DOMAIN_NET_TYPE_ETHERNET:
+    case VIR_DOMAIN_NET_TYPE_VHOSTUSER:
+    case VIR_DOMAIN_NET_TYPE_SERVER:
+    case VIR_DOMAIN_NET_TYPE_CLIENT:
+    case VIR_DOMAIN_NET_TYPE_MCAST:
+    case VIR_DOMAIN_NET_TYPE_INTERNAL:
+    case VIR_DOMAIN_NET_TYPE_DIRECT:
+    case VIR_DOMAIN_NET_TYPE_HOSTDEV:
+    case VIR_DOMAIN_NET_TYPE_UDP:
+    case VIR_DOMAIN_NET_TYPE_VDPA:
+    case VIR_DOMAIN_NET_TYPE_LAST:
+        break;
+    }
+
+    if (qemuBuildInterfaceCommandLineUpgradeInternal(vm, cmd, net,
+                                                     qemuCaps, bootindex,
+                                                     tapfdName, tapfdSize,
+                                                     vhostfdName, vhostfdSize,
+                                                     NULL, flags) < 0)
+        goto cleanup;
+
+    ret = 0;
+
+ cleanup:
+    for (i = 0; vhostfdName && i < vhostfdSize; i++) {
+        if (vhostfdName[i])
+            VIR_FREE(vhostfdName[i]);
+    }
+    VIR_FREE(vhostfdName);
+
+    for (i = 0; tapfdName && i < tapfdSize; i++) {
+        if (tapfdName[i])
+            VIR_FREE(tapfdName[i]);
+    }
+    VIR_FREE(tapfdName);
+
+    return ret;
+}
+
+int qemuBuildNetCommandLineUpgrade(virQEMUDriverPtr driver,
+                                   virDomainObjPtr vm,
+                                   virCommandPtr cmd,
+                                   virQEMUCapsPtr qemuCaps,
+                                   size_t *nnicindexes,
+                                   int **nicindexes,
+                                   unsigned int flags)
+{
+    size_t i;
+    int last_good_net = -1;
+    virErrorPtr originalError = NULL;
+    virDomainDefPtr def = vm->def;
+
+    if (!(flags & QEMU_BUILD_COMMANDLINE_UPGRADE)) {
+        virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
+                       _("Building separate netcommandline only in "
+                         "live upgrade scenario"));
+        return -1;
+    }
+
+    if (def->nnets) {
+        unsigned int bootNet = 0;
+
+        /* convert <boot dev='network'/> to bootindex since we didn't emit -boot n */
+        for (i = 0; i < def->os.nBootDevs; i++) {
+            if (def->os.bootDevs[i] == VIR_DOMAIN_BOOT_NET) {
+                bootNet = i + 1;
+                break;
+            }
+        }
+
+        for (i = 0; i < def->nnets; i++) {
+            virDomainNetDefPtr net = def->nets[i];
+            if (qemuBuildInterfaceCommandLineUpgrade(driver, vm, cmd,
+                                                     net, qemuCaps,
+                                                     bootNet,
+                                                     nnicindexes,
+                                                     nicindexes,
+                                                     flags) < 0)
+                goto error;
+            last_good_net = i;
+            bootNet = 0;
+        }
+    }
+
     return 0;
 
  error:

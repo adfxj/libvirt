@@ -255,3 +255,11 @@ qemuBuildTPMOpenBackendFDs(const char *tpmdev,
                            int *cancelfd)
     ATTRIBUTE_NONNULL(1) ATTRIBUTE_NONNULL(2) ATTRIBUTE_NONNULL(3)
     ATTRIBUTE_NONNULL(4) G_GNUC_NO_INLINE;
+
+int qemuBuildNetCommandLineUpgrade(virQEMUDriverPtr driver,
+                                   virDomainObjPtr vm,
+                                   virCommandPtr cmd,
+                                   virQEMUCapsPtr qemuCaps,
+                                   size_t *nnicindexes,
+                                   int **nicindexes,
+                                   unsigned int flags);
