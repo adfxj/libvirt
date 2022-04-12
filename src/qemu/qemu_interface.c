@@ -787,3 +787,41 @@ qemuInterfaceOpenVhostNet(virDomainDefPtr def,
 
     return -1;
 }
+
+
+int qemuInterfaceOpenDevice(virDomainDefPtr def,
+                            virQEMUDriverPtr driver,
+                            virDomainNetDefPtr net,
+                            int **fd,
+                            size_t *fdSize,
+                            bool tapdev)
+{
+    int *tmpfd = NULL;
+    size_t tmpfdSize = 0;
+
+    tmpfdSize = net->driver.virtio.queues;
+    if (!tmpfdSize)
+        tmpfdSize = 1;
+
+    tmpfd = g_new0(int, tmpfdSize);
+    memset(tmpfd, -1, tmpfdSize * sizeof(tmpfd[0]));
+
+    if (tapdev) {
+        if (qemuInterfaceBridgeConnect(def, driver, net,
+                                       tmpfd, &tmpfdSize) < 0)
+            goto cleanup;
+    } else {
+        if (qemuInterfaceOpenVhostNet(def, net,
+                                      tmpfd, &tmpfdSize) < 0)
+            goto cleanup;
+    }
+
+    *fd = tmpfd;
+    *fdSize = tmpfdSize;
+
+    return 0;
+
+cleanup:
+    VIR_FREE(tmpfd);
+    return -1;
+}

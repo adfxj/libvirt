@@ -56,6 +56,13 @@ int qemuInterfaceOpenVhostNet(virDomainDefPtr def,
                               int *vhostfd,
                               size_t *vhostfdSize) G_GNUC_NO_INLINE;
 
+int qemuInterfaceOpenDevice(virDomainDefPtr def,
+                            virQEMUDriverPtr driver,
+                            virDomainNetDefPtr net,
+                            int **fd,
+                            size_t *fdSize,
+                            bool tapdev);
+
 int qemuInterfacePrepareSlirp(virQEMUDriverPtr driver,
                               virDomainNetDefPtr net,
                               qemuSlirpPtr *slirp);
