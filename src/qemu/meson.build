@@ -34,6 +34,7 @@ qemu_driver_sources = [
   'qemu_snapshot.c',
   'qemu_slirp.c',
   'qemu_tpm.c',
+  'qemu_upgrade.c',
   'qemu_validate.c',
   'qemu_vhost_user.c',
   'qemu_vhost_user_gpu.c',
