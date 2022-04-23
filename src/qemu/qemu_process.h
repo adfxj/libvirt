@@ -128,6 +128,11 @@ int qemuProcessPrepareHost(virQEMUDriverPtr driver,
                            virDomainObjPtr vm,
                            unsigned int flags);
 
+int qemuDomainUpgradePrepareMonitor(virQEMUDriverPtr driver,
+                                    virDomainObjPtr vm,
+                                    virDomainChrSourceDefPtr *mon,
+                                    const char *domainDir);
+
 int qemuProcessLaunch(virConnectPtr conn,
                       virQEMUDriverPtr driver,
                       virDomainObjPtr vm,

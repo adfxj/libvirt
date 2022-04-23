@@ -6397,6 +6397,33 @@ qemuProcessUpdateSEVInfo(virDomainObjPtr vm)
     return 0;
 }
 
+int
+qemuDomainUpgradePrepareMonitor(virQEMUDriverPtr driver,
+                                virDomainObjPtr vm,
+                                virDomainChrSourceDefPtr *mon,
+                                const char *domainDir)
+{
+    unsigned long long now;
+    virDomainDefPtr def = vm->def;
+    virDomainChrSourceDefPtr monConfg;
+
+    if (def->features[VIR_DOMAIN_FEATURE_UPGRADE] == VIR_TRISTATE_SWITCH_ON) {
+        if (virTimeMillisNow(&now) < 0)
+            return -1;
+
+        if (!(monConfg = virDomainChrSourceDefNew(driver->xmlopt)))
+            return -1;
+
+        monConfg->type = VIR_DOMAIN_CHR_TYPE_UNIX;
+        monConfg->data.nix.listen = true;
+        monConfg->data.nix.path = g_strdup_printf("%s/monitor-%lld.sock",
+                                                  domainDir, now);
+
+        *mon = monConfg;
+    }
+
+    return 0;
+}
 
 /**
  * qemuProcessPrepareDomain:
@@ -6512,6 +6539,12 @@ qemuProcessPrepareDomain(virQEMUDriverPtr driver,
 
     VIR_DEBUG("Preparing monitor state");
     if (qemuProcessPrepareMonitorChr(priv->monConfig, priv->libDir) < 0)
+        return -1;
+
+    VIR_DEBUG("Preparing upgrade current monitor");
+    if (qemuDomainUpgradePrepareMonitor(driver, vm,
+                                        &vm->def->upgrade_conf->current_mon,
+                                        priv->libDir) < 0)
         return -1;
 
     priv->monError = false;
