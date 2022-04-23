@@ -4831,10 +4831,23 @@ qemuBuildChrChardevStr(virLogManagerPtr logManager,
             (flags & QEMU_BUILD_CHARDEV_UNIX_FD_PASS) &&
             virQEMUCapsGet(qemuCaps, QEMU_CAPS_CHARDEV_FD_PASS)) {
             int fd;
+            virDomainChrSourceDefPtr current_mon = NULL;
+            bool enable_upgrade =
+                def->features[VIR_DOMAIN_FEATURE_UPGRADE] == VIR_TRISTATE_SWITCH_ON;
+            bool create_symlink = flags & QEMU_BUILD_CHARDEV_UNIX_CREATE_SYMLINK;
+
+            if (enable_upgrade)
+                current_mon = def->upgrade_conf->current_mon;
 
             if (qemuSecuritySetSocketLabel(secManager, (virDomainDefPtr)def) < 0)
                 return NULL;
-            fd = qemuOpenChrChardevUNIXSocket(dev);
+
+            if (enable_upgrade && current_mon && create_symlink) {
+                fd = qemuOpenChrChardevUNIXSocket(current_mon);
+            } else {
+                fd = qemuOpenChrChardevUNIXSocket(dev);
+            }
+
             if (qemuSecurityClearSocketLabel(secManager, (virDomainDefPtr)def) < 0) {
                 VIR_FORCE_CLOSE(fd);
                 return NULL;
@@ -4845,6 +4858,18 @@ qemuBuildChrChardevStr(virLogManagerPtr logManager,
             virBufferAsprintf(&buf, ",fd=%d", fd);
 
             virCommandPassFD(cmd, fd, VIR_COMMAND_PASS_FD_CLOSE_PARENT);
+
+            if (enable_upgrade && current_mon && create_symlink) {
+                /* In test scenario, socket file may not been created */
+                if (virFileExists(current_mon->data.nix.path)) {
+                    if (symlink(current_mon->data.nix.path, dev->data.nix.path) < 0) {
+                        virReportSystemError(errno,
+                                             _("Failed to create symlink '%s to '%s'"),
+                                             dev->data.nix.path, current_mon->data.nix.path);
+                        return NULL;
+                    }
+                }
+            }
         } else {
             virBufferAddLit(&buf, ",path=");
             virQEMUBuildBufferEscapeComma(&buf, dev->data.nix.path);
