@@ -19613,6 +19613,10 @@ virDomainFeaturesDefParse(virDomainDefPtr def,
             } else {
                 def->features[val] = VIR_TRISTATE_SWITCH_ON;
             }
+            if (((virDomainFeature) val == VIR_DOMAIN_FEATURE_UPGRADE) &&
+                def->features[val] == VIR_TRISTATE_SWITCH_ON) {
+                def->upgrade_conf = g_new0(virDomainUpgradeConf, 1);
+            }
             break;
 
         case VIR_DOMAIN_FEATURE_GIC:
@@ -22104,8 +22108,12 @@ virDomainDefParseXML(xmlDocPtr xml,
     /* analysis of the network devices */
     if ((n = virXPathNodeSet("./devices/interface", ctxt, &nodes)) < 0)
         goto error;
-    if (n)
+    if (n) {
         def->nets = g_new0(virDomainNetDefPtr, n);
+        if (def->features[VIR_DOMAIN_FEATURE_UPGRADE] == VIR_TRISTATE_SWITCH_ON) {
+            def->upgrade_conf->nets = g_new0(virDomainNetDefPtr, n);
+        }
+    }
     for (i = 0; i < n; i++) {
         virDomainNetDefPtr net = virDomainNetDefParseXML(xmlopt,
                                                          nodes[i],
@@ -22123,6 +22131,16 @@ virDomainDefParseXML(xmlDocPtr xml,
         if (virDomainNetGetActualType(net) == VIR_DOMAIN_NET_TYPE_HOSTDEV &&
             virDomainHostdevInsert(def, virDomainNetGetActualHostdev(net)) < 0) {
             goto error;
+        }
+
+        if (def->features[VIR_DOMAIN_FEATURE_UPGRADE] == VIR_TRISTATE_SWITCH_ON) {
+            virDomainNetDefPtr info_net = virDomainNetDefParseXML(xmlopt,
+                                                                  nodes[i],
+                                                                  ctxt,
+                                                                  flags);
+            /* blank ifname out and let qemuBuildInterfaceCommandLine handle it */
+            VIR_FREE(info_net->ifname);
+            def->upgrade_conf->nets[def->upgrade_conf->nnets++] = info_net;
         }
     }
     VIR_FREE(nodes);
