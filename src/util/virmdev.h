@@ -57,6 +57,7 @@ typedef virMediatedDeviceType *virMediatedDeviceTypePtr;
 struct _virMediatedDeviceType {
     char *id;
     char *name;
+    char *description;
     char *device_api;
     unsigned int available_instances;
 };
@@ -148,6 +149,10 @@ virMediatedDeviceTypeFree(virMediatedDeviceTypePtr type);
 int
 virMediatedDeviceTypeReadAttrs(const char *sysfspath,
                                virMediatedDeviceTypePtr *type);
+
+ssize_t
+virMediatedDeviceGetDevices(virMediatedDeviceModelType match_model,
+                            virMediatedDevicePtr **devices);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(virMediatedDevice, virMediatedDeviceFree);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(virMediatedDeviceType, virMediatedDeviceTypeFree);

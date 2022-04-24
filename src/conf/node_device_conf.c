@@ -36,6 +36,7 @@
 #include "virrandom.h"
 #include "virlog.h"
 #include "virfcp.h"
+#include "virfile.h"
 
 #define VIR_FROM_THIS VIR_FROM_NODEDEV
 
@@ -2574,6 +2575,165 @@ virNodeDeviceGetPCIIOMMUGroupCaps(virNodeDevCapPCIDevPtr pci_dev)
     return 0;
 }
 
+static int
+virNodeDeviceParsePCIMdevTypeDescriptionForNvidiaGPU(const char *decription,
+                                                     unsigned int *max_instance)
+{
+    char **lines = NULL;
+    int i;
+    int ret = -1;
+
+    lines = virStringSplit(decription, ",", 0);
+    for (i = 0; lines[i] != NULL; i++) {
+        const char *line = lines[i];
+        if (strstr(line, "max_instance")) {
+            line = strchr(line, '=');
+            if (!line) {
+                virReportError(VIR_ERR_INTERNAL_ERROR,
+                        _("Missing = separator in mdev type description '%s'"),
+                        lines[i]);
+                goto cleanup;
+            }
+
+            if (virStrToLong_uip(line + 1, NULL, 10, max_instance) < 0) {
+                virReportError(VIR_ERR_INTERNAL_ERROR,
+                               _("Invalid unsigned integer value '%s' for max instance "
+                                  "in mdev type description '%s'"), line, lines[i]);
+                goto cleanup;
+            }
+
+            ret = 0;
+            break;
+        }
+    }
+
+cleanup:
+    g_strfreev(lines);
+    return ret;
+}
+
+/*
+ *  Calculate the supported mdev types for physical function device.
+ *  Return the number of supported mdev types
+ */
+static int
+virNodeDeviceCalcPCIMdevTypesCaps(virNodeDevCapPCIDevPtr pci_dev,
+                                  virMediatedDeviceTypePtr **types)
+{
+    int ret = 0;
+    g_autoptr(virMediatedDeviceType) active_mdev_type = NULL;
+    unsigned int count = 0;
+    virPCIDeviceAddressPtr active_vf = NULL;
+    g_autofree char *active_vf_link = NULL;
+    unsigned int max_instance;
+    int ntypes = 0;
+    virMediatedDeviceTypePtr *mdev_types = NULL;
+    virMediatedDevicePtr *mdevs = NULL;
+    int nmdevs = -1;
+    int i, j;
+
+    /* NVIDIA Corporation Only */
+    if (pci_dev->vendor != 0x10de) {
+        return 0;
+    }
+
+    /* only calculate available vGPU instance for PF device */
+    if ((pci_dev->flags & VIR_NODE_DEV_CAP_FLAG_PCI_PHYSICAL_FUNCTION) ||
+        !(pci_dev->flags & VIR_NODE_DEV_CAP_FLAG_PCI_VIRTUAL_FUNCTION)) {
+        return 0;
+    }
+    if (pci_dev->num_virtual_functions < 1) {
+        return 0;
+    }
+
+    VIR_DEBUG("iterating over mdev devices for PF "VIR_PCI_DEVICE_ADDRESS_FMT,
+              pci_dev->domain, pci_dev->bus, pci_dev->slot, pci_dev->function);
+    active_vf = pci_dev->virtual_functions[0];
+
+    nmdevs = virMediatedDeviceGetDevices(VIR_MDEV_MODEL_TYPE_VFIO_PCI, &mdevs);
+    if (nmdevs < 0) {
+        return 0;
+    }
+
+    for (i = 0; i < nmdevs; i++) {
+        const char *mdev_path = virMediatedDeviceGetPath(mdevs[i]);
+        g_autofree char *path = NULL;
+        g_autofree char *device_link = NULL;
+        g_autofree virPCIDeviceAddressPtr bdf = NULL;
+
+        path = virFileCanonicalizePath(mdev_path);
+        if (!path) {
+            virReportSystemError(errno,
+                                 _("Failed to resolve device link '%s'"),
+                                 mdev_path);
+            goto cleanup;
+        }
+        device_link = g_path_get_dirname(path);
+        bdf = virPCIGetDeviceAddressFromSysfsLink(device_link);
+        if (!bdf)
+            continue;
+
+        for (j = 0; j < pci_dev->num_virtual_functions; j++) {
+            if (virPCIDeviceAddressEqual(bdf, pci_dev->virtual_functions[j])) {
+                VIR_DEBUG("found a mdev device %s for PF " VIR_PCI_DEVICE_ADDRESS_FMT, mdev_path,
+                           pci_dev->domain, pci_dev->bus, pci_dev->slot, pci_dev->function);
+                if (count++ == 0) {
+                    g_autofree char *tmppath = NULL;
+
+                    active_vf = pci_dev->virtual_functions[j];
+
+                    /* Get the mdev type in use */
+                    if (virBuildPath(&tmppath, mdev_path, "mdev_type") == -1) {
+                        virReportOOMError();
+                        goto cleanup;
+                    }
+                    if (virMediatedDeviceTypeReadAttrs(tmppath, &active_mdev_type) < 0)
+                        goto cleanup;
+                }
+                break;
+            }
+        }
+    }
+    VIR_DEBUG("%d active mdev devices found for PF " VIR_PCI_DEVICE_ADDRESS_FMT, count,
+              pci_dev->domain, pci_dev->bus, pci_dev->slot, pci_dev->function);
+
+    if (virPCIDeviceAddressGetSysfsFile(active_vf, &active_vf_link) < 0) {
+        virReportSystemError(ENOSYS, "%s", _("Failed to get PCI SYSFS file"));
+        goto cleanup;
+    }
+    ntypes = virPCIGetMdevTypes(active_vf_link, &mdev_types);
+    if (ntypes <= 0)
+        goto cleanup;
+    for (i = 0; i < ntypes; i++) {
+        if (active_mdev_type && strcmp(active_mdev_type->name, mdev_types[i]->name)) {
+            mdev_types[i]->available_instances = 0;
+        } else {
+            if (!mdev_types[i]->description ||
+                virNodeDeviceParsePCIMdevTypeDescriptionForNvidiaGPU(mdev_types[i]->description,
+                                                                     &max_instance)) {
+                virReportError(VIR_ERR_INTERNAL_ERROR, "Couldn't get description "
+                               "of mdev device " VIR_PCI_DEVICE_ADDRESS_FMT,
+                               active_vf->domain, active_vf->bus, active_vf->slot, active_vf->function);
+                goto cleanup;
+            }
+            mdev_types[i]->available_instances = max_instance - count;
+        }
+    }
+    *types = g_steal_pointer(&mdev_types);
+    ret = ntypes;
+    ntypes = 0;
+cleanup:
+    for (i = 0; i < nmdevs; i++) {
+        virMediatedDeviceFree(mdevs[i]);
+    }
+    VIR_FREE(mdevs);
+
+    for (i = 0; i < ntypes; i++)
+        virMediatedDeviceTypeFree(mdev_types[i]);
+    VIR_FREE(mdev_types);
+    return ret;
+}
+
 
 static int
 virNodeDeviceGetPCIMdevTypesCaps(const char *sysfspath,
@@ -2591,6 +2751,10 @@ virNodeDeviceGetPCIMdevTypesCaps(const char *sysfspath,
     pci_dev->flags &= ~VIR_NODE_DEV_CAP_FLAG_PCI_MDEV;
 
     rc = virPCIGetMdevTypes(sysfspath, &types);
+
+    /* If couldn't get directly from sysfs, try to calculate on our own */
+    if (rc == 0)
+        rc = virNodeDeviceCalcPCIMdevTypesCaps(pci_dev, &types);
 
     if (rc <= 0)
         return rc;

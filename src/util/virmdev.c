@@ -473,6 +473,7 @@ virMediatedDeviceTypeFree(virMediatedDeviceTypePtr type)
 
     VIR_FREE(type->id);
     VIR_FREE(type->name);
+    VIR_FREE(type->description);
     VIR_FREE(type->device_api);
     VIR_FREE(type);
 }
@@ -499,6 +500,7 @@ virMediatedDeviceTypeReadAttrs(const char *sysfspath,
 
     /* @name sysfs attribute is optional, so getting ENOENT is fine */
     MDEV_GET_SYSFS_ATTR("name", &tmp->name, virFileReadValueString, true);
+    MDEV_GET_SYSFS_ATTR("description", &tmp->description, virFileReadValueString, true);
     MDEV_GET_SYSFS_ATTR("device_api", &tmp->device_api,
                         virFileReadValueString, false);
     MDEV_GET_SYSFS_ATTR("available_instances", &tmp->available_instances,
@@ -510,6 +512,82 @@ virMediatedDeviceTypeReadAttrs(const char *sysfspath,
 
     return 0;
 }
+
+static virMediatedDevicePtr
+virMediatedDeviceCreateInternal(const char *uuidstr)
+{
+    g_autoptr(virMediatedDevice) dev = NULL;
+    g_autofree char *sysfspath = NULL;
+    g_autofree char *dev_api = NULL;
+    int model;
+
+    if (!(sysfspath = virMediatedDeviceGetSysfsPath(uuidstr)))
+        return NULL;
+
+    if (virFileReadValueString(&dev_api, "%s/%s", sysfspath,
+                               "mdev_type/device_api") < 0)
+        return NULL;
+
+    if ((model = virMediatedDeviceModelTypeFromString(dev_api)) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                _("device API '%s' not supported yet"),
+                dev_api);
+        return NULL;
+    }
+
+    dev = g_new0(virMediatedDevice, 1);
+
+    dev->path = g_steal_pointer(&sysfspath);
+    dev->model = model;
+    return g_steal_pointer(&dev);
+}
+
+ssize_t virMediatedDeviceGetDevices(virMediatedDeviceModelType match_model,
+                                    virMediatedDevicePtr **devices)
+{
+    DIR *dir = NULL;
+    struct dirent *entry;
+    ssize_t ret = -1;
+    int dirret = -1;
+    virMediatedDevicePtr *devs = NULL;
+    size_t ndevs = 0;
+    int i;
+
+    VIR_DEBUG("Get Mdev devices...");
+
+    if ((dirret = virDirOpen(&dir, MDEV_SYSFS_DEVICES)) < 0)
+        goto cleanup;
+
+    if (dirret == 0) {
+        ret = 0;
+        goto cleanup;
+    }
+
+    while ((dirret = virDirRead(dir, &entry, MDEV_SYSFS_DEVICES)) > 0) {
+        g_autoptr(virMediatedDevice) dev = NULL;
+
+        dev = virMediatedDeviceCreateInternal(entry->d_name);
+        if (!dev || dev->model != match_model) {
+            continue;
+        }
+
+        if (VIR_APPEND_ELEMENT(devs, ndevs, dev) < 0)
+            goto cleanup;
+    }
+    if (dirret < 0)
+        goto cleanup;
+
+    *devices = g_steal_pointer(&devs);
+    ret = ndevs;
+    ndevs = 0;
+cleanup:
+    for (i = 0; i < ndevs; i++)
+        virMediatedDeviceFree(devs[i]);
+    VIR_FREE(devs);
+    VIR_DIR_CLOSE(dir);
+    return ret;
+}
+
 
 virMediatedDeviceAttrPtr virMediatedDeviceAttrNew(void)
 {
