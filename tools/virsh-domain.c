@@ -13743,6 +13743,27 @@ virshEventMemoryFailurePrint(virConnectPtr conn G_GNUC_UNUSED,
     virshEventPrint(opaque, &buf);
 }
 
+VIR_ENUM_DECL(virshEventUpgradeStatus);
+VIR_ENUM_IMPL(virshEventUpgradeStatus,
+              VIR_DOMAIN_EVENT_UPGRADE_STATUS_LAST,
+              N_("begin"),
+              N_("failed"),
+              N_("success"));
+
+static void
+virshEventUpgradeStatusPrint(virConnectPtr conn G_GNUC_UNUSED,
+                             virDomainPtr dom,
+                             int status,
+                             void *opaque)
+{
+    g_auto(virBuffer) buf = VIR_BUFFER_INITIALIZER;
+
+    virBufferAsprintf(&buf, _("event 'upgrade' for domain %s, status: %s\n"),
+                      virDomainGetName(dom),
+                      UNKNOWNSTR(virshEventUpgradeStatusTypeToString(status)));
+
+    virshEventPrint(opaque, &buf);
+}
 
 virshDomainEventCallback virshDomainEventCallbacks[] = {
     { "lifecycle",
@@ -13795,6 +13816,8 @@ virshDomainEventCallback virshDomainEventCallbacks[] = {
       VIR_DOMAIN_EVENT_CALLBACK(virshEventBlockThresholdPrint), },
     { "memory-failure",
       VIR_DOMAIN_EVENT_CALLBACK(virshEventMemoryFailurePrint), },
+    { "upgrade-job",
+      VIR_DOMAIN_EVENT_CALLBACK(virshEventUpgradeStatusPrint), },
 };
 G_STATIC_ASSERT(VIR_DOMAIN_EVENT_ID_LAST == G_N_ELEMENTS(virshDomainEventCallbacks));
 

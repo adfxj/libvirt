@@ -58,6 +58,7 @@ static virClassPtr virDomainEventDeviceRemovalFailedClass;
 static virClassPtr virDomainEventMetadataChangeClass;
 static virClassPtr virDomainEventBlockThresholdClass;
 static virClassPtr virDomainEventMemoryFailureClass;
+static virClassPtr virDomainEventUpgradeClass;
 
 static void virDomainEventDispose(void *obj);
 static void virDomainEventLifecycleDispose(void *obj);
@@ -81,6 +82,7 @@ static void virDomainEventDeviceRemovalFailedDispose(void *obj);
 static void virDomainEventMetadataChangeDispose(void *obj);
 static void virDomainEventBlockThresholdDispose(void *obj);
 static void virDomainEventMemoryFailureDispose(void *obj);
+static void virDomainEventUpgradeDispose(void *obj);
 
 static void
 virDomainEventDispatchDefaultFunc(virConnectPtr conn,
@@ -299,6 +301,14 @@ struct _virDomainEventMemoryFailure {
 typedef struct _virDomainEventMemoryFailure virDomainEventMemoryFailure;
 typedef virDomainEventMemoryFailure *virDomainEventMemoryFailurePtr;
 
+struct _virDomainEventUpgrade {
+    virDomainEvent parent;
+
+    int status;
+};
+typedef struct _virDomainEventUpgrade virDomainEventUpgrade;
+typedef virDomainEventUpgrade *virDomainEventUpgradePtr;
+
 static int
 virDomainEventsOnceInit(void)
 {
@@ -345,6 +355,8 @@ virDomainEventsOnceInit(void)
     if (!VIR_CLASS_NEW(virDomainEventBlockThreshold, virDomainEventClass))
         return -1;
     if (!VIR_CLASS_NEW(virDomainEventMemoryFailure, virDomainEventClass))
+        return -1;
+    if (!VIR_CLASS_NEW(virDomainEventUpgrade, virDomainEventClass))
         return -1;
     return 0;
 }
@@ -562,6 +574,12 @@ virDomainEventMemoryFailureDispose(void *obj)
     VIR_DEBUG("obj=%p", event);
 }
 
+static void
+virDomainEventUpgradeDispose(void *obj)
+{
+    virDomainEventUpgradePtr event = obj;
+    VIR_DEBUG("obj=%p", event);
+}
 
 static void *
 virDomainEventNew(virClassPtr klass,
@@ -1686,6 +1704,43 @@ virDomainEventMemoryFailureNewFromDom(virDomainPtr dom,
                                           recipient, action, flags);
 }
 
+static virObjectEventPtr
+virDomainEventUpgradeNew(int id,
+                         const char *name,
+                         unsigned char *uuid,
+                         int status)
+{
+    virDomainEventUpgradePtr ev;
+
+    if (virDomainEventsInitialize() < 0)
+        return NULL;
+
+    if (!(ev = virDomainEventNew(virDomainEventUpgradeClass,
+                                 VIR_DOMAIN_EVENT_ID_UPGRADE,
+                                 id, name, uuid)))
+        return NULL;
+
+    ev->status= status;
+
+    return (virObjectEventPtr)ev;
+}
+
+virObjectEventPtr
+virDomainEventUpgradeNewFromDom(virDomainPtr dom,
+                                int status)
+{
+    return virDomainEventUpgradeNew(dom->id, dom->name,
+                                    dom->uuid, status);
+}
+
+virObjectEventPtr
+virDomainEventUpgradeNewFromObj(virDomainObjPtr obj,
+                                int status)
+{
+    return virDomainEventUpgradeNew(obj->def->id, obj->def->name,
+                                    obj->def->uuid, status);
+}
+
 static void
 virDomainEventDispatchDefaultFunc(virConnectPtr conn,
                                   virObjectEventPtr event,
@@ -1979,6 +2034,17 @@ virDomainEventDispatchDefaultFunc(virConnectPtr conn,
                                                              memoryFailureEvent->action,
                                                              memoryFailureEvent->flags,
                                                              cbopaque);
+            goto cleanup;
+        }
+
+    case VIR_DOMAIN_EVENT_ID_UPGRADE:
+        {
+            virDomainEventUpgradePtr upgradeEvent;
+
+            upgradeEvent = (virDomainEventUpgradePtr)event;
+            ((virConnectDomainEventUpgradeCallback)cb)(conn, dom,
+                                                       upgradeEvent->status,
+                                                       cbopaque);
             goto cleanup;
         }
 

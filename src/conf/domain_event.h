@@ -267,6 +267,14 @@ virDomainEventMemoryFailureNewFromDom(virDomainPtr dom,
                                       int action,
                                       unsigned int flags);
 
+virObjectEventPtr
+virDomainEventUpgradeNewFromDom(virDomainPtr dom,
+                                int status);
+
+virObjectEventPtr
+virDomainEventUpgradeNewFromObj(virDomainObjPtr obj,
+                                int status);
+
 int
 virDomainEventStateRegister(virConnectPtr conn,
                             virObjectEventStatePtr state,

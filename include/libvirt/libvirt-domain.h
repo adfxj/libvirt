@@ -3294,6 +3294,22 @@ typedef enum {
 
 
 /**
+ * virDomainUpgradeStatus:
+ *
+ * Status of a live upgrade event.
+ */
+typedef enum {
+    VIR_DOMAIN_EVENT_UPGRADE_STATUS_BEGIN = 0,
+    VIR_DOMAIN_EVENT_UPGRADE_STATUS_FAILED = 1,
+    VIR_DOMAIN_EVENT_UPGRADE_STATUS_SUCCESS = 2,
+
+# ifdef VIR_ENUM_SENTINELS
+    VIR_DOMAIN_EVENT_UPGRADE_STATUS_LAST
+# endif
+} virDomainUpgradeStatus;
+
+
+/**
  * virConnectDomainEventCallback:
  * @conn: virConnect connection
  * @dom: The domain on which the event occurred
@@ -4711,6 +4727,23 @@ typedef void (*virConnectDomainEventMemoryFailureCallback)(virConnectPtr conn,
                                                            unsigned int flags,
                                                            void *opaque);
 
+/**
+ * virConnectDomainEventUpgradeCallback:
+ * @conn: connection object
+ * @dom: domain on which the event occurred
+ * @status: the status of live upgrade (virDomainUpgradeStatus)
+ * @opaque: application specified data
+ *
+ * The callback occurs when the hypervisor handles the hardware memory
+ * corrupted event.
+ *
+ * The callback signature to use when registering for an event of type
+ * VIR_DOMAIN_EVENT_ID_UPGRADE with virConnectDomainEventRegisterAny()
+ */
+typedef void (*virConnectDomainEventUpgradeCallback)(virConnectPtr conn,
+                                                     virDomainPtr dom,
+                                                     int status,
+                                                     void *opaque);
 
 /**
  * VIR_DOMAIN_EVENT_CALLBACK:
@@ -4755,6 +4788,7 @@ typedef enum {
     VIR_DOMAIN_EVENT_ID_METADATA_CHANGE = 23, /* virConnectDomainEventMetadataChangeCallback */
     VIR_DOMAIN_EVENT_ID_BLOCK_THRESHOLD = 24, /* virConnectDomainEventBlockThresholdCallback */
     VIR_DOMAIN_EVENT_ID_MEMORY_FAILURE = 25,  /* virConnectDomainEventMemoryFailureCallback */
+    VIR_DOMAIN_EVENT_ID_UPGRADE = 26,         /* virConnectDomainEventUpgradeCallback */
 
 # ifdef VIR_ENUM_SENTINELS
     VIR_DOMAIN_EVENT_ID_LAST

@@ -979,6 +979,18 @@ myDomainEventMemoryFailureCallback(virConnectPtr conn G_GNUC_UNUSED,
 
 
 static int
+myDomainEventUpgradeCallback(virConnectPtr conn G_GNUC_UNUSED,
+                             virDomainPtr dom,
+                             int status,
+                             void *opaque G_GNUC_UNUSED)
+{
+    printf("%s EVENT: Domain %s(%d) upgrade status: '%d'",
+           __func__, virDomainGetName(dom), virDomainGetID(dom), status);
+    return 0;
+}
+
+
+static int
 myDomainEventMigrationIterationCallback(virConnectPtr conn G_GNUC_UNUSED,
                                         virDomainPtr dom,
                                         int iteration,
@@ -1109,6 +1121,7 @@ struct domainEventData domainEvents[] = {
     DOMAIN_EVENT(VIR_DOMAIN_EVENT_ID_METADATA_CHANGE, myDomainEventMetadataChangeCallback),
     DOMAIN_EVENT(VIR_DOMAIN_EVENT_ID_BLOCK_THRESHOLD, myDomainEventBlockThresholdCallback),
     DOMAIN_EVENT(VIR_DOMAIN_EVENT_ID_MEMORY_FAILURE, myDomainEventMemoryFailureCallback),
+    DOMAIN_EVENT(VIR_DOMAIN_EVENT_ID_UPGRADE, myDomainEventUpgradeCallback),
 };
 
 struct storagePoolEventData {

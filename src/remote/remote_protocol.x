@@ -3505,6 +3505,12 @@ struct remote_domain_event_memory_failure_msg {
     unsigned int flags;
 };
 
+struct remote_domain_event_upgrade_msg {
+    int callbackID;
+    remote_nonnull_domain dom;
+    int status;
+};
+
 struct remote_connect_secret_event_register_any_args {
     int eventID;
     remote_secret secret;
@@ -6759,5 +6765,11 @@ enum remote_procedure {
      * @generate: both
      * @acl: domain:write
      */
-    REMOTE_PROC_DOMAIN_UPGRADE = 429
+    REMOTE_PROC_DOMAIN_UPGRADE = 429,
+
+    /**
+     * @generate: both
+     * @acl: none
+     */
+    REMOTE_PROC_DOMAIN_EVENT_UPGRADE = 430
 };
