@@ -17,3 +17,8 @@
  */
 
 #pragma once
+
+int
+qemuDomainDoUpgrade(virQEMUDriverPtr driver,
+                    virDomainObjPtr vm,
+                    unsigned int flags);

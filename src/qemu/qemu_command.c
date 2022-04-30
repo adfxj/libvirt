@@ -4688,6 +4688,32 @@ qemuOpenChrChardevUNIXSocket(const virDomainChrSourceDef *dev)
 }
 
 
+static int
+qemuUnixSocketOpen(virDomainDefPtr def,
+                   virSecurityManagerPtr secManager,
+                   virDomainChrSourceDef *dev,
+                   int *fd)
+{
+    int tmp_fd;
+
+    if (qemuSecuritySetSocketLabel(secManager, (virDomainDefPtr)def) < 0)
+        return -1;
+
+    tmp_fd = qemuOpenChrChardevUNIXSocket(dev);
+    if (qemuSecurityClearSocketLabel(secManager, (virDomainDefPtr)def) < 0) {
+        VIR_FORCE_CLOSE(tmp_fd);
+        return -1;
+    }
+
+    if (tmp_fd < 0)
+        return -1;
+
+    *fd = tmp_fd;
+
+    return 0;
+}
+
+
 enum {
     QEMU_BUILD_CHARDEV_TCP_NOWAIT = (1 << 0),
     QEMU_BUILD_CHARDEV_FILE_LOGD  = (1 << 1),
@@ -4904,6 +4930,73 @@ qemuBuildChrChardevStr(virLogManagerPtr logManager,
         virBufferAsprintf(&buf, ",reopen-on-cpr=%s",
                           virTristateSwitchTypeToString(dev->reopen));
     }
+
+    if (dev->logfile) {
+        if (qemuBuildChrChardevFileStr(logManager, cmd, def, &buf,
+                                       "logfile", dev->logfile,
+                                       "logappend", dev->logappend) < 0)
+            return NULL;
+    }
+
+    return virBufferContentAndReset(&buf);
+}
+
+
+static char *
+qemuBuildUnixSocketChardevStrUpgrade(virQEMUDriverPtr driver,
+                                     virDomainObjPtr vm,
+                                     virLogManagerPtr logManager,
+                                     virSecurityManagerPtr secManager,
+                                     virCommandPtr cmd,
+                                     virDomainDef *def,
+                                     virDomainChrSourceDef *dev,
+                                     const char *alias,
+                                     virQEMUCapsPtr qemuCaps,
+                                     unsigned int flags)
+{
+    g_auto(virBuffer) buf = VIR_BUFFER_INITIALIZER;
+    g_autofree char *charAlias = NULL;
+    qemuMonitorAddFdInfo fdinfo;
+    int fd;
+
+    if (!(charAlias = qemuAliasChardevFromDevAlias(alias)))
+        return NULL;
+
+    if (dev->type != VIR_DOMAIN_CHR_TYPE_UNIX)
+        return NULL;
+
+    /* live upgrade do not allow qemu create unix socket in case
+     * libvirt can not create symlink in advance.
+     */
+    if (!dev->data.nix.listen ||
+        !(flags & QEMU_BUILD_CHARDEV_UNIX_FD_PASS) ||
+        !(virQEMUCapsGet(qemuCaps, QEMU_CAPS_CHARDEV_FD_PASS)))
+        return NULL;
+
+    virBufferAsprintf(&buf, "socket,id=%s", charAlias);
+
+    if (qemuUnixSocketOpen(def, secManager, dev, &fd) < 0)
+        return NULL;
+
+    virCommandPassFD(cmd, fd, VIR_COMMAND_PASS_FD_CLOSE_PARENT);
+
+    if (qemuDomainObjEnterMonitorAsync(driver, vm,
+                                       QEMU_ASYNC_JOB_UPGRADE) < 0)
+        return NULL;
+
+    if (qemuDomainPassFD(vm, fd, &fdinfo) < 0) {
+        ignore_value(qemuDomainObjExitMonitor(driver, vm));
+        return NULL;
+    }
+
+    if (qemuDomainObjExitMonitor(driver, vm) < 0)
+        return NULL;
+
+    virBufferAsprintf(&buf, ",fd=%d", fdinfo.fd);
+
+    virBufferAddLit(&buf, ",server");
+    if (flags & QEMU_BUILD_CHARDEV_TCP_NOWAIT)
+        virBufferAddLit(&buf, ",nowait");
 
     if (dev->logfile) {
         if (qemuBuildChrChardevFileStr(logManager, cmd, def, &buf,
@@ -5229,6 +5322,41 @@ qemuBuildMonitorCommandLine(virLogManagerPtr logManager,
                                           priv->monConfig, "monitor",
                                           priv->qemuCaps, cdevflags)))
         return -1;
+    virCommandAddArg(cmd, "-chardev");
+    virCommandAddArg(cmd, chrdev);
+
+    virCommandAddArg(cmd, "-mon");
+    virCommandAddArg(cmd, "chardev=charmonitor,id=monitor,mode=control");
+
+    return 0;
+}
+
+
+static int
+qemuBuildMonitorCommandLineUpgrade(virQEMUDriverPtr driver,
+                                   virDomainObjPtr vm,
+                                   virLogManagerPtr logManager,
+                                   virSecurityManagerPtr secManager,
+                                   virCommandPtr cmd,
+                                   virDomainDefPtr def,
+                                   qemuDomainObjPrivatePtr priv)
+{
+    g_autofree char *chrdev = NULL;
+    unsigned int cdevflags = QEMU_BUILD_CHARDEV_TCP_NOWAIT |
+        QEMU_BUILD_CHARDEV_UNIX_FD_PASS;
+
+    if (!priv->monConfig)
+        return 0;
+
+    if (!(chrdev = qemuBuildUnixSocketChardevStrUpgrade(driver, vm,
+                                                        logManager, secManager,
+                                                        cmd, def,
+                                                        def->upgrade_conf->child_mon,
+                                                        "monitor", priv->qemuCaps,
+                                                        cdevflags))) {
+        return -1;
+    }
+
     virCommandAddArg(cmd, "-chardev");
     virCommandAddArg(cmd, chrdev);
 
@@ -10216,8 +10344,15 @@ qemuBuildCommandLine(virQEMUDriverPtr driver,
     if (qemuBuildSgaCommandLine(cmd, def) < 0)
         return NULL;
 
-    if (qemuBuildMonitorCommandLine(logManager, secManager, cmd, cfg, def, priv) < 0)
-        return NULL;
+    if (flags & QEMU_BUILD_COMMANDLINE_UPGRADE) {
+        if (qemuBuildMonitorCommandLineUpgrade(driver, vm,
+                                               logManager, secManager,
+                                               cmd, def, priv) < 0)
+            return NULL;
+    } else {
+        if (qemuBuildMonitorCommandLine(logManager, secManager, cmd, cfg, def, priv) < 0)
+            return NULL;
+    }
 
     if (qemuBuildClockCommandLine(cmd, def, qemuCaps) < 0)
         return NULL;
@@ -10250,10 +10385,16 @@ qemuBuildCommandLine(virQEMUDriverPtr driver,
     if (qemuBuildFilesystemCommandLine(cmd, def, qemuCaps, priv) < 0)
         return NULL;
 
-    if (qemuBuildNetCommandLine(driver, vm, logManager, secManager, cmd,
-                                qemuCaps, vmop, standalone,
-                                nnicindexes, nicindexes, &bootHostdevNet, flags) < 0)
-        return NULL;
+    if (flags & QEMU_BUILD_COMMANDLINE_UPGRADE) {
+        if (qemuBuildNetCommandLineUpgrade(driver, vm, cmd, qemuCaps,
+                                           nnicindexes, nicindexes, flags) < 0)
+            return NULL;
+    } else {
+        if (qemuBuildNetCommandLine(driver, vm, logManager, secManager, cmd,
+                                    qemuCaps, vmop, standalone,
+                                    nnicindexes, nicindexes, &bootHostdevNet, flags) < 0)
+            return NULL;
+    }
 
     if (qemuBuildSmartcardCommandLine(logManager, secManager, cmd, cfg, def, qemuCaps,
                                       chardevStdioLogd) < 0)
