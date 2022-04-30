@@ -1580,3 +1580,9 @@ struct _qemuMonitorDirtyRateInfo {
 int
 qemuMonitorQueryDirtyRate(qemuMonitorPtr mon,
                           qemuMonitorDirtyRateInfoPtr info);
+
+int
+qemuMonitorCPRFork(qemuMonitorPtr mon,
+                   char **args,
+                   size_t nargs,
+                   int *pid);

@@ -9855,3 +9855,45 @@ qemuMonitorJSONQueryDirtyRate(qemuMonitorPtr mon,
 
     return qemuMonitorJSONExtractDirtyRateInfo(data, info);
 }
+
+
+int
+qemuMonitorJSONCPRFork(qemuMonitorPtr mon,
+                       char **args,
+                       size_t nargs,
+                       int *pid)
+{
+    g_autoptr(virJSONValue) cmd = NULL;
+    g_autoptr(virJSONValue) reply = NULL;
+    g_autoptr(virJSONValue) cmdsJSON = NULL;
+    virJSONValue *data = NULL;
+    size_t i;
+
+    /* create json array */
+    cmdsJSON = virJSONValueNewArray();
+
+    for (i = 0; i < nargs; i++) {
+        if (virJSONValueArrayAppendString(cmdsJSON, args[i]) < 0)
+            return -1;
+    }
+
+    cmd = qemuMonitorJSONMakeCommand("cpr-fork",
+                                     "a:argv", &cmdsJSON,
+                                     NULL);
+
+    if (qemuMonitorJSONCommand(mon, cmd, &reply) < 0)
+        return -1;
+
+    if (qemuMonitorJSONCheckError(cmd, reply) < 0)
+        return -1;
+
+    if (!(data = virJSONValueObjectGetObject(reply, "return"))) {
+        virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
+                       _("cpr-fork reply was missing 'return' data"));
+        return -1;
+    }
+
+    ignore_value(virJSONValueObjectGetNumberInt(data, "pid", pid));
+
+    return 0;
+}

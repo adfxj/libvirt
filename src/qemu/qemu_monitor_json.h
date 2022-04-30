@@ -728,3 +728,9 @@ qemuMonitorJSONStartDirtyRateCalc(qemuMonitor *mon,
 int
 qemuMonitorJSONQueryDirtyRate(qemuMonitorPtr mon,
                               qemuMonitorDirtyRateInfoPtr info);
+
+int
+qemuMonitorJSONCPRFork(qemuMonitorPtr mon,
+                       char **args,
+                       size_t nargs,
+                       int *pid);

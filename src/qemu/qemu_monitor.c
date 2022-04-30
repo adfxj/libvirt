@@ -4824,3 +4824,13 @@ qemuMonitorQueryDirtyRate(qemuMonitorPtr mon,
 
     return qemuMonitorJSONQueryDirtyRate(mon, info);
 }
+
+
+int
+qemuMonitorCPRFork(qemuMonitorPtr mon,
+                   char **args,
+                   size_t nargs,
+                   int *pid)
+{
+    return qemuMonitorJSONCPRFork(mon, args, nargs, pid);
+}
