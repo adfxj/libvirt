@@ -4834,3 +4834,12 @@ qemuMonitorCPRFork(qemuMonitorPtr mon,
 {
     return qemuMonitorJSONCPRFork(mon, args, nargs, pid);
 }
+
+
+int
+qemuMonitorQuit(qemuMonitorPtr mon)
+{
+    QEMU_CHECK_MONITOR(mon);
+
+    return qemuMonitorJSONQuit(mon);
+}

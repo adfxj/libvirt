@@ -1586,3 +1586,5 @@ qemuMonitorCPRFork(qemuMonitorPtr mon,
                    char **args,
                    size_t nargs,
                    int *pid);
+
+int qemuMonitorQuit(qemuMonitorPtr mon);
