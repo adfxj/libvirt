@@ -1577,6 +1577,20 @@ qemuMonitorEmitGuestCrashloaded(qemuMonitorPtr mon)
 
 
 int
+qemuMonitorEmitUpgradeStatus(qemuMonitorPtr mon,
+                             int status)
+{
+    int ret = -1;
+    VIR_DEBUG("mon=%p, status=%s",
+              mon, NULLSTR(qemuMonitorUpgradeStatusTypeToString(status)));
+
+    QEMU_MONITOR_CALLBACK(mon, ret, domainUpgradeStatus, mon->vm, status);
+
+    return ret;
+}
+
+
+int
 qemuMonitorSetCapabilities(qemuMonitorPtr mon)
 {
     QEMU_CHECK_MONITOR(mon);
