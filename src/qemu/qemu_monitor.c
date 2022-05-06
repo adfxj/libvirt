@@ -206,6 +206,11 @@ VIR_ENUM_IMPL(qemuMonitorMemoryFailureAction,
               "ignore", "inject",
               "fatal", "reset");
 
+VIR_ENUM_IMPL(qemuMonitorUpgradeStatus,
+              QEMU_MONITOR_UPGRADE_STATUS_LAST,
+	      "inactive", "failed", "success",
+);
+
 #if DEBUG_RAW_IO
 static char *
 qemuMonitorEscapeNonPrintable(const char *text)

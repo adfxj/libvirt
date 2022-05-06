@@ -315,6 +315,23 @@ struct _qemuMonitorDumpStats {
     unsigned long long total; /* total bytes to be written */
 };
 
+typedef enum {
+    QEMU_MONITOR_UPGRADE_STATUS_INACTIVE,
+    QEMU_MONITOR_UPGRADE_STATUS_FAILED,
+    QEMU_MONITOR_UPGRADE_STATUS_SUCCESS,
+
+    QEMU_MONITOR_UPGRADE_STATUS_LAST
+} qemuMonitorUpgradeStatus;
+
+VIR_ENUM_DECL(qemuMonitorUpgradeStatus);
+
+typedef struct _qemuMonitorUpgradeStats qemuMonitorUpgradeStats;
+typedef qemuMonitorUpgradeStats *qemuMonitorUpgradeStatsPtr;
+struct _qemuMonitorUpgradeStats {
+    int status; /* qemuMonitorUpgradeStatus */
+    unsigned long long total_time;
+};
+
 typedef int (*qemuMonitorDomainDumpCompletedCallback)(qemuMonitorPtr mon,
                                                       virDomainObjPtr vm,
                                                       int status,

@@ -84,6 +84,7 @@ typedef enum {
     QEMU_DOMAIN_JOB_STATUS_NONE = 0,
     QEMU_DOMAIN_JOB_STATUS_ACTIVE,
     QEMU_DOMAIN_JOB_STATUS_MIGRATING,
+    QEMU_DOMAIN_JOB_STATUS_UPGRADING,
     QEMU_DOMAIN_JOB_STATUS_QEMU_COMPLETED,
     QEMU_DOMAIN_JOB_STATUS_PAUSED,
     QEMU_DOMAIN_JOB_STATUS_POSTCOPY,
@@ -141,6 +142,7 @@ struct _qemuDomainJobInfo {
         qemuMonitorMigrationStats mig;
         qemuMonitorDumpStats dump;
         qemuDomainBackupStats backup;
+        qemuMonitorUpgradeStats upgrade;
     } stats;
     qemuDomainMirrorStats mirrorStats;
 
