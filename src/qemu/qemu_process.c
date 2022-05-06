@@ -2051,7 +2051,7 @@ qemuProcessMonitorLogFree(void *opaque)
 }
 
 
-static int
+int
 qemuProcessInitMonitor(virQEMUDriverPtr driver,
                        virDomainObjPtr vm,
                        qemuDomainAsyncJob asyncJob)
@@ -6472,6 +6472,47 @@ qemuDomainUpgradePrepareMonitor(virQEMUDriverPtr driver,
     }
 
     return 0;
+}
+
+qemuMonitorPtr
+qemuDomainConnectChildMonitor(virQEMUDriverPtr driver,
+                              virDomainObjPtr vm)
+{
+    qemuDomainObjPrivatePtr priv = vm->privateData;
+    qemuMonitorPtr mon = NULL;
+    unsigned long long timeout = 0;
+    virDomainChrSourceDefPtr monConfig = NULL;
+
+    if (!(monConfig = vm->def->upgrade_conf->child_mon))
+        return NULL;
+
+    if (qemuSecuritySetDaemonSocketLabel(driver->securityManager, vm->def) < 0) {
+        VIR_ERROR(_("Failed to set security context for monitor for %s"),
+                  vm->def->name);
+        return NULL;
+    }
+
+    /* When using hugepages, kernel zeroes them out before
+     * handing them over to qemu. This can be very time
+     * consuming. Therefore, add a second to timeout for each
+     * 1GiB of guest RAM. */
+    timeout = vm->def->mem.total_memory / (1024 * 1024);
+
+    mon = qemuMonitorOpen(vm,
+                          monConfig,
+                          true,
+                          timeout,
+                          virEventThreadGetContext(priv->eventThread),
+                          &monitorCallbacks,
+                          driver);
+
+    if (qemuSecurityClearSocketLabel(driver->securityManager, vm->def) < 0) {
+        VIR_ERROR(_("Failed to clear security context for monitor for %s"),
+                  vm->def->name);
+        return NULL;
+    }
+
+    return mon;
 }
 
 /**

@@ -133,6 +133,13 @@ int qemuDomainUpgradePrepareMonitor(virQEMUDriverPtr driver,
                                     virDomainChrSourceDefPtr *mon,
                                     const char *domainDir);
 
+qemuMonitorPtr qemuDomainConnectChildMonitor(virQEMUDriverPtr driver,
+                                             virDomainObjPtr vm);
+
+int qemuProcessInitMonitor(virQEMUDriverPtr driver,
+                           virDomainObjPtr vm,
+                           qemuDomainAsyncJob asyncJob);
+
 int qemuProcessLaunch(virConnectPtr conn,
                       virQEMUDriverPtr driver,
                       virDomainObjPtr vm,
