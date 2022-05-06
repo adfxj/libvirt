@@ -594,6 +594,13 @@ qemuProcessHandleShutdown(qemuMonitorPtr mon G_GNUC_UNUSED,
         goto unlock;
     }
 
+    if (priv->beingSwitched) {
+        VIR_INFO("Ignoring SHUTDOWN event cause domain %s is being upgraded",
+                  vm->def->name);
+        virDomainObjBroadcast(vm);
+        goto unlock;
+    }
+
     /* In case of fake reboot qemu shutdown state is transient so don't
      * change domain state nor send events. */
     if (!priv->fakeReboot) {

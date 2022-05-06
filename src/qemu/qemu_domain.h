@@ -267,6 +267,9 @@ struct _qemuDomainObjPrivate {
     /* prevent deletion of <transient> disk overlay files between startup and
      * succesful setup of the overlays */
     bool inhibitDiskTransientDelete;
+
+    /* domain is switching monitor in upgrade scenario */
+    bool beingSwitched;
 };
 
 #define QEMU_DOMAIN_PRIVATE(vm) \
