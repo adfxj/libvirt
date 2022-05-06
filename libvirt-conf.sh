@@ -7,6 +7,17 @@ RPMBUILDDIR=$BUILDDIR/rpmbuild
 # 1: build rpm
 # 2: run meson dist
 MODE=1
+PACK=0
+
+function archive_rpms {
+    if [ $PACK -eq 1 ];then
+        id=`git rev-parse --short HEAD`
+	name=libvirt-6.9-$id
+	mkdir $name
+        cp -r ./rpmbuild/RPMS/x86_64/libvirt-* $name
+        tar -czvf  $name.tar.gz $name
+    fi
+}
 
 function build_rpm {
     echo "build rpm"
@@ -37,8 +48,10 @@ function build_rpm {
         -D "_with_storage_rbd 1" \
         -ba $BUILDDIR/libvirt.spec
 
-    [ $? -eq 0 ] && exit 0
-    exit 1
+    [ $? -ne 0 ] && exit 1
+
+    archive_rpms
+    exit 0
 }
 
 function build_raw {
@@ -55,16 +68,21 @@ function build_raw {
         --with-default-editor=vi
 
     [ $? -eq 0 ] && make -j 20 && exit 0
-
     exit 1
 }
 
 function main {
-    while getopts "d" arg; do
+    while getopts "dp" arg; do
         case $arg in
             d)
+		shift
                 echo "make debug"
                 MODE=2
+                ;;
+            p)
+		shift
+                echo "package and archive the rpms"
+                PACK=1
                 ;;
             ?)
                 echo "invalid argument: $arg"
