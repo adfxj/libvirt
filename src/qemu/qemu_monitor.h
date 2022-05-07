@@ -1613,3 +1613,8 @@ qemuMonitorCPRFork(qemuMonitorPtr mon,
                    int *pid);
 
 int qemuMonitorQuit(qemuMonitorPtr mon);
+
+
+bool qemuMonitorIsQuitting(qemuMonitorPtr mon);
+
+void qemuMonitorSetQuitting(qemuMonitorPtr mon, bool quitting);

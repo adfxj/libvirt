@@ -302,6 +302,14 @@ qemuProcessHandleMonitorEOF(qemuMonitorPtr mon,
         goto cleanup;
     }
 
+    if (priv->beingSwitched && qemuMonitorIsQuitting(mon)) {
+        VIR_INFO("Domain is quitting, EOF is expected");
+        qemuMonitorUnregister(mon);
+        qemuMonitorSetQuitting(mon, false);
+        virDomainObjBroadcast(vm);
+        goto cleanup;
+    }
+
     processEvent = g_new0(struct qemuProcessEvent, 1);
 
     processEvent->eventType = QEMU_PROCESS_EVENT_MONITOR_EOF;

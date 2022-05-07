@@ -112,6 +112,9 @@ struct _qemuMonitor {
     qemuMonitorReportDomainLogError logFunc;
     void *logOpaque;
     virFreeCallback logDestroy;
+
+    /* monitor is quitting during live upgrade */
+    bool isQuitting;
 };
 
 /**
@@ -4861,4 +4864,18 @@ qemuMonitorQuit(qemuMonitorPtr mon)
     QEMU_CHECK_MONITOR(mon);
 
     return qemuMonitorJSONQuit(mon);
+}
+
+bool
+qemuMonitorIsQuitting(qemuMonitorPtr mon)
+{
+    QEMU_CHECK_MONITOR(mon);
+
+    return mon->isQuitting;
+}
+
+void
+qemuMonitorSetQuitting(qemuMonitorPtr mon, bool quitting)
+{
+    mon->isQuitting = quitting;
 }
