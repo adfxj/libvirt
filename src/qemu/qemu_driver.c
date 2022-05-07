@@ -53,6 +53,7 @@
 #include "qemu_namespace.h"
 #include "qemu_saveimage.h"
 #include "qemu_snapshot.h"
+#include "qemu_upgrade.h"
 
 #include "virerror.h"
 #include "virlog.h"
@@ -14379,6 +14380,29 @@ qemuDomainBackupGetXMLDesc(virDomainPtr domain,
 }
 
 
+
+static int
+qemuDomainUpgrade(virDomainPtr domain,
+                  unsigned int flags)
+{
+    virQEMUDriverPtr driver = domain->conn->privateData;
+    virDomainObjPtr vm = NULL;
+    int ret = -1;
+
+    if (!(vm = qemuDomainObjFromDomain(domain)))
+        goto cleanup;
+
+    if (virDomainUpgradeEnsureACL(domain->conn, vm->def) < 0)
+        goto cleanup;
+
+    ret = qemuDomainDoUpgrade(driver, vm, flags);
+
+cleanup:
+    virDomainObjEndAPI(&vm);
+    return ret;
+}
+
+
 static int qemuDomainQemuMonitorCommand(virDomainPtr domain, const char *cmd,
                                         char **result, unsigned int flags)
 {
@@ -20820,6 +20844,7 @@ static virHypervisorDriver qemuHypervisorDriver = {
     .domainBackupBegin = qemuDomainBackupBegin, /* 6.0.0 */
     .domainBackupGetXMLDesc = qemuDomainBackupGetXMLDesc, /* 6.0.0 */
     .domainStartDirtyRateCalc = qemuDomainStartDirtyRateCalc, /* 6.9.0 */
+    .domainUpgrade = qemuDomainUpgrade, /* 6.9.1 */
 };
 
 
