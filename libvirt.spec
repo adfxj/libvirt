@@ -214,8 +214,8 @@
 
 Summary: Library providing a simple virtualization API
 Name: libvirt
-Version: 6.9.1.1
-Release: 2
+Version: 6.9.1.2
+Release: 1
 License: LGPLv2+
 URL: https://libvirt.org/
 
@@ -1947,6 +1947,9 @@ exit 0
 
 
 %changelog
+* Mon Mar 14 2022 <dengpc12@chinatelecom.cn>
+- add cpu-qos feature
+
 * Tue Dec 7 2021 <yuanmh12@chinatelecom.cn>
 - bug fix qemu: Signal domain condition in qemuProcessStop a bit later(commit id: 8ec31838a9018bf98f8f286ec4ea155bb0292fe3)
 
