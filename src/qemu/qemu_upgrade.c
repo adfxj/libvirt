@@ -248,6 +248,12 @@ qemuDomainUpgradeJobStart(virQEMUDriverPtr driver,
                           virDomainJobOperation op,
                           unsigned long flags)
 {
+    virObjectEventPtr event = NULL;
+
+    event = virDomainEventUpgradeNewFromObj(vm,
+            VIR_DOMAIN_EVENT_UPGRADE_STATUS_BEGIN);
+    virObjectEventStateQueue(driver->domainEventState, event);
+
     if (qemuDomainObjBeginAsyncJob(driver, vm, asyncJob,
                                    op, flags) < 0)
         return -1;
@@ -306,6 +312,7 @@ qemuDomainDoUpgrade(virQEMUDriverPtr driver,
     size_t nnicindexes = 0;
     g_autofree int *nicindexes = NULL;
     VIR_AUTOSTRINGLIST args = NULL;
+    virObjectEventPtr event = NULL;
     size_t nargs = 0;
     int pid;
     int ret = -1;
@@ -390,10 +397,19 @@ qemuDomainDoUpgrade(virQEMUDriverPtr driver,
     if (qemuDomainUpgradePostSetup(driver, vm, QEMU_ASYNC_JOB_UPGRADE) < 0)
         goto endjob;
 
+    event = virDomainEventUpgradeNewFromObj(vm,
+            VIR_DOMAIN_EVENT_UPGRADE_STATUS_SUCCESS);
+
     ret = 0;
 
 endjob:
+    if (ret < 0) {
+        event = virDomainEventUpgradeNewFromObj(vm,
+            VIR_DOMAIN_EVENT_UPGRADE_STATUS_FAILED);
+    }
+
     qemuDomainObjEndAsyncJob(driver, vm);
+    virObjectEventStateQueue(driver->domainEventState, event);
 
     return ret;
 }
