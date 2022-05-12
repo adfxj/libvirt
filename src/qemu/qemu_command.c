@@ -4692,6 +4692,7 @@ enum {
     QEMU_BUILD_CHARDEV_TCP_NOWAIT = (1 << 0),
     QEMU_BUILD_CHARDEV_FILE_LOGD  = (1 << 1),
     QEMU_BUILD_CHARDEV_UNIX_FD_PASS = (1 << 2),
+    QEMU_BUILD_CHARDEV_UNIX_CREATE_SYMLINK = (1 << 3),
 };
 
 /* This function outputs a -chardev command line option which describes only the
@@ -5187,6 +5188,11 @@ qemuBuildMonitorCommandLine(virLogManagerPtr logManager,
     g_autofree char *chrdev = NULL;
     unsigned int cdevflags = QEMU_BUILD_CHARDEV_TCP_NOWAIT |
         QEMU_BUILD_CHARDEV_UNIX_FD_PASS;
+
+    if (def->features[VIR_DOMAIN_FEATURE_UPGRADE] == VIR_TRISTATE_SWITCH_ON) {
+        cdevflags |= QEMU_BUILD_CHARDEV_UNIX_CREATE_SYMLINK;
+    }
+
     if (priv->chardevStdioLogd)
         cdevflags |= QEMU_BUILD_CHARDEV_FILE_LOGD;
 
