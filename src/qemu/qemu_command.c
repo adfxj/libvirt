@@ -9302,6 +9302,16 @@ qemuBuildChannelsCommandLine(virLogManagerPtr logManager,
         g_autoptr(virJSONValue) netdevprops = NULL;
         g_autofree char *netdevstr = NULL;
 
+        /* Channels with virtio type and named 'org.qemu.guest_agent.0' is
+         * recognized as 'qga' channel, in upgrade case, unix socket should be left
+         * to qemu to create so that it can support rollback during upgrade.
+         * */
+        if (def->features[VIR_DOMAIN_FEATURE_UPGRADE] == VIR_TRISTATE_SWITCH_ON &&
+            (channel->targetType == VIR_DOMAIN_CHR_CHANNEL_TARGET_TYPE_VIRTIO) &&
+            (STREQ_NULLABLE(channel->target.name, "org.qemu.guest_agent.0"))) {
+            cdevflags &= ~QEMU_BUILD_CHARDEV_UNIX_FD_PASS;
+        }
+
         if (!(chardevstr = qemuBuildChrChardevStr(logManager, secManager,
                                                   cmd, cfg, def,
                                                   channel->source,

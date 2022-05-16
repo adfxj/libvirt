@@ -380,6 +380,12 @@ qemuDomainDoUpgrade(virQEMUDriverPtr driver,
     if (qemuUpgradeWaitForCompletion(driver, vm, QEMU_ASYNC_JOB_UPGRADE) < 0)
         goto endjob;
 
+    VIR_INFO("Closing Qemu Guest Agent");
+    if (priv->agent) {
+        qemuAgentClose(priv->agent);
+        priv->agent = NULL;
+    }
+
     priv->beingSwitched = true;
 
     VIR_INFO("Doing switchover from current process");
@@ -392,6 +398,10 @@ qemuDomainDoUpgrade(virQEMUDriverPtr driver,
         goto endjob;
 
     priv->beingSwitched = false;
+
+    VIR_INFO("Connectting Qemu Guest Agent");
+    if (qemuConnectAgent(driver, vm) < 0)
+        goto endjob;
 
     VIR_INFO("Doing upgrade post setup");
     if (qemuDomainUpgradePostSetup(driver, vm, QEMU_ASYNC_JOB_UPGRADE) < 0)

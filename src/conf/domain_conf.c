@@ -22251,6 +22251,13 @@ virDomainDefParseXML(xmlDocPtr xml,
         if (!chr)
             goto error;
 
+        /* qga channele should set reopen on if upgrade feature enabled */
+        if ((def->features[VIR_DOMAIN_FEATURE_UPGRADE] == VIR_TRISTATE_SWITCH_ON) &&
+            (chr->targetType == VIR_DOMAIN_CHR_CHANNEL_TARGET_TYPE_VIRTIO) &&
+            (STREQ_NULLABLE(chr->target.name, "org.qemu.guest_agent.0"))) {
+            chr->source->reopen = true;
+        }
+
         def->channels[def->nchannels++] = chr;
     }
     VIR_FREE(nodes);
