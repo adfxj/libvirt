@@ -258,6 +258,8 @@ qemuBuildTPMOpenBackendFDs(const char *tpmdev,
 
 int qemuBuildNetCommandLineUpgrade(virQEMUDriverPtr driver,
                                    virDomainObjPtr vm,
+                                   virLogManagerPtr logManager,
+                                   virSecurityManagerPtr secManager,
                                    virCommandPtr cmd,
                                    virQEMUCapsPtr qemuCaps,
                                    size_t *nnicindexes,

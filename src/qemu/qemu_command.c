@@ -8424,6 +8424,7 @@ qemuBuildInterfaceCommandLineUpgradeInternal(virDomainObjPtr vm,
                                              char **vhostfdName,
                                              size_t vhostfdSize,
                                              char *slirpfdName,
+                                             bool requireNicdev,
                                              unsigned int flags)
 {
     virDomainDefPtr def = vm->def;
@@ -8457,14 +8458,17 @@ qemuBuildInterfaceCommandLineUpgradeInternal(virDomainObjPtr vm,
                                        net->driver.virtio.queues, qemuCaps)))
             return -1;
         virCommandAddArgList(cmd, "-device", nic, NULL);
-    } else {
-        /* Build the commandline in old way */
+    } else if (!requireNicdev) {
         if (qemuCommandAddExtDevice(cmd, &net->info) < 0)
             return -1;
 
         if (!(nic = qemuBuildLegacyNicStr(net)))
             return -1;
         virCommandAddArgList(cmd, "-net", nic, NULL);
+    } else {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "%s", _("Nicdev support unavailable"));
+        return -1;
     }
 
     return 0;
@@ -8585,6 +8589,8 @@ qemuInterfaceSetUp(virQEMUDriverPtr driver,
 static int
 qemuBuildInterfaceCommandLineUpgrade(virQEMUDriverPtr driver,
                                      virDomainObjPtr vm,
+                                     virLogManagerPtr logManager,
+                                     virSecurityManagerPtr secManager,
                                      virCommandPtr cmd,
                                      virDomainNetDefPtr net,
                                      virQEMUCapsPtr qemuCaps,
@@ -8603,6 +8609,8 @@ qemuBuildInterfaceCommandLineUpgrade(virQEMUDriverPtr driver,
     size_t vhostfdSize = 0;
     char **vhostfdName = NULL;
     virDomainNetType actualType = virDomainNetGetActualType(net);
+    bool requireNicdev = false;
+    g_autofree char *chardev = NULL;
     int nicindex;
     int ret = -1;
 
@@ -8688,9 +8696,21 @@ qemuBuildInterfaceCommandLineUpgrade(virQEMUDriverPtr driver,
 
         break;
 
+    case VIR_DOMAIN_NET_TYPE_VHOSTUSER:
+        requireNicdev = true;
+
+        if (qemuInterfaceVhostuserConnect(driver, logManager, secManager,
+                                          cmd, def, net, qemuCaps, &chardev) < 0)
+            goto cleanup;
+
+        if (virNetDevOpenvswitchGetVhostuserIfname(net->data.vhostuser->data.nix.path,
+                                                   &net->ifname) < 0)
+            goto cleanup;
+
+        break;
+
     case VIR_DOMAIN_NET_TYPE_USER:
     case VIR_DOMAIN_NET_TYPE_ETHERNET:
-    case VIR_DOMAIN_NET_TYPE_VHOSTUSER:
     case VIR_DOMAIN_NET_TYPE_SERVER:
     case VIR_DOMAIN_NET_TYPE_CLIENT:
     case VIR_DOMAIN_NET_TYPE_MCAST:
@@ -8703,11 +8723,14 @@ qemuBuildInterfaceCommandLineUpgrade(virQEMUDriverPtr driver,
         break;
     }
 
+    if (chardev)
+        virCommandAddArgList(cmd, "-chardev", chardev, NULL);
+
     if (qemuBuildInterfaceCommandLineUpgradeInternal(vm, cmd, net,
                                                      qemuCaps, bootindex,
                                                      tapfdName, tapfdSize,
                                                      vhostfdName, vhostfdSize,
-                                                     NULL, flags) < 0)
+                                                     NULL, requireNicdev, flags) < 0)
         goto cleanup;
 
     ret = 0;
@@ -8730,6 +8753,8 @@ qemuBuildInterfaceCommandLineUpgrade(virQEMUDriverPtr driver,
 
 int qemuBuildNetCommandLineUpgrade(virQEMUDriverPtr driver,
                                    virDomainObjPtr vm,
+                                   virLogManagerPtr logManager,
+                                   virSecurityManagerPtr secManager,
                                    virCommandPtr cmd,
                                    virQEMUCapsPtr qemuCaps,
                                    size_t *nnicindexes,
@@ -8761,7 +8786,10 @@ int qemuBuildNetCommandLineUpgrade(virQEMUDriverPtr driver,
 
         for (i = 0; i < def->nnets; i++) {
             virDomainNetDefPtr net = def->nets[i];
-            if (qemuBuildInterfaceCommandLineUpgrade(driver, vm, cmd,
+            if (qemuBuildInterfaceCommandLineUpgrade(driver, vm,
+                                                     logManager,
+                                                     secManager,
+                                                     cmd,
                                                      net, qemuCaps,
                                                      bootNet,
                                                      nnicindexes,
@@ -10396,8 +10424,8 @@ qemuBuildCommandLine(virQEMUDriverPtr driver,
         return NULL;
 
     if (flags & QEMU_BUILD_COMMANDLINE_UPGRADE) {
-        if (qemuBuildNetCommandLineUpgrade(driver, vm, cmd, qemuCaps,
-                                           nnicindexes, nicindexes, flags) < 0)
+        if (qemuBuildNetCommandLineUpgrade(driver, vm, logManager, secManager, cmd,
+                                           qemuCaps, nnicindexes, nicindexes, flags) < 0)
             return NULL;
     } else {
         if (qemuBuildNetCommandLine(driver, vm, logManager, secManager, cmd,
