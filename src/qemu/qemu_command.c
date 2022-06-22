@@ -9985,9 +9985,13 @@ qemuBuildCommandLineValidate(virQEMUDriverPtr driver,
 
 static int
 qemuBuildSeccompSandboxCommandLine(virCommandPtr cmd,
+                                   const virDomainDef *def,
                                    virQEMUDriverConfigPtr cfg,
                                    virQEMUCapsPtr qemuCaps G_GNUC_UNUSED)
 {
+    bool enable_upgrade =
+        def->features[VIR_DOMAIN_FEATURE_UPGRADE] == VIR_TRISTATE_SWITCH_ON;
+
     if (cfg->seccompSandbox == 0) {
         if (virQEMUCapsGet(qemuCaps, QEMU_CAPS_SECCOMP_SANDBOX))
             virCommandAddArgList(cmd, "-sandbox", "off", NULL);
@@ -9996,10 +10000,17 @@ qemuBuildSeccompSandboxCommandLine(virCommandPtr cmd,
 
     /* Use blacklist by default if supported */
     if (virQEMUCapsGet(qemuCaps, QEMU_CAPS_SECCOMP_BLACKLIST)) {
-        virCommandAddArgList(cmd, "-sandbox",
-                             "on,obsolete=deny,elevateprivileges=deny,"
-                             "spawn=deny,resourcecontrol=deny",
-                             NULL);
+        if (virQEMUCapsGet(qemuCaps, QEMU_CAPS_UPGRADE) && enable_upgrade) {
+            virCommandAddArgList(cmd, "-sandbox",
+                                 "on,obsolete=deny,elevateprivileges=deny,"
+                                 "spawn=allow,resourcecontrol=deny",
+                                 NULL);
+        } else {
+            virCommandAddArgList(cmd, "-sandbox",
+                                 "on,obsolete=deny,elevateprivileges=deny,"
+                                 "spawn=deny,resourcecontrol=deny",
+                                 NULL);
+        }
         return 0;
     }
 
@@ -10322,7 +10333,7 @@ qemuBuildCommandLine(virQEMUDriverPtr driver,
                                  NULLSTR_EMPTY(qemuxmlns->env_value[i]));
     }
 
-    if (qemuBuildSeccompSandboxCommandLine(cmd, cfg, qemuCaps) < 0)
+    if (qemuBuildSeccompSandboxCommandLine(cmd, def, cfg, qemuCaps) < 0)
         return NULL;
 
     if (qemuBuildPanicCommandLine(cmd, def) < 0)
