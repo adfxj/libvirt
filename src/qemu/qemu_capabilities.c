@@ -609,6 +609,7 @@ VIR_ENUM_IMPL(virQEMUCaps,
               "blockdev-mirror",
               "calc-dirty-rate", /* QEMU_CAPS_CALC_DIRTY_RATE */
               "dirtyrate-param.mode", /* QEMU_CAPS_DIRTYRATE_MODE */
+              "cpr-fork",
     );
 
 
@@ -1179,6 +1180,7 @@ struct virQEMUCapsStringFlags virQEMUCapsCommands[] = {
     { "query-cpu-model-baseline", QEMU_CAPS_QUERY_CPU_MODEL_BASELINE },
     { "query-cpu-model-comparison", QEMU_CAPS_QUERY_CPU_MODEL_COMPARISON },
     { "calc-dirty-rate", QEMU_CAPS_CALC_DIRTY_RATE },
+    { "cpr-fork", QEMU_CAPS_UPGRADE },
 };
 
 struct virQEMUCapsStringFlags virQEMUCapsMigration[] = {

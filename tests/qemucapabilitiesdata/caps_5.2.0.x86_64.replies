@@ -250,6 +250,9 @@
       "name": "transaction"
     },
     {
+      "name": "cpr-fork"
+    },
+    {
       "name": "query-dirty-rate"
     },
     {

@@ -241,6 +241,9 @@
       "name": "transaction"
     },
     {
+      "name": "cpr-fork"
+    },
+    {
       "name": "migrate-pause"
     },
     {
