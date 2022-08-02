@@ -279,6 +279,8 @@ subdir('vbox')
 subdir('vmware')
 subdir('vz')
 
+subdir('snic')
+
 
 driver_sources = files(
   'driver.c',

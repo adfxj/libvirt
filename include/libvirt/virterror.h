@@ -137,6 +137,8 @@ typedef enum {
     VIR_FROM_TPM = 70,          /* Error from TPM */
     VIR_FROM_BPF = 71,          /* Error from BPF code */
 
+    VIR_FROM_JSONRPC = 72,          /* Error from JSONRPC code */
+
 # ifdef VIR_ENUM_SENTINELS
     VIR_ERR_DOMAIN_LAST
 # endif

@@ -1,0 +1,17 @@
+
+snic_sources = [
+  'jsonrpc_client.c',
+]
+
+snic_lib = static_library(
+  'snic_agent',
+  snic_sources,
+  dependencies: [
+    src_dep,
+  ],
+  include_directories: [
+    conf_inc_dir,
+  ],
+)
+
+libvirt_libs += snic_lib

@@ -1,0 +1,308 @@
+/*
+ * jsonrpc_client.c: json-rpc client implementation
+ *
+ * Copyright (C) 2022 Guoyi Tu
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library.  If not, see
+ * <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "jsonrpc_client.h"
+#include "virerror.h"
+#include "virlog.h"
+#include "viralloc.h"
+#include "rpc/virnetsocket.h"
+
+#define VIR_FROM_THIS VIR_FROM_JSONRPC
+VIR_LOG_INIT("snic.jsonrpc");
+
+
+static virJSONRPCResponsePtr
+virJSONRPCResponseNewError(int code,
+                           const char *message,
+                           virJSONValuePtr jdata)
+{
+
+    virJSONRPCResponsePtr resp;
+    virJSONRPCErrorPtr error;
+
+    resp = g_new0(virJSONRPCResponse, 1);
+    resp->code = code;
+
+    error = g_new0(virJSONRPCError, 1);
+    error->code = code;
+    error->message = g_strdup(message);
+    error->data = virJSONValueCopy(jdata);
+
+    resp->u.error = error;
+    return resp;
+}
+
+
+static virJSONRPCResponsePtr
+virJSONRPCResponseNew(virJSONValuePtr jresult)
+{
+
+    virJSONRPCResponsePtr resp;
+
+    resp = g_new0(virJSONRPCResponse, 1);
+    resp->code = 0;
+    resp->u.result = virJSONValueCopy(jresult);
+    return resp;
+}
+
+
+void
+virJSONRPCResponseFree(virJSONRPCResponsePtr resp)
+{
+
+    if (!resp) {
+        return;
+    }
+
+    if (resp->code) {
+        VIR_FREE(resp->u.error->message);
+        virJSONValueFree(resp->u.error->data);
+        VIR_FREE(resp->u.error);
+    } else {
+        virJSONValueFree(resp->u.result);
+    }
+
+    VIR_FREE(resp);
+}
+
+
+struct _virJSONRPCClient{
+    char *ip;
+    char *port;
+};
+
+
+virJSONRPCClientPtr
+virJSONRPCClientNew(const char *ip, uint16_t port)
+{
+    virJSONRPCClientPtr val;
+
+    val = g_new0(virJSONRPCClient, 1);
+    val->ip = g_strdup(ip);
+    val->port = g_strdup_printf("%u", port);
+    return val;
+}
+
+
+void
+virJSONRPCClientFree(virJSONRPCClientPtr client)
+{
+    if (!client) {
+        return;
+    }
+
+    VIR_FREE(client->ip);
+    VIR_FREE(client->port);
+    VIR_FREE(client);
+}
+
+
+static char *
+virJSONRPCClientRecv(virNetSocketPtr sock)
+{
+    int chunk_size = 4096;
+    ssize_t size_recv = 0;
+    ssize_t total_size_recv = 0;
+    ssize_t buffer_size = 0;
+    ssize_t buffer_left = 0;
+    g_autofree char *reply = NULL;
+    g_autoptr(virJSONValue) jreply = NULL;
+
+    reply = g_malloc0(chunk_size);
+    buffer_size = chunk_size;
+
+    while (1) {
+        buffer_left = buffer_size - total_size_recv;
+        size_recv = virNetSocketRead(sock, reply + total_size_recv,
+                                     buffer_left - 1);
+        if (size_recv < 0) {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           "Failed to receive rpc reply");
+            return NULL;
+        }
+
+        jreply = virJSONValueFromString(reply);
+        if (jreply) {
+            break;
+        }
+
+        if (size_recv != buffer_left - 1) {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           "Incomplete rpc reply received");
+            return NULL;
+        }
+
+        total_size_recv += size_recv ;
+
+        reply = g_realloc(reply, buffer_size + chunk_size);
+        memset(reply + buffer_size, 0, chunk_size);
+        buffer_size += chunk_size;
+    }
+
+    return g_steal_pointer(&reply);
+}
+
+
+static int
+virJSONRPCClientSend(virNetSocketPtr sock,
+                     const char *message)
+{
+    if (virNetSocketWrite(sock, message, strlen(message)) <= 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "Failed to send rpc request: %s",
+                       message);
+        return -1;
+    }
+
+    return 0;
+}
+
+
+static int
+virJSONRPCClientSendRequest(virJSONRPCClientPtr client,
+                            const char *message,
+                            char **result)
+{
+    virNetSocketPtr sock;
+    int ret = -1;
+
+    if (virNetSocketNewConnectTCP(client->ip, client->port,
+                                  AF_INET, &sock) < 0) {
+        return -1;
+    }
+
+    if (virJSONRPCClientSend(sock, message) < 0) {
+        goto out;
+    }
+
+    *result = virJSONRPCClientRecv(sock);
+    if (!*result) {
+        goto out;
+    }
+    ret = 0;
+out:
+    virNetSocketClose(sock);
+    virObjectUnref(sock);
+    return ret;
+}
+
+static virJSONRPCResponsePtr
+virJSONRPCClientParseResponse(const char *resp)
+{
+    g_autoptr(virJSONValue) jresp = NULL;
+    virJSONValuePtr jresult = NULL;
+    virJSONValuePtr jerror = NULL;
+
+    jresp = virJSONValueFromString(resp);
+    if (!jresp) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "jsonrpc response format invalid: %s",
+                       resp);
+        goto error;
+    }
+
+    jresult = virJSONValueObjectGetObject(jresp, "result");
+    if (jresult) {
+        return virJSONRPCResponseNew(jresult);
+    }
+
+    jerror = virJSONValueObjectGetObject(jresp, "error");
+    if (jerror) {
+        int code;
+        const char *message;
+        virJSONValuePtr jdata;
+
+        if (virJSONValueObjectGetNumberInt(jerror, "code", &code)) {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           "jsonrpc response format invalid: "
+                           "require code field: %s",
+                            resp);
+            goto error;
+        }
+
+        message = virJSONValueObjectGetString(jerror, "message");
+        jdata = virJSONValueObjectGetObject(jerror, "data");
+        return virJSONRPCResponseNewError(code, message, jdata);
+    }
+
+error:
+    return virJSONRPCResponseNewError(-32700, "Parse error", NULL);
+}
+
+
+static void
+virJSONRPCClientBuildRequest(const char *method,
+                             virJSONValuePtr jparam,
+                             char **request)
+{
+    g_autoptr(virJSONValue) jrequest = NULL;
+
+    ignore_value(virJSONValueObjectCreate(&jrequest,
+                                          "s:jsonrpc", "2.0",
+                                          "s:method", method,
+                                          "A:params", &jparam,
+                                          "u:id", 1,
+                                          NULL));
+    *request = virJSONValueToString(jrequest, false);
+}
+
+
+int
+virJSONRPCClientCallMethod(virJSONRPCClientPtr client,
+                           const char *method,
+                           virJSONValuePtr jparam,
+                           virJSONRPCResponsePtr *resp)
+{
+    int ret = -1;
+    g_autofree char *reqstr = NULL;
+    g_autofree char *respstr = NULL;
+
+    virJSONRPCClientBuildRequest(method, jparam, &reqstr);
+    ret = virJSONRPCClientSendRequest(client, reqstr, &respstr);
+    if (ret) {
+        return -1;
+    }
+
+    if (resp) {
+        *resp = virJSONRPCClientParseResponse(respstr);
+    }
+    return 0;
+}
+
+
+int
+virJSONRPCClientCallMethodParamStr(virJSONRPCClientPtr client,
+                                   const char *method,
+                                   const char *param,
+                                   virJSONRPCResponsePtr *resp)
+{
+    virJSONValuePtr jparam;
+
+    jparam = virJSONValueFromString(param);
+    if (!jparam) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "Invalid json parameters provided");
+        return -1;
+    }
+
+    return virJSONRPCClientCallMethod(client, method, jparam, resp);
+}
+
