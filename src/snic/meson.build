@@ -1,6 +1,7 @@
 
 snic_sources = [
   'jsonrpc_client.c',
+  'snic_agent.c',
 ]
 
 snic_lib = static_library(
