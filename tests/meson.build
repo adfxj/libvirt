@@ -463,6 +463,7 @@ if conf.has('WITH_REMOTE')
     { 'name': 'virnetmessagetest' },
     { 'name': 'virnetserverclienttest' },
     { 'name': 'virnetsockettest' },
+    { 'name': 'jsonrpcclienttest', 'link_with': [ snic_lib ]},
   ]
 
   nettls_sources = [ 'virnettlshelpers.c' ]
