@@ -3591,6 +3591,7 @@ qemuBuildHostNetStr(virDomainNetDefPtr net,
         break;
 
     case VIR_DOMAIN_NET_TYPE_VHOSTUSER:
+    case VIR_DOMAIN_NET_TYPE_SNIC:
         if (virJSONValueObjectCreate(&netprops, "s:type", "vhost-user", NULL) < 0 ||
             virJSONValueObjectAppendStringPrintf(netprops, "chardev", "char%s", net->info.alias) < 0)
             return NULL;
@@ -3605,9 +3606,6 @@ qemuBuildHostNetStr(virDomainNetDefPtr net,
         if (virJSONValueObjectCreate(&netprops, "s:type", "vhost-vdpa", NULL) < 0 ||
             virJSONValueObjectAppendString(netprops, "vhostdev", vdpadev) < 0)
             return NULL;
-        break;
-
-    case VIR_DOMAIN_NET_TYPE_SNIC:
         break;
 
     case VIR_DOMAIN_NET_TYPE_HOSTDEV:
@@ -8156,6 +8154,50 @@ qemuInterfaceVhostuserConnect(virQEMUDriverPtr driver,
 }
 
 static int
+qemuInterfaceSnicvhuConnect(virQEMUDriverPtr driver,
+                            virLogManagerPtr logManager,
+                            virSecurityManagerPtr secManager,
+                            virCommandPtr cmd,
+                            virDomainDefPtr def,
+                            virDomainNetDefPtr net,
+                            virQEMUCapsPtr qemuCaps,
+                            char **chardev)
+{
+    g_autoptr(virQEMUDriverConfig) cfg = virQEMUDriverGetConfig(driver);
+
+    switch ((virDomainChrType)net->data.snic.vhu->type) {
+    case VIR_DOMAIN_CHR_TYPE_UNIX:
+        if (!(*chardev = qemuBuildChrChardevStr(logManager, secManager,
+                                                cmd, cfg, def,
+                                                net->data.snic.vhu,
+                                                net->info.alias, qemuCaps, 0)))
+            return -1;
+        break;
+
+    case VIR_DOMAIN_CHR_TYPE_NULL:
+    case VIR_DOMAIN_CHR_TYPE_VC:
+    case VIR_DOMAIN_CHR_TYPE_PTY:
+    case VIR_DOMAIN_CHR_TYPE_DEV:
+    case VIR_DOMAIN_CHR_TYPE_FILE:
+    case VIR_DOMAIN_CHR_TYPE_PIPE:
+    case VIR_DOMAIN_CHR_TYPE_STDIO:
+    case VIR_DOMAIN_CHR_TYPE_UDP:
+    case VIR_DOMAIN_CHR_TYPE_TCP:
+    case VIR_DOMAIN_CHR_TYPE_SPICEVMC:
+    case VIR_DOMAIN_CHR_TYPE_SPICEPORT:
+    case VIR_DOMAIN_CHR_TYPE_NMDM:
+    case VIR_DOMAIN_CHR_TYPE_QEMU_VDAGENT:
+    case VIR_DOMAIN_CHR_TYPE_LAST:
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       _("snic vhu type '%s' not supported"),
+                       virDomainChrTypeToString(net->data.snic.vhu->type));
+        return -1;
+    }
+
+    return 0;
+}
+
+static int
 qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
                               virDomainObjPtr vm,
                               virLogManagerPtr logManager,
@@ -8272,6 +8314,15 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
         break;
 
     case VIR_DOMAIN_NET_TYPE_SNIC:
+        requireNicdev = true;
+
+        if (qemuInterfaceSnicvhuConnect(driver, logManager, secManager,
+                                        cmd, def, net, qemuCaps, &chardev) < 0)
+            goto cleanup;
+
+        if (virNetDevOpenvswitchGetVhostuserIfname(net->data.snic.vhu->data.nix.path,
+                                                   &net->ifname) < 0)
+            goto cleanup;
         break;
 
     case VIR_DOMAIN_NET_TYPE_USER:

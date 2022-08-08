@@ -1454,6 +1454,7 @@ mymain(void)
     DO_TEST_FAILURE("net-vhostuser-multiq", NONE);
     DO_TEST_FAILURE("net-vhostuser-fail",
                     QEMU_CAPS_VHOSTUSER_MULTIQUEUE);
+    DO_TEST("net-snic", QEMU_CAPS_CHARDEV_FD_PASS, QEMU_CAPS_VIRTIO_NET_HOST_MTU);
     DO_TEST("net-user", NONE);
     DO_TEST_CAPS_ARCH_VER_FULL("net-user", "x86_64", "4.0.0", ARG_FLAGS, FLAG_SLIRP_HELPER);
     DO_TEST("net-user-addr", NONE);

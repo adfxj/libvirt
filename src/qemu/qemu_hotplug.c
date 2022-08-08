@@ -1345,6 +1345,22 @@ qemuDomainAttachNetDevice(virQEMUDriverPtr driver,
         break;
 
     case VIR_DOMAIN_NET_TYPE_SNIC:
+        queueSize = net->driver.virtio.queues;
+        if (!queueSize)
+            queueSize = 1;
+        if (!qemuDomainSupportsNicdev(vm->def, net)) {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           "%s", _("Nicdev support unavailable"));
+            goto cleanup;
+        }
+
+        if (!(charDevAlias = qemuAliasChardevFromDevAlias(net->info.alias)))
+            goto cleanup;
+
+        if (virNetDevOpenvswitchGetVhostuserIfname(net->data.snic.vhu->data.nix.path,
+                                                   &net->ifname) < 0)
+            goto cleanup;
+
         break;
 
     case VIR_DOMAIN_NET_TYPE_SERVER:
