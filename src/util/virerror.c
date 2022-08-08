@@ -146,6 +146,7 @@ VIR_ENUM_IMPL(virErrorDomain,
               "BPF",
               "JSONRPC",
               "SNICAgent",
+              "SNIC",
 );
 
 

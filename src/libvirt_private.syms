@@ -1615,6 +1615,11 @@ virSecurityManagerTransactionStart;
 virSecurityManagerVerify;
 
 
+# snic/snic.h
+virSnicGetXMLDesc;
+virSnicProbe;
+
+
 # util/glibcompat.h
 vir_g_canonicalize_filename;
 vir_g_fsync;

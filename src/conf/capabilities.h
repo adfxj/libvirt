@@ -192,6 +192,7 @@ struct _virCapsHost {
     unsigned int *pagesSize;    /* page sizes support on the system */
     unsigned char host_uuid[VIR_UUID_BUFLEN];
     bool iommu;
+    bool dpu;                   /* dpu plugged or not */
 };
 
 struct _virCapsStoragePool {

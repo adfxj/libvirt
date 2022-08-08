@@ -1,5 +1,7 @@
 
 snic_sources = [
+  'snic.c',
+  'snic_bf2.c',
   'jsonrpc_client.c',
   'snic_agent.c',
 ]

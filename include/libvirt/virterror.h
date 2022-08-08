@@ -139,6 +139,7 @@ typedef enum {
 
     VIR_FROM_JSONRPC = 72,          /* Error from JSONRPC code */
     VIR_FROM_SNIC_AGENT = 73,       /* Error from snic agent code */
+    VIR_FROM_SNIC = 74,             /* Error from snic code */
 
 # ifdef VIR_ENUM_SENTINELS
     VIR_ERR_DOMAIN_LAST

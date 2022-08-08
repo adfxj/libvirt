@@ -1,0 +1,68 @@
+/*
+ * snic.h: functions for snic manipulation
+ *
+ * Copyright (C) 2022 Chinatelecom, Inc.
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library.  If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "virerror.h"
+#include "datatypes.h"
+
+typedef struct _virSnicPFData virSnicPFData;
+typedef virSnicPFData *virSnicPFDataPtr;
+struct _virSnicPFData {
+    uint32_t id;
+    uint32_t domain;
+    uint32_t bus;
+    uint32_t slot;
+    uint32_t function;
+    uint32_t type;
+    uint32_t vf_count;
+    uint32_t vf_avail;
+};
+
+struct snicDriver;
+typedef struct _virSnicData virSnicData;
+typedef virSnicData *virSnicDataPtr;
+struct _virSnicData {
+    struct snicDriver *drv;
+    uint32_t  numa;
+    uint32_t  pf_num;
+    uint32_t  queue_max;
+    uint32_t  queue_avail;
+    virSnicPFDataPtr pfs;
+};
+
+typedef int
+(*virSnicProbeCB)(struct snicDriver *drv);
+
+typedef char *
+(*virSnicGetXMLDescCB)(struct snicDriver *drv);
+
+
+struct snicDriver {
+    const char *name;
+    virSnicProbeCB           probe;
+    virSnicGetXMLDescCB      xmldesc;
+};
+
+const char*
+virSnicProbe(void) G_GNUC_NO_INLINE;
+
+char*
+virSnicGetXMLDesc(void) G_GNUC_NO_INLINE;

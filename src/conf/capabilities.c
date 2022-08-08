@@ -1173,6 +1173,9 @@ virCapabilitiesFormatHostXML(virCapsHostPtr host,
         virBufferAddLit(buf, "</secmodel>\n");
     }
 
+    if (host->dpu)
+        virBufferAsprintf(buf, "<dpu plugged='on'/>\n");
+
     virBufferAdjustIndent(buf, -2);
     virBufferAddLit(buf, "</host>\n\n");
 
