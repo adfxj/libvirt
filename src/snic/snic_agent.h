@@ -64,6 +64,37 @@ virSNICUserNetworkAddressFree(virSNICUserNetworkAddressPtr addr);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICUserNetworkAddress,
                               virSNICUserNetworkAddressFree);
 
+typedef struct _virSNICPhysicalFunction virSNICPhysicalFunction;
+typedef virSNICPhysicalFunction *virSNICPhysicalFunctionPtr;
+struct _virSNICPhysicalFunction {
+    virPCIDeviceAddress bdf;
+    char *type;
+    int max_vfs;
+    int avail_vfs;
+    size_t num_supported_features;
+    char *supported_features[64];
+};
+
+void
+virSNICPhysicalFunctionFree(virSNICPhysicalFunctionPtr pf);
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICPhysicalFunction,
+                              virSNICPhysicalFunctionFree);
+
+
+typedef struct _virSNICHardwareInfo virSNICHardwareInfo;
+typedef virSNICHardwareInfo *virSNICHardwareInfoPtr;
+struct _virSNICHardwareInfo {
+    int max_queues;
+    int avail_queues;
+    virSNICPhysicalFunctionPtr *pfs;
+    size_t npfs;
+};
+
+void
+virSNICHardwareInfoFree(virSNICHardwareInfoPtr info);
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICHardwareInfo, virSNICHardwareInfoFree);
 
 void
 SnicAgentInit(const char *ip, uint16_t port);
@@ -75,3 +106,6 @@ virSNICUserNetworkAddressPtr
 SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config);
 int
 SnicAgentDetachUserNetwork(const char *port_uuid);
+
+virSNICHardwareInfoPtr
+SnicAgentCollectHardwareVirt(void);
