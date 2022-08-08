@@ -2418,6 +2418,18 @@ paravirtualized driver is specified via the ``disk`` element.
        </source>
        <target dev='vdf' bus='virtio'/>
      </disk>
+     <disk type='snic' device='disk'>
+       <driver name='qemu' type='raw'/>
+       <attachment id='a11573a1-0031-4f50-b264-dade70cc37fb'/>
+       <auth username='cinder'>
+         <secret uuid='817cf80b-d3c5-47b2-9a70-aa578e539107'/>
+       </auth>
+       <source protocol="rbd">
+         <volume id='a11573a1-0031-4f50-b264-dade70cc37fa'/>
+         <pool name="volumes"/>
+       </source>
+       <target dev='vdg' bus='virtio'/>
+     </disk>
    </devices>
    ...
 
@@ -2428,8 +2440,9 @@ paravirtualized driver is specified via the ``disk`` element.
    ``type``
       Valid values are "file", "block", "dir" ( :since:`since 0.7.5` ),
       "network" ( :since:`since 0.8.7` ), or "volume" ( :since:`since 1.0.5` ),
-      or "nvme" ( :since:`since 6.0.0` ), or "vhostuser" ( :since:`since 7.1.0` )
-      and refer to the underlying source for the disk. :since:`Since 0.0.3`
+      or "nvme" ( :since:`since 6.0.0` ), or "vhostuser" ( :since:`since 7.1.0` ),
+      or "snic" ( :since:`since 6.9.1` ) and refer to the underlying source for
+      the disk. :since:`Since 0.0.3`
    ``device``
       Indicates how the disk is to be exposed to the guest OS. Possible values
       for this attribute are "floppy", "disk", "cdrom", and "lun", defaulting to
@@ -2579,6 +2592,14 @@ paravirtualized driver is specified via the ``disk`` element.
       NVMe disk is unbinded from its PCI driver, the host kernel storage stack
       is not involved (compared to passing say ``/dev/nvme0n1`` via
       ``<disk type='block'>`` and therefore lower latencies can be achieved.
+   ``snic``
+      To specify disk source for snic disk the ``source`` element has the
+      following attributes:
+
+      ``volume``
+         Volume path.
+      ``pool``
+         Volume pool.
 
    ``vhostuser``
       Enables the hypervisor to connect to another process using vhost-user
@@ -5460,6 +5481,35 @@ optional child element ``reconnect`` which configures reconnect timeout if the
 connection is lost. It has two attributes ``enabled`` (which accepts ``yes`` and
 ``no``) and ``timeout`` which specifies the amount of seconds after which
 hypervisor tries to reconnect.
+
+:anchor:`<a id="elementSnic"/>`
+
+snic interface
+^^^^^^^^^^^^^^
+
+:since:`Since 6.9.1` the snic enables the communication between a QEMU virtual
+machine and other userspace smart nic vdpa process using the Virtio transport
+protocol. A char dev (e.g. Unix socket) is used for the control plane, while the data
+plane is based on shared memory.
+
+::
+
+   ...
+   <devices>
+     <interface type='snic'>
+       <mac address='52:54:00:3b:83:1b'/>
+       <uuid>4dea22b3-1d52-d8f3-2516-782e98ab3f41</uuid>
+       <vlan>
+         <tag id='42'/>
+       </vlan>
+       <model type='virtio'/>
+       <mtu>1500</mtu>
+     </interface>
+   </devices>
+   ...
+
+The ``<uuid>`` element has to be specified to build the path of unix socket,
+Also, the ``<mac>`` element is mandatory.
 
 :anchor:`<a id="elementNwfilter"/>`
 

@@ -1467,6 +1467,13 @@
           </data>
         </element>
       </optional>
+      <optional>
+        <element name="attachment">
+          <attribute name="id">
+            <ref name="UUID"/>
+          </attribute>
+        </element>
+      </optional>
     </interleave>
   </define>
   <define name="snapshot">
@@ -1652,6 +1659,7 @@
       <ref name="diskSourceVolume"/>
       <ref name="diskSourceNvme"/>
       <ref name="diskSourceVhostUser"/>
+      <ref name="diskSourceSnic"/>
     </choice>
   </define>
 
@@ -2142,6 +2150,59 @@
          <ref name="reconnect"/>
       </optional>
       <empty/>
+    </element>
+  </define>
+
+  <define name="diskSourceSnic">
+    <attribute name="type">
+      <value>snic</value>
+    </attribute>
+    <element name="source">
+      <interleave>
+        <attribute name="protocol">
+          <value>rbd</value>
+        </attribute>
+        <ref name="diskSourceCommon"/>
+        <optional>
+          <attribute name="name"/>
+        </optional>
+        <zeroOrMore>
+          <ref name="diskSourceNetworkHost"/>
+        </zeroOrMore>
+        <optional>
+          <element name="snapshot">
+            <attribute name="name">
+              <ref name="genericName"/>
+            </attribute>
+            <empty/>
+          </element>
+        </optional>
+        <optional>
+          <element name="config">
+            <attribute name="file">
+              <ref name="absFilePath"/>
+            </attribute>
+            <empty/>
+          </element>
+        </optional>
+        <optional>
+          <element name="volume">
+            <attribute name="id"/>
+          </element>
+        </optional>
+        <optional>
+          <element name="pool">
+            <attribute name="name"/>
+          </element>
+        </optional>
+        <optional>
+          <ref name="diskAuth"/>
+        </optional>
+        <optional>
+          <ref name="encryption"/>
+        </optional>
+        <empty/>
+      </interleave>
     </element>
   </define>
 
@@ -3173,6 +3234,17 @@
             <optional>
               <ref name="virtualPortProfile"/>
             </optional>
+            <ref name="interface-options"/>
+          </interleave>
+        </group>
+        <group>
+          <attribute name="type">
+            <value>snic</value>
+          </attribute>
+          <interleave>
+            <element name="uuid">
+              <ref name="UUID"/>
+            </element>
             <ref name="interface-options"/>
           </interleave>
         </group>
