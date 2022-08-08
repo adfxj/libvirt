@@ -3607,6 +3607,9 @@ qemuBuildHostNetStr(virDomainNetDefPtr net,
             return NULL;
         break;
 
+    case VIR_DOMAIN_NET_TYPE_SNIC:
+        break;
+
     case VIR_DOMAIN_NET_TYPE_HOSTDEV:
         /* Should have been handled earlier via PCI/USB hotplug code. */
     case VIR_DOMAIN_NET_TYPE_LAST:
@@ -8268,6 +8271,9 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
             goto cleanup;
         break;
 
+    case VIR_DOMAIN_NET_TYPE_SNIC:
+        break;
+
     case VIR_DOMAIN_NET_TYPE_USER:
     case VIR_DOMAIN_NET_TYPE_SERVER:
     case VIR_DOMAIN_NET_TYPE_CLIENT:
@@ -8311,6 +8317,7 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
     case VIR_DOMAIN_NET_TYPE_INTERNAL:
     case VIR_DOMAIN_NET_TYPE_HOSTDEV:
     case VIR_DOMAIN_NET_TYPE_VDPA:
+    case VIR_DOMAIN_NET_TYPE_SNIC:
     case VIR_DOMAIN_NET_TYPE_LAST:
        /* These types don't use a network device on the host, but
         * instead use some other type of connection to the emulated
@@ -8775,6 +8782,12 @@ qemuBuildInterfaceCommandLineUpgrade(virQEMUDriverPtr driver,
             goto cleanup;
 
         break;
+
+    case VIR_DOMAIN_NET_TYPE_SNIC:
+        /* FIXME: Support live upgrade */
+        virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
+                       _("snic interface dosen't support live upgrade right now"));
+        goto cleanup;
 
     case VIR_DOMAIN_NET_TYPE_USER:
     case VIR_DOMAIN_NET_TYPE_ETHERNET:

@@ -887,6 +887,7 @@ typedef enum {
     VIR_DOMAIN_NET_TYPE_HOSTDEV,
     VIR_DOMAIN_NET_TYPE_UDP,
     VIR_DOMAIN_NET_TYPE_VDPA,
+    VIR_DOMAIN_NET_TYPE_SNIC,
 
     VIR_DOMAIN_NET_TYPE_LAST
 } virDomainNetType;
@@ -1076,6 +1077,10 @@ struct _virDomainNetDef {
         struct {
             virDomainHostdevDef def;
         } hostdev;
+        struct {
+            unsigned char uuid[VIR_UUID_BUFLEN];
+            virDomainChrSourceDefPtr vhu;
+        } snic;
     } data;
     /* virtPortProfile is used by network/bridge/direct/hostdev */
     virNetDevVPortProfilePtr virtPortProfile;

@@ -558,6 +558,7 @@ VIR_ENUM_IMPL(virDomainNet,
               "hostdev",
               "udp",
               "vdpa",
+              "snic",
 );
 
 VIR_ENUM_IMPL(virDomainNetModel,
@@ -2545,6 +2546,11 @@ virDomainNetDefFree(virDomainNetDefPtr def)
 
     case VIR_DOMAIN_NET_TYPE_HOSTDEV:
         virDomainHostdevDefClear(&def->data.hostdev.def);
+        break;
+
+    case VIR_DOMAIN_NET_TYPE_SNIC:
+        virObjectUnref(def->data.snic.vhu);
+        def->data.snic.vhu = NULL;
         break;
 
     case VIR_DOMAIN_NET_TYPE_ETHERNET:
@@ -12100,6 +12106,7 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
     g_autofree char *vhost_path = NULL;
     g_autofree char *teamingType = NULL;
     g_autofree char *teamingPersistent = NULL;
+    g_autofree char *uuidstr = NULL;
     const char *prefix = xmlopt ? xmlopt->config.netPrefix : NULL;
 
     if (!(def = virDomainNetDefNew(xmlopt)))
@@ -12314,6 +12321,21 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
                        !teamingType && !teamingPersistent) {
                 teamingType = virXMLPropString(cur, "type");
                 teamingPersistent =  virXMLPropString(cur, "persistent");
+            } else if (!uuidstr &&
+                       def->type == VIR_DOMAIN_NET_TYPE_SNIC &&
+                       virXMLNodeNameEqual(cur, "uuid")) {
+                uuidstr = virXPathString("string(./uuid[1])", ctxt);
+                if (!uuidstr) {
+                    virReportError(VIR_ERR_INTERNAL_ERROR,
+                                   "%s", _("Failed to get snic interface UUID"));
+                    goto error;
+                }
+                if (virUUIDParse(uuidstr, def->data.snic.uuid) < 0) {
+                    virReportError(VIR_ERR_INTERNAL_ERROR,
+                                   _("Unable to parse snic interface uuid '%s'"),
+                                   uuidstr);
+                    goto error;
+                }
             }
         }
         cur = cur->next;
@@ -12387,6 +12409,30 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
         def->data.network.name = g_steal_pointer(&network);
         def->data.network.portgroup = g_steal_pointer(&portgroup);
         def->data.network.actual = g_steal_pointer(&actual);
+        break;
+
+    case VIR_DOMAIN_NET_TYPE_SNIC:
+        if (!virDomainNetIsVirtioModel(def)) {
+            virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
+                           _("Wrong or no <model> 'type' attribute "
+                             "specified with <interface type='snic'/>. "
+                             "snic requires the virtio-net* frontend"));
+            goto error;
+        }
+        if (!uuidstr) {
+            virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
+                           _("Missing uuid for snic interface"));
+            goto error;
+        }
+
+        if (!(def->data.snic.vhu = virDomainChrSourceDefNew(xmlopt)))
+            goto error;
+
+        def->data.snic.vhu->type = VIR_DOMAIN_CHR_TYPE_UNIX;
+#define SNIC_VHU_PRIFIX "/var/run/openvswitch/"
+        def->data.snic.vhu->data.nix.path = g_strdup_printf(SNIC_VHU_PRIFIX"%s",
+                                                            uuidstr);
+        def->data.snic.vhu->data.nix.listen = true;
         break;
 
     case VIR_DOMAIN_NET_TYPE_VHOSTUSER:
@@ -12854,6 +12900,7 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
         case VIR_DOMAIN_NET_TYPE_HOSTDEV:
         case VIR_DOMAIN_NET_TYPE_UDP:
         case VIR_DOMAIN_NET_TYPE_VDPA:
+        case VIR_DOMAIN_NET_TYPE_SNIC:
             break;
         case VIR_DOMAIN_NET_TYPE_LAST:
         default:
@@ -27245,6 +27292,15 @@ virDomainNetDefFormat(virBufferPtr buf,
            }
             break;
 
+        case VIR_DOMAIN_NET_TYPE_SNIC:
+            {
+                char uuidstr[VIR_UUID_STRING_BUFLEN];
+
+                virUUIDFormat(def->data.snic.uuid, uuidstr);
+                virBufferAsprintf(buf, "<uuid>%s</uuid>\n", uuidstr);
+            }
+            break;
+
         case VIR_DOMAIN_NET_TYPE_USER:
         case VIR_DOMAIN_NET_TYPE_LAST:
             break;
@@ -31507,6 +31563,7 @@ virDomainNetGetActualVirtPortProfile(const virDomainNetDef *iface)
     case VIR_DOMAIN_NET_TYPE_INTERNAL:
     case VIR_DOMAIN_NET_TYPE_UDP:
     case VIR_DOMAIN_NET_TYPE_VDPA:
+    case VIR_DOMAIN_NET_TYPE_SNIC:
     case VIR_DOMAIN_NET_TYPE_LAST:
     default:
         return NULL;
@@ -32524,6 +32581,7 @@ virDomainNetTypeSharesHostView(const virDomainNetDef *net)
     case VIR_DOMAIN_NET_TYPE_HOSTDEV:
     case VIR_DOMAIN_NET_TYPE_UDP:
     case VIR_DOMAIN_NET_TYPE_VDPA:
+    case VIR_DOMAIN_NET_TYPE_SNIC:
     case VIR_DOMAIN_NET_TYPE_LAST:
         break;
     }
@@ -32786,6 +32844,7 @@ virDomainNetDefActualToNetworkPort(virDomainDefPtr dom,
     case VIR_DOMAIN_NET_TYPE_USER:
     case VIR_DOMAIN_NET_TYPE_VHOSTUSER:
     case VIR_DOMAIN_NET_TYPE_VDPA:
+    case VIR_DOMAIN_NET_TYPE_SNIC:
         virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
                        _("Unexpected network port type %s"),
                        virDomainNetTypeToString(virDomainNetGetActualType(iface)));
