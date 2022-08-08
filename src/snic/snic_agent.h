@@ -73,3 +73,5 @@ SnicAgentDeinit(void);
 
 virSNICUserNetworkAddressPtr
 SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config);
+int
+SnicAgentDetachUserNetwork(const char *port_uuid);

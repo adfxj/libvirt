@@ -209,3 +209,30 @@ SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config)
     return  g_steal_pointer(&addr);
 }
 
+int
+SnicAgentDetachUserNetwork(const char *port_uuid)
+{
+    const char *method = "DetachSmartNICUserNetworkVirt";
+    virJSONValuePtr params = NULL;
+    g_autoptr(virJSONRPCResponse) resp = NULL;
+
+    if (virJSONValueObjectCreate(&params,
+                                 "s:action", method,
+                                 "s:port_uuid", port_uuid,
+                                 NULL) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "Failed to create parameters for json-rpc method '%s'",
+                       method);
+        return -1;
+    }
+
+    if (SnicAgentRequest(method, params, &resp) < 0) {
+        return -1;
+    }
+
+    if (SnicAgentCheckError(method, resp) < 0) {
+        return -1;
+    }
+
+    return  0;
+}
