@@ -294,6 +294,11 @@ qemuMigrationDstPrecreateDisk(virConnectPtr *conn,
                   disk->dst);
         return 0;
 
+    case VIR_STORAGE_TYPE_SNIC:
+        VIR_DEBUG("Skipping creation of snic disk '%s'",
+                  disk->dst);
+        return 0;
+
     case VIR_STORAGE_TYPE_BLOCK:
     case VIR_STORAGE_TYPE_DIR:
     case VIR_STORAGE_TYPE_NVME:
@@ -1549,6 +1554,7 @@ qemuMigrationSrcIsSafe(virDomainDefPtr def,
         case VIR_STORAGE_TYPE_BLOCK:
         case VIR_STORAGE_TYPE_DIR:
         case VIR_STORAGE_TYPE_VOLUME:
+        case VIR_STORAGE_TYPE_SNIC:
         case VIR_STORAGE_TYPE_LAST:
             break;
         }

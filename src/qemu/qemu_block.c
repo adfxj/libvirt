@@ -1127,6 +1127,7 @@ qemuBlockStorageSourceGetBackendProps(virStorageSourcePtr src,
         return NULL;
 
     case VIR_STORAGE_TYPE_NETWORK:
+    case VIR_STORAGE_TYPE_SNIC:
         switch ((virStorageNetProtocol) src->protocol) {
         case VIR_STORAGE_NET_PROTOCOL_GLUSTER:
             driver = "gluster";
@@ -2490,6 +2491,7 @@ qemuBlockStorageSourceCreateGetStorageProps(virStorageSourcePtr src,
         break;
 
     case VIR_STORAGE_TYPE_NETWORK:
+    case VIR_STORAGE_TYPE_SNIC:
         switch ((virStorageNetProtocol) src->protocol) {
         case VIR_STORAGE_NET_PROTOCOL_GLUSTER:
             driver = "gluster";

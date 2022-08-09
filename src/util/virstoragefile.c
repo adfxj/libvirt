@@ -56,6 +56,7 @@ VIR_ENUM_IMPL(virStorage,
               "network",
               "volume",
               "nvme",
+              "snic",
 );
 
 VIR_ENUM_IMPL(virStorageFileFormat,
@@ -2577,6 +2578,7 @@ virStorageSourceIsLocalStorage(const virStorageSource *src)
         /* While NVMe disks are local, they are not accessible via src->path.
          * Therefore, we have to return false here. */
     case VIR_STORAGE_TYPE_NVME:
+    case VIR_STORAGE_TYPE_SNIC:
     case VIR_STORAGE_TYPE_LAST:
     case VIR_STORAGE_TYPE_NONE:
         return false;
@@ -4089,6 +4091,7 @@ virStorageSourceUpdatePhysicalSize(virStorageSourcePtr src,
     switch (actual_type) {
     case VIR_STORAGE_TYPE_FILE:
     case VIR_STORAGE_TYPE_NETWORK:
+    case VIR_STORAGE_TYPE_SNIC:
         src->physical = sb->st_size;
         break;
 
@@ -4552,6 +4555,7 @@ virStorageSourceIsRelative(virStorageSourcePtr src)
     case VIR_STORAGE_TYPE_NETWORK:
     case VIR_STORAGE_TYPE_VOLUME:
     case VIR_STORAGE_TYPE_NVME:
+    case VIR_STORAGE_TYPE_SNIC:
     case VIR_STORAGE_TYPE_NONE:
     case VIR_STORAGE_TYPE_LAST:
         return false;

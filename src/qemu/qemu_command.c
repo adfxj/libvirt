@@ -1061,6 +1061,9 @@ qemuGetDriveSourceString(virStorageSourcePtr src,
             return -1;
         break;
 
+    case VIR_STORAGE_TYPE_SNIC:
+        break;
+
     case VIR_STORAGE_TYPE_VOLUME:
     case VIR_STORAGE_TYPE_NVME:
     case VIR_STORAGE_TYPE_NONE:

@@ -564,6 +564,7 @@ struct _virDomainDiskDef {
     char *wwn;
     char *vendor;
     char *product;
+    unsigned char attachmentid[VIR_UUID_STRING_BUFLEN]; /* attachment id for snic volume */
     int cachemode; /* enum virDomainDiskCache */
     int error_policy;  /* enum virDomainDiskErrorPolicy */
     int rerror_policy; /* enum virDomainDiskErrorPolicy */
