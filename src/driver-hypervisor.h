@@ -1411,6 +1411,10 @@ typedef int
 (*virDrvDomainUpgrade)(virDomainPtr domain,
                        unsigned int flags);
 
+typedef char *
+(*virDrvNodeGetDPUStats)(virConnectPtr conn,
+                         unsigned int flags);
+
 typedef struct _virHypervisorDriver virHypervisorDriver;
 typedef virHypervisorDriver *virHypervisorDriverPtr;
 
@@ -1680,4 +1684,5 @@ struct _virHypervisorDriver {
     virDrvDomainBackupGetXMLDesc domainBackupGetXMLDesc;
     virDrvDomainStartDirtyRateCalc domainStartDirtyRateCalc;
     virDrvDomainUpgrade domainUpgrade;
+    virDrvNodeGetDPUStats nodeGetDPUStats;
 };

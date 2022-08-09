@@ -721,6 +721,8 @@ int                     virNodeSuspendForDuration (virConnectPtr conn,
                                                    unsigned int target,
                                                    unsigned long long duration,
                                                    unsigned int flags);
+char *                  virNodeGetDPUStats (virConnectPtr conn,
+                                            unsigned int flags);
 
 /*
  * NUMA support

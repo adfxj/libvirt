@@ -79,6 +79,7 @@
 #include "libvirt_internal.h"
 #include "virxml.h"
 #include "cpu/cpu.h"
+#include "snic/snic.h"
 #include "virsysinfo.h"
 #include "domain_nwfilter.h"
 #include "virhook.h"
@@ -17435,6 +17436,26 @@ qemuNodeGetMemoryStats(virConnectPtr conn,
 }
 
 
+static char *
+qemuNodeGetDPUStats(virConnectPtr conn, unsigned int flags)
+{
+    char *xml = NULL;
+
+    virCheckFlags(0, NULL);
+
+    if (virNodeGetDPUStatsEnsureACL(conn) < 0)
+        return NULL;
+
+    xml = virSnicGetXMLDesc();
+    if (!xml) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("Host DPU information is not available"));
+        return NULL;
+    }
+
+    return xml;
+}
+
 static int
 qemuNodeGetCellsFreeMemory(virConnectPtr conn,
                            unsigned long long *freeMems,
@@ -20845,6 +20866,7 @@ static virHypervisorDriver qemuHypervisorDriver = {
     .domainBackupGetXMLDesc = qemuDomainBackupGetXMLDesc, /* 6.0.0 */
     .domainStartDirtyRateCalc = qemuDomainStartDirtyRateCalc, /* 6.9.0 */
     .domainUpgrade = qemuDomainUpgrade, /* 6.9.1 */
+    .nodeGetDPUStats = qemuNodeGetDPUStats, /* 6.9.1 */
 };
 
 

@@ -479,6 +479,19 @@ Returns memory stats of the node.
 If *cell* is specified, this will print the specified cell statistics only.
 
 
+nodedpustats
+------------
+
+**Syntax:**
+
+::
+
+   nodedpustats [vf]
+
+Returns dpu stats of the host.
+If *vf* is specified, this will print the virtual function details.
+
+
 nodesuspend
 -----------
 

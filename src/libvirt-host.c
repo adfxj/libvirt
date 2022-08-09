@@ -480,6 +480,42 @@ virConnectGetCapabilities(virConnectPtr conn)
 
 
 /**
+ * virNodeGetDPUStats:
+ * @conn: pointer to a hypervisor connection
+ * @flags: extra flags; not used yet, so callers should always pass 0
+ *
+ * This returns the XML description of the dpu details on
+ * the current host. This information is generally available
+ * only for hypervisors running with root privileges.
+ *
+ * Returns the XML string which must be freed by the caller, or
+ * NULL if there was an error.
+ */
+char *
+virNodeGetDPUStats(virConnectPtr conn, unsigned int flags)
+{
+    VIR_DEBUG("conn=%p, flags=0x%x", conn, flags);
+
+    virResetLastError();
+
+    virCheckConnectReturn(conn, NULL);
+
+    if (conn->driver->nodeGetDPUStats) {
+        char *ret = conn->driver->nodeGetDPUStats(conn, flags);
+        if (!ret)
+            goto error;
+        return ret;
+    }
+
+    virReportUnsupportedError();
+
+ error:
+    virDispatchError(conn);
+    return NULL;
+}
+
+
+/**
  * virNodeGetCPUStats:
  * @conn: pointer to the hypervisor connection.
  * @cpuNum: number of node cpu. (VIR_NODE_CPU_STATS_ALL_CPUS means total cpu
