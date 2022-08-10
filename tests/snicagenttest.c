@@ -61,7 +61,7 @@ static int testAttachUserNetwork(const void *opaque G_GNUC_UNUSED)
 
     VIR_DEBUG("SnicAgentAttachUserNetwork got reply: pf_index %d "
              "vf_index %d vf_bdf %4d.%2d.%2d.%2d",
-             addr->pf_index, addr->vf_index,
+             addr->pf_id, addr->vf_id,
              addr->vf_bdf.domain, addr->vf_bdf.bus,
              addr->vf_bdf.slot, addr->vf_bdf.function);
     return 0;

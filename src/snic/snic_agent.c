@@ -220,17 +220,16 @@ SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config)
     }
 
     addr = g_new0(virSNICUserNetworkAddress, 1);
-    addr->pf_index = -1;
-    addr->vf_index = -1;
+    addr->pf_id = -1;
+    addr->vf_id = -1;
     ignore_value(virJSONValueObjectGetNumberInt(resp->u.result,
-                                                "pf_num", &addr->pf_index));
+                                                "pf_id", &addr->pf_id));
     ignore_value(virJSONValueObjectGetNumberInt(resp->u.result,
-                                                "vf_num", &addr->vf_index));
-    if (addr->pf_index == -1 || addr->vf_index == -1) {
+                                                "vf_id", &addr->vf_id));
+    if (addr->pf_id == -1 || addr->vf_id == -1) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        "pf_num and vf_num fields must be included");
         return NULL;
-
     }
 
     bdf = virJSONValueObjectGetString(resp->u.result, "vf_bdf");

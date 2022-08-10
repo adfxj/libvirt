@@ -53,8 +53,8 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICUserNetworkConfig,
 typedef struct _virSNICUserNetworkAddress virSNICUserNetworkAddress;
 typedef virSNICUserNetworkAddress *virSNICUserNetworkAddressPtr;
 struct _virSNICUserNetworkAddress {
-    int pf_index;
-    int vf_index;
+    int pf_id;
+    int vf_id;
     virPCIDeviceAddress vf_bdf;
 };
 
