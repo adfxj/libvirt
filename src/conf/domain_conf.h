@@ -57,6 +57,7 @@
 #include "virsavecookie.h"
 #include "virresctrl.h"
 #include "virenum.h"
+#include "snic/snic_agent.h"
 
 /* Flags for the 'type' field in virDomainDeviceDef */
 typedef enum {
@@ -1081,6 +1082,7 @@ struct _virDomainNetDef {
         struct {
             unsigned char uuid[VIR_UUID_BUFLEN];
             virDomainChrSourceDefPtr vhu;
+            virSNICUserNetworkAddressPtr addr;
         } snic;
     } data;
     /* virtPortProfile is used by network/bridge/direct/hostdev */

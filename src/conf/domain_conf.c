@@ -62,6 +62,7 @@
 #include "virdomainsnapshotobjlist.h"
 #include "virdomaincheckpointobjlist.h"
 #include "virutil.h"
+#include "snic/snic_agent.h"
 
 #define VIR_FROM_THIS VIR_FROM_DOMAIN
 
@@ -2553,6 +2554,7 @@ virDomainNetDefFree(virDomainNetDefPtr def)
     case VIR_DOMAIN_NET_TYPE_SNIC:
         virObjectUnref(def->data.snic.vhu);
         def->data.snic.vhu = NULL;
+        virSNICUserNetworkAddressFree(def->data.snic.addr);
         break;
 
     case VIR_DOMAIN_NET_TYPE_ETHERNET:
