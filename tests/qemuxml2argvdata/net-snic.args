@@ -24,7 +24,7 @@ QEMU_AUDIO_DRV=none \
 -no-shutdown \
 -no-acpi \
 -usb \
--chardev socket,id=charnet0,path=/var/run/openvswitch/180d38ff-330e-46f3-a335-f085de19eafb,server \
+-chardev socket,id=charnet0,path=/var/run/openvswitch/180d38ff-330e-46f3-a335-f085de19eafb.net,server \
 -netdev vhost-user,chardev=charnet0,id=hostnet0 \
 -device virtio-net-pci,netdev=hostnet0,id=net0,mac=52:54:00:ee:96:7b,bus=pci.0,\
 addr=0x3

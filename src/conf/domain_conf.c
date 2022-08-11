@@ -65,6 +65,8 @@
 
 #define VIR_FROM_THIS VIR_FROM_DOMAIN
 
+#define SNIC_VHU_PRIFIX "/var/run/openvswitch/"
+
 VIR_LOG_INIT("conf.domain_conf");
 
 /* This structure holds various callbacks and data needed
@@ -10870,7 +10872,8 @@ virDomainDiskDefParseXML(virDomainXMLOptionPtr xmlopt,
             def->diskElementAuth = !!secretAuth;
             def->diskElementEnc = !!secretEnc;
         } else if (!attachmentid &&
-                   virXMLNodeNameEqual(cur, "attachment")) {
+                   virXMLNodeNameEqual(cur, "attachment") &&
+                   def->src->type == VIR_STORAGE_TYPE_SNIC) {
             if (!(attachmentid = virXMLPropString(cur, "id")))
                 goto error;
 
@@ -10880,6 +10883,20 @@ virDomainDiskDefParseXML(virDomainXMLOptionPtr xmlopt,
                 goto error;
             }
         }
+    }
+
+    if (def->src->type == VIR_STORAGE_TYPE_SNIC) {
+        char attachidstr[VIR_UUID_STRING_BUFLEN];
+        if (!attachmentid) {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           _("Missing attachment id for snic disk"));
+            goto error;
+        }
+
+        virUUIDFormat(def->attachmentid, attachidstr);
+        def->src->vhu_path = g_strdup_printf(SNIC_VHU_PRIFIX"%s.blk",
+                                                       attachidstr);
+        def->src->vhu_listen = true;
     }
 
     /* Reset def->src->type in case when 'source' was not present */
@@ -12219,7 +12236,7 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
     g_autofree char *vhost_path = NULL;
     g_autofree char *teamingType = NULL;
     g_autofree char *teamingPersistent = NULL;
-    g_autofree char *uuidstr = NULL;
+    g_autofree char *uuid = NULL;
     const char *prefix = xmlopt ? xmlopt->config.netPrefix : NULL;
 
     if (!(def = virDomainNetDefNew(xmlopt)))
@@ -12434,19 +12451,19 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
                        !teamingType && !teamingPersistent) {
                 teamingType = virXMLPropString(cur, "type");
                 teamingPersistent =  virXMLPropString(cur, "persistent");
-            } else if (!uuidstr &&
+            } else if (!uuid &&
                        def->type == VIR_DOMAIN_NET_TYPE_SNIC &&
                        virXMLNodeNameEqual(cur, "uuid")) {
-                uuidstr = virXPathString("string(./uuid[1])", ctxt);
-                if (!uuidstr) {
+                uuid = virXPathString("string(./uuid[1])", ctxt);
+                if (!uuid) {
                     virReportError(VIR_ERR_INTERNAL_ERROR,
                                    "%s", _("Failed to get snic interface UUID"));
                     goto error;
                 }
-                if (virUUIDParse(uuidstr, def->data.snic.uuid) < 0) {
+                if (virUUIDParse(uuid, def->data.snic.uuid) < 0) {
                     virReportError(VIR_ERR_INTERNAL_ERROR,
                                    _("Unable to parse snic interface uuid '%s'"),
-                                   uuidstr);
+                                   uuid);
                     goto error;
                 }
             }
@@ -12532,7 +12549,7 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
                              "snic requires the virtio-net* frontend"));
             goto error;
         }
-        if (!uuidstr) {
+        if (!uuid) {
             virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
                            _("Missing uuid for snic interface"));
             goto error;
@@ -12541,11 +12558,14 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
         if (!(def->data.snic.vhu = virDomainChrSourceDefNew(xmlopt)))
             goto error;
 
-        def->data.snic.vhu->type = VIR_DOMAIN_CHR_TYPE_UNIX;
-#define SNIC_VHU_PRIFIX "/var/run/openvswitch/"
-        def->data.snic.vhu->data.nix.path = g_strdup_printf(SNIC_VHU_PRIFIX"%s",
-                                                            uuidstr);
-        def->data.snic.vhu->data.nix.listen = true;
+        {
+            char uuidstr[VIR_UUID_STRING_BUFLEN];
+            virUUIDFormat(def->data.snic.uuid, uuidstr);
+            def->data.snic.vhu->type = VIR_DOMAIN_CHR_TYPE_UNIX;
+            def->data.snic.vhu->data.nix.path = g_strdup_printf(SNIC_VHU_PRIFIX"%s.net",
+                                                                uuidstr);
+            def->data.snic.vhu->data.nix.listen = true;
+        }
         break;
 
     case VIR_DOMAIN_NET_TYPE_VHOSTUSER:
@@ -25763,15 +25783,22 @@ virDomainDiskSourceFormatNetwork(virBufferPtr attrBuf,
     if (src->timeout)
         virBufferAsprintf(childBuf, "<timeout seconds='%llu'/>\n", src->timeout);
 
+    virBufferAddLit(childBuf, "<source type='unix'");
+    virBufferEscapeString(childBuf, " path='%s'",
+                          src->vhu_path);
+    virBufferAsprintf(childBuf, " mode='%s'/>\n",
+                      src->vhu_listen ?
+                      "server" : "client");
+
     return 0;
 }
 
 
 static int
 virDomainDiskSourceFormatSnic(virBufferPtr attrBuf,
-                                 virBufferPtr childBuf,
-                                 virStorageSourcePtr src,
-                                 unsigned int flags)
+                              virBufferPtr childBuf,
+                              virStorageSourcePtr src,
+                              unsigned int flags)
 {
     size_t n;
     g_autofree char *path = NULL;

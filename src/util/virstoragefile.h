@@ -301,6 +301,9 @@ struct _virStorageSource {
 
     virStorageSourceNVMeDefPtr nvme; /* type == VIR_STORAGE_TYPE_NVME */
 
+    char *vhu_path;  /* vhost user unix socket path for snic disk */
+    bool vhu_listen; /* vhost user unix socket mode for snic disk */
+
     virStorageSourceInitiatorDef initiator;
 
     virObjectPtr privateData;

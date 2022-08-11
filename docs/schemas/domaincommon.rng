@@ -2201,6 +2201,9 @@
         <optional>
           <ref name="encryption"/>
         </optional>
+        <optional>
+          <ref name="unixSocketSource"/>
+        </optional>
         <empty/>
       </interleave>
     </element>
