@@ -3245,6 +3245,9 @@
             <element name="uuid">
               <ref name="UUID"/>
             </element>
+            <optional>
+              <ref name="unixSocketSource"/>
+            </optional>
             <ref name="interface-options"/>
           </interleave>
         </group>

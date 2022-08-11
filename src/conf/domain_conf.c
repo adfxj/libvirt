@@ -27487,6 +27487,23 @@ virDomainNetDefFormat(virBufferPtr buf,
                 virUUIDFormat(def->data.snic.uuid, uuidstr);
                 virBufferAsprintf(buf, "<uuid>%s</uuid>\n", uuidstr);
             }
+            if (def->data.snic.vhu->type == VIR_DOMAIN_CHR_TYPE_UNIX) {
+                virBufferAddLit(buf, "<source type='unix'");
+                virBufferEscapeString(buf, " path='%s'",
+                                      def->data.snic.vhu->data.nix.path);
+                virBufferAsprintf(buf, " mode='%s'",
+                                  def->data.snic.vhu->data.nix.listen ?
+                                  "server" : "client");
+                sourceLines++;
+                if (def->data.snic.vhu->data.nix.reconnect.enabled) {
+                    virBufferAddLit(buf, ">\n");
+                    sourceLines++;
+                    virBufferAdjustIndent(buf, 2);
+                    virDomainChrSourceReconnectDefFormat(buf,
+                                                         &def->data.snic.vhu->data.nix.reconnect);
+                    virBufferAdjustIndent(buf, -2);
+                }
+            }
             break;
 
         case VIR_DOMAIN_NET_TYPE_USER:
