@@ -17435,18 +17435,22 @@ qemuNodeGetMemoryStats(virConnectPtr conn,
     return virHostMemGetStats(cellNum, params, nparams, flags);
 }
 
-
 static char *
 qemuNodeGetDPUStats(virConnectPtr conn, unsigned int flags)
 {
     char *xml = NULL;
+
+    virSNICUserNetworkAddressListPtr attachedDevices = NULL;
 
     virCheckFlags(0, NULL);
 
     if (virNodeGetDPUStatsEnsureACL(conn) < 0)
         return NULL;
 
-    xml = virSnicGetXMLDesc();
+    attachedDevices = virDomainObjListGetAttachedSNICDevices(qemu_driver->domains);
+
+    xml = virSnicGetXMLDesc(attachedDevices);
+    virSNICUserNetworkAddressListFree(attachedDevices);
     if (!xml) {
         virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
                        _("Host DPU information is not available"));

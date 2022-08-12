@@ -1094,6 +1094,7 @@ virDomainObjListFindByName;
 virDomainObjListFindByUUID;
 virDomainObjListForEach;
 virDomainObjListGetActiveIDs;
+virDomainObjListGetAttachedSNICDevices;
 virDomainObjListGetInactiveNames;
 virDomainObjListLoadAllConfigs;
 virDomainObjListNew;
@@ -1618,6 +1619,10 @@ virSecurityManagerVerify;
 # snic/snic.h
 virSnicGetXMLDesc;
 virSnicProbe;
+
+
+# snic/snic_agent.h
+virSNICUserNetworkAddressListFree;
 
 
 # util/glibcompat.h

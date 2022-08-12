@@ -55,11 +55,39 @@ virSNICUserNetworkConfigFree(virSNICUserNetworkConfigPtr config)
     VIR_FREE(config);
 }
 
+virSNICUserNetworkAddressPtr
+virSNICUserNetworkAddressCopy(virSNICUserNetworkAddressPtr dst,
+                              virSNICUserNetworkAddressPtr src)
+{
+    if (dst && src) {
+        *dst = *src;
+    }
+    return dst;
+}
+
 
 void
 virSNICUserNetworkAddressFree(virSNICUserNetworkAddressPtr addr)
 {
     VIR_FREE(addr);
+}
+
+
+void
+virSNICUserNetworkAddressListFree(virSNICUserNetworkAddressListPtr list)
+{
+    size_t i;
+
+    if (!list) {
+        return;
+    }
+
+    for (i = 0; i < list->naddrs; i++) {
+        virSNICUserNetworkAddressFree(list->addrs[i]);
+    }
+
+    VIR_FREE(list->addrs);
+    VIR_FREE(list);
 }
 
 

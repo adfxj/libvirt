@@ -58,11 +58,26 @@ struct _virSNICUserNetworkAddress {
     virPCIDeviceAddress vf_bdf;
 };
 
+virSNICUserNetworkAddressPtr
+virSNICUserNetworkAddressCopy(virSNICUserNetworkAddressPtr dst,
+                              virSNICUserNetworkAddressPtr src);
+
 void
 virSNICUserNetworkAddressFree(virSNICUserNetworkAddressPtr addr);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICUserNetworkAddress,
                               virSNICUserNetworkAddressFree);
+
+
+typedef struct _virSNICUserNetworkAddressList virSNICUserNetworkAddressList;
+typedef virSNICUserNetworkAddressList *virSNICUserNetworkAddressListPtr;
+struct _virSNICUserNetworkAddressList {
+    size_t naddrs;
+    virSNICUserNetworkAddressPtr *addrs;
+};
+
+void
+virSNICUserNetworkAddressListFree(virSNICUserNetworkAddressListPtr list);
 
 typedef struct _virSNICPhysicalFunction virSNICPhysicalFunction;
 typedef virSNICPhysicalFunction *virSNICPhysicalFunctionPtr;

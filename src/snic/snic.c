@@ -40,6 +40,34 @@ static struct snicDriver *drivers[] = {
 
 static struct snicDriver *drv_plugged;
 
+void
+virSnicPFDataFree(virSnicPFDataPtr pfdata)
+{
+    if (!pfdata) {
+        return;
+    }
+    virNodeDeviceDefFree(pfdata->def);
+    VIR_FREE(pfdata);
+}
+
+
+void
+virSnicDataFree(virSnicDataPtr snicData)
+{
+    size_t i;
+
+    if (!snicData) {
+        return;
+    }
+
+    for (i = 0; i < snicData->pf_num; i++) {
+        virSnicPFDataFree(snicData->pfs[i]);
+    }
+    VIR_FREE(snicData->pfs);
+    VIR_FREE(snicData);
+}
+
+
 /**
  * virSnicProbe:
  *
@@ -76,11 +104,11 @@ virSnicProbe(void)
  * Returns snic resource description xml.
  */
 char*
-virSnicGetXMLDesc(void)
+virSnicGetXMLDesc(virSNICUserNetworkAddressListPtr attachedDevices)
 {
     if (!virSnicProbe()) {
         return NULL;
     }
 
-    return drv_plugged->xmldesc(drv_plugged);
+    return drv_plugged->xmldesc(drv_plugged, attachedDevices);
 }

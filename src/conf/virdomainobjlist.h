@@ -23,6 +23,7 @@
 #pragma once
 
 #include "domain_conf.h"
+#include "snic/snic_agent.h"
 
 typedef struct _virDomainObjList virDomainObjList;
 typedef virDomainObjList *virDomainObjListPtr;
@@ -85,6 +86,8 @@ int virDomainObjListGetInactiveNames(virDomainObjListPtr doms,
                                      int maxnames,
                                      virDomainObjListACLFilter filter,
                                      virConnectPtr conn);
+virSNICUserNetworkAddressListPtr
+virDomainObjListGetAttachedSNICDevices(virDomainObjListPtr doms);
 
 typedef int (*virDomainObjListIterator)(virDomainObjPtr dom,
                                         void *opaque);

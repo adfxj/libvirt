@@ -787,6 +787,69 @@ virDomainObjListGetInactiveNames(virDomainObjListPtr doms,
     return data.numnames;
 }
 
+static int
+virDomainObjListFindAttachedSNICDevices(void *payload,
+                                        const char *name G_GNUC_UNUSED,
+                                        void *opaque)
+{
+    virDomainObjPtr obj = payload;
+    virSNICUserNetworkAddressListPtr list = opaque;
+    size_t i;
+    virDomainNetDefPtr net = NULL;
+
+    virObjectLock(obj);
+    for (i = 0; i < obj->def->nnets; i++) {
+        net = obj->def->nets[i];
+        if (net->type != VIR_DOMAIN_NET_TYPE_SNIC) {
+            continue;
+        }
+        virSNICUserNetworkAddressCopy(list->addrs[list->naddrs],
+                                      net->data.snic.addr);
+        list->naddrs++;
+    }
+    virObjectUnlock(obj);
+    return 0;
+}
+
+static int
+virDomainObjListGetAttachedSNICDeviceCount(void *payload,
+                                           const char *name G_GNUC_UNUSED,
+                                           void *opaque)
+{
+    virDomainObjPtr obj = payload;
+    size_t *count = opaque;
+    size_t i;
+    virDomainNetDefPtr net = NULL;
+
+    virObjectLock(obj);
+    for (i = 0; i < obj->def->nnets; i++) {
+        net = obj->def->nets[i];
+        if (net->type == VIR_DOMAIN_NET_TYPE_SNIC) {
+            (*count)++;
+        }
+    }
+    virObjectLock(obj);
+    return 0;
+}
+
+
+virSNICUserNetworkAddressListPtr
+virDomainObjListGetAttachedSNICDevices(virDomainObjListPtr doms)
+{
+
+    virSNICUserNetworkAddressListPtr list = NULL;
+    size_t count = 0;
+
+    virObjectRWLockRead(doms);
+    virHashForEach(doms->objs, virDomainObjListGetAttachedSNICDeviceCount, &count);
+    list = g_new0(virSNICUserNetworkAddressList, 1);
+    list->addrs = g_new0(virSNICUserNetworkAddressPtr, count);
+    virHashForEach(doms->objs, virDomainObjListFindAttachedSNICDevices, list);
+    virObjectRWUnlock(doms);
+
+    return 0;
+}
+
 
 struct virDomainListIterData {
     virDomainObjListIterator callback;

@@ -22,6 +22,8 @@
 
 #include "virerror.h"
 #include "datatypes.h"
+#include "node_device_conf.h"
+#include "snic_agent.h"
 
 typedef struct _virSnicPFData virSnicPFData;
 typedef virSnicPFData *virSnicPFDataPtr;
@@ -34,7 +36,10 @@ struct _virSnicPFData {
     uint32_t type;
     uint32_t vf_count;
     uint32_t vf_avail;
+    virNodeDeviceDefPtr def;
 };
+
+void virSnicPFDataFree(virSnicPFDataPtr pfdata);
 
 struct snicDriver;
 typedef struct _virSnicData virSnicData;
@@ -45,14 +50,17 @@ struct _virSnicData {
     uint32_t  pf_num;
     uint32_t  queue_max;
     uint32_t  queue_avail;
-    virSnicPFDataPtr pfs;
+    virSnicPFDataPtr *pfs;
 };
+
+void virSnicDataFree(virSnicDataPtr snicData);
 
 typedef int
 (*virSnicProbeCB)(struct snicDriver *drv);
 
 typedef char *
-(*virSnicGetXMLDescCB)(struct snicDriver *drv);
+(*virSnicGetXMLDescCB)(struct snicDriver *drv,
+                       virSNICUserNetworkAddressListPtr attachedDevices);
 
 
 struct snicDriver {
@@ -65,4 +73,4 @@ const char*
 virSnicProbe(void) G_GNUC_NO_INLINE;
 
 char*
-virSnicGetXMLDesc(void) G_GNUC_NO_INLINE;
+virSnicGetXMLDesc(virSNICUserNetworkAddressListPtr attachedDevices) G_GNUC_NO_INLINE;
