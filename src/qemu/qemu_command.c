@@ -8410,6 +8410,7 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
     qemuDomainInterfaceSetDefaultQDisc(driver, net);
 
     if (net->mtu &&
+        actualType != VIR_DOMAIN_NET_TYPE_SNIC &&
         virNetDevSetMTU(net->ifname, net->mtu) < 0)
         goto cleanup;
 

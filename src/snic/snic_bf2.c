@@ -222,9 +222,9 @@ virSnicBF2GetXMLDesc(struct snicDriver *drv,
     char *desc = NULL;
     size_t i;
 
-    (void)drv;
-
     snicData = g_new0(virSnicData, 1);
+    snicData->drv = drv;
+
     ret = virSnicBF2GetPFDevicesInfo(snicData);
     if (ret) {
         virReportError(VIR_ERR_INTERNAL_ERROR,

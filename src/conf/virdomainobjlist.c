@@ -828,7 +828,7 @@ virDomainObjListGetAttachedSNICDeviceCount(void *payload,
             (*count)++;
         }
     }
-    virObjectLock(obj);
+    virObjectUnlock(obj);
     return 0;
 }
 
@@ -847,7 +847,7 @@ virDomainObjListGetAttachedSNICDevices(virDomainObjListPtr doms)
     virHashForEach(doms->objs, virDomainObjListFindAttachedSNICDevices, list);
     virObjectRWUnlock(doms);
 
-    return 0;
+    return list;
 }
 
 
