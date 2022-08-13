@@ -112,3 +112,49 @@ virSnicGetXMLDesc(virSNICUserNetworkAddressListPtr attachedDevices)
 
     return drv_plugged->xmldesc(drv_plugged, attachedDevices);
 }
+
+
+/**
+ * virSnicAddVdpaVf:
+ *
+ * Add virtual function with specified pci addr to dpdk-vdpa, and
+ * create unix socket with path.
+ *
+ * Returns 0 if ok.
+ */
+int
+virSnicAddVdpaVf(const char *path, const char *bdf)
+{
+    if (!path || !bdf) {
+        return -1;
+    }
+
+    if (!virSnicProbe()) {
+        return -1;
+    }
+
+    return drv_plugged->addvdpavf(drv_plugged, path, bdf);
+}
+
+
+/**
+ * virSnicDelVdpaVf:
+ *
+ * Remove virtual function with specified pci addr from dpdk-vdpa, and
+ * destroy unix socket.
+ *
+ * Returns 0 if ok.
+ */
+int
+virSnicDelVdpaVf(const char *path, const char *bdf)
+{
+    if (!path && !bdf) {
+        return -1;
+    }
+
+    if (!virSnicProbe()) {
+        return -1;
+    }
+
+    return drv_plugged->delvdpavf(drv_plugged, path, bdf);
+}

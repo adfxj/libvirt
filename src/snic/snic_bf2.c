@@ -32,6 +32,7 @@
 #define VIR_FROM_THIS VIR_FROM_SNIC
 #define BF2_MST "/usr/bin/mst"
 #define BF2_DEV "/dev/mst/mt41686_pciconf0"
+#define VHOSTMGMT "/usr/bin/vhostmgmt.py"
 
 VIR_LOG_INIT("snic.snic_bf2");
 
@@ -42,14 +43,13 @@ virSnicBF2Probe(struct snicDriver *drv)
     g_autoptr(virCommand) cmd = NULL;
     int status = 0;
 
-    drv = drv;
+    (void)drv;
 
     if (!virFileExists(BF2_MST)) {
         return -1;
     }
 
-    cmd = virCommandNew(BF2_MST);
-    virCommandAddArg(cmd, "start");
+    cmd = virCommandNewArgList(BF2_MST, "start", NULL);
 
     if (virCommandRun(cmd, &status) < 0)
         return -1;
@@ -222,7 +222,7 @@ virSnicBF2GetXMLDesc(struct snicDriver *drv,
     char *desc = NULL;
     size_t i;
 
-    drv = drv;
+    (void)drv;
 
     snicData = g_new0(virSnicData, 1);
     ret = virSnicBF2GetPFDevicesInfo(snicData);
@@ -242,8 +242,69 @@ cleanup:
     return desc;
 }
 
+
+static int
+virSnicBF2AddVdpaVf(struct snicDriver *drv, const char *path, const char *bdf)
+{
+    g_autoptr(virCommand) cmd = NULL;
+    int status = 0;
+
+    (void)drv;
+
+    cmd = virCommandNew(VHOSTMGMT);
+    virCommandAddArg(cmd, "vf");
+    virCommandAddArg(cmd, "-a");
+    virCommandAddArg(cmd, bdf);
+    virCommandAddArg(cmd, "-v");
+    virCommandAddArg(cmd, path);
+
+    if (virCommandRun(cmd, &status) < 0) {
+        return -1;
+    }
+
+    if (status != 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       _("Failed to run %s vf -a with status %d"),
+                       VHOSTMGMT, status);
+        return -1;
+    }
+
+    return 0;
+}
+
+
+static int
+virSnicBF2DelVdpaVf(struct snicDriver *drv, const char *path, const char *bdf)
+{
+    g_autoptr(virCommand) cmd = NULL;
+    int status = 0;
+
+    (void)drv;
+    (void)path;
+
+    cmd = virCommandNew(VHOSTMGMT);
+    virCommandAddArg(cmd, "vf");
+    virCommandAddArg(cmd, "-r");
+    virCommandAddArg(cmd, bdf);
+
+    if (virCommandRun(cmd, &status) < 0) {
+        return -1;
+    }
+
+    if (status != 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       _("Failed to run %s vf -r with status %d"),
+                       VHOSTMGMT, status);
+        return -1;
+    }
+
+    return 0;
+}
+
 struct snicDriver snicDriverBF2 = {
     .name = "BF2",
     .probe      =  virSnicBF2Probe,
     .xmldesc    =  virSnicBF2GetXMLDesc,
+    .addvdpavf  =  virSnicBF2AddVdpaVf,
+    .delvdpavf  =  virSnicBF2DelVdpaVf,
 };

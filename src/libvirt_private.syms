@@ -1617,6 +1617,8 @@ virSecurityManagerVerify;
 
 
 # snic/snic.h
+virSnicAddVdpaVf;
+virSnicDelVdpaVf;
 virSnicGetXMLDesc;
 virSnicProbe;
 

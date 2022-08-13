@@ -31,6 +31,7 @@
 #include "qemu_slirp.h"
 #include "qemu_block.h"
 #include "cpu/cpu.h"
+#include "snic/snic.h"
 #include "viralloc.h"
 #include "virlog.h"
 #include "virarch.h"
@@ -8232,6 +8233,7 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
     virDomainNetType actualType = virDomainNetGetActualType(net);
     const virNetDevBandwidth *actualBandwidth;
     bool requireNicdev = false;
+    bool vdpavf_attached = false;
     qemuSlirpPtr slirp;
     size_t i;
     g_autoptr(virJSONValue) hostnetprops = NULL;
@@ -8326,6 +8328,11 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
         if (virNetDevOpenvswitchGetVhostuserIfname(net->data.snic.vhu->data.nix.path,
                                                    &net->ifname) < 0)
             goto cleanup;
+
+        if (virSnicAddVdpaVf(net->data.snic.vhu->data.nix.path, "b3:00.3") < 0)
+            goto cleanup;
+        vdpavf_attached = true;
+
         break;
 
     case VIR_DOMAIN_NET_TYPE_USER:
@@ -8520,6 +8527,11 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
         virDomainConfNWFilterTeardown(net);
         virErrorRestore(&saved_err);
     }
+
+    if (vdpavf_attached) {
+        virSnicDelVdpaVf(net->data.snic.vhu->data.nix.path, "b3:00.3");
+    }
+
     for (i = 0; vhostfd && i < vhostfdSize; i++) {
         if (ret < 0)
             VIR_FORCE_CLOSE(vhostfd[i]);

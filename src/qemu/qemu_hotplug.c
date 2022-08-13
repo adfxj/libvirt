@@ -43,6 +43,7 @@
 #include "viralloc.h"
 #include "virpci.h"
 #include "virfile.h"
+#include "snic/snic.h"
 #include "virprocess.h"
 #include "qemu_cgroup.h"
 #include "locking/domain_lock.h"
@@ -1182,6 +1183,7 @@ qemuDomainAttachNetDevice(virQEMUDriverPtr driver,
     g_autofree char *netdev_name = NULL;
     g_autoptr(virConnect) conn = NULL;
     virErrorPtr save_err = NULL;
+    bool vdpavf_attached = false;
 
     /* preallocate new slot for device */
     if (VIR_REALLOC_N(vm->def->nets, vm->def->nnets + 1) < 0)
@@ -1360,6 +1362,10 @@ qemuDomainAttachNetDevice(virQEMUDriverPtr driver,
         if (virNetDevOpenvswitchGetVhostuserIfname(net->data.snic.vhu->data.nix.path,
                                                    &net->ifname) < 0)
             goto cleanup;
+
+        if (virSnicAddVdpaVf(net->data.snic.vhu->data.nix.path, "b3:00.3") < 0)
+            goto cleanup;
+        vdpavf_attached = true;
 
         break;
 
@@ -1544,6 +1550,10 @@ qemuDomainAttachNetDevice(virQEMUDriverPtr driver,
                 VIR_WARN("Unable to release network device '%s'", NULLSTR(net->ifname));
         }
         virErrorRestore(&save_err);
+    }
+
+    if (vdpavf_attached) {
+        virSnicDelVdpaVf(net->data.snic.vhu->data.nix.path, "b3:00.3");
     }
 
     for (i = 0; tapfd && i < tapfdSize; i++) {
