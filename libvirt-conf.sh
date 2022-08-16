@@ -46,6 +46,7 @@ function build_rpm {
         -D "_without_storage_sheepdog 1" \
         -D "_without_storage_iscsi_direct 1" \
         -D "_with_storage_rbd 1" \
+        -D "_without_libxl 1" \
         -ba $BUILDDIR/libvirt.spec
 
     [ $? -ne 0 ] && exit 1

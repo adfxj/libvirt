@@ -5,28 +5,51 @@
 # or versions, but no effort will be made to ensure that going forward.
 %define min_rhel 7
 %define min_fedora 31
-%if %{?_vendor} == ctyunos
-%define set_build_flags \
-CFLAGS="${CFLAGS:--O2 -g -pipe -Wall -Werror=format-security -Wp,-D_FORTIFY_SOURCE=2 -Wp,-D_GLIBCXX_ASSERTIONS -fexceptions -fstack-protector-strong -grecord-gcc-switches -m64 -mtune=generic -fasynchronous-unwind-tables -fstack-clash-protection}";export CFLAGS; \
-CXXFLAGS="${CXXFLAGS:--O2 -g -pipe -Wall -Werror=format-security -Wp,-D_FORTIFY_SOURCE=2 -Wp,-D_GLIBCXX_ASSERTIONS -fexceptions -fstack-protector-strong -grecord-gcc-switches -m64 -mtune=generic -fasynchronous-unwind-tables -fstack-clash-protection}";export CXXFLAGS;
-%else
-%define set_build_flags \
-CFLAGS="${CFLAGS:--O2 -g -pipe -Wall -Werror=format-security -Wp,-D_FORTIFY_SOURCE=2 -Wp,-D_GLIBCXX_ASSERTIONS -fexceptions -fstack-protector-strong -grecord-gcc-switches -specs=/usr/lib/rpm/redhat/redhat-hardened-cc1 -m64 -mtune=generic -fasynchronous-unwind-tables -fstack-clash-protection}";export CFLAGS; \
-CXXFLAGS="${CXXFLAGS:--O2 -g -pipe -Wall -Werror=format-security -Wp,-D_FORTIFY_SOURCE=2 -Wp,-D_GLIBCXX_ASSERTIONS -fexceptions -fstack-protector-strong -grecord-gcc-switches -specs=/usr/lib/rpm/redhat/redhat-hardened-cc1 -m64 -mtune=generic -fasynchronous-unwind-tables -fstack-clash-protection}";export CXXFLAGS; 
-%endif
-# FFLAGS="${FFLAGS:--O2 -g -pipe -Wall -Werror=format-security -Wp,-D_FORTIFY_SOURCE=2 -Wp,-D_GLIBCXX_ASSERTIONS -fexceptions -fstack-protector-strong -grecord-gcc-switches -specs=/usr/lib/rpm/redhat/redhat-hardened-cc1 -m64 -mtune=generic -fasynchronous-unwind-tables -fstack-clash-protection -I/usr/lib64/gfortran/modules}" ; export FFLAGS ;  \
-# FCFLAGS="${FCFLAGS:--O2 -g -pipe -Wall -Werror=format-security -Wp,-D_FORTIFY_SOURCE=2 -Wp,-D_GLIBCXX_ASSERTIONS -fexceptions -fstack-protector-strong -grecord-gcc-switches -specs=/usr/lib/rpm/redhat/redhat-hardened-cc1 -m64 -mtune=generic -fasynchronous-unwind-tables -fstack-clash-protection -I/usr/lib64/gfortran/modules}" ; export FCFLAGS ; \
-# LDFLAGS="${LDFLAGS:--Wl,-z,relro -Wl,--as-needed -Wl,-z,now -specs=/usr/lib/rpm/redhat/redhat-hardened-ld}" ; export LDFLAGS ; \
-# LT_SYS_LIBRARY_PATH="${LT_SYS_LIBRARY_PATH:-/usr/lib64:}" ; export LT_SYS_LIBRARY_PATH
-%define _vpath_srcdir .
-%define _smp_build_ncpus 1
 
-%define supported_platform 1
-#%if (0%{?fedora} && 0%{?fedora} >= %{min_fedora}) || (0%{?rhel} && 0%{?rhel} >= %{min_rhel})
-#    %define supported_platform 1
-#%else
-#    %define supported_platform 0
-#%endif
+# Older rpm-build of centos7 has no these macros, but meson needs them.
+# define them referring to fedora35 (/usr/lib/rpm/redhat/macros)
+%if (0%{?rhel} && 0%{?rhel} <= %{min_rhel})
+    %define _vpath_srcdir .
+    %define _smp_build_ncpus `/usr/bin/getconf _NPROCESSORS_ONLN`
+
+    # https://fedoraproject.org/wiki/Changes/RemoveExcessiveLinking
+    # use "%undefine _ld_as_needed" to disable.
+    %define _ld_as_needed          1
+    %define _ld_as_needed_flags    %{?_ld_as_needed:-Wl,--as-needed}
+
+    %define _hardening_ldflags      -Wl,-z,now -specs=/usr/lib/rpm/redhat/redhat-hardened-ld
+
+    # Harden packages by default for Fedora 23+:
+    # https://fedorahosted.org/fesco/ticket/1384 (accepted on 2014-02-11)
+    # Use "%undefine _hardened_build" to disable.
+    %define _hardened_build        1
+    %define _hardened_ldflags      %{?_hardened_build:%{_hardening_ldflags}}
+
+    # Annobin plugin is not obligatory
+    #%{?_annotation_ldflags}
+
+    %define build_ldflags -Wl,-z,relro %{?_ld_as_needed_flags} %{?_ld_symbols_flags} %{?_hardened_ldflags} %{?_annotation_ldflags}
+
+    %define build_cflags %{optflags}
+    %define build_cxxflags %{optflags}
+    %define build_fflags %{optflags} %{?_fmoddir:-I%{_fmoddir}}
+    %define set_build_flags \
+            CFLAGS="${CFLAGS:-%{?build_cflags}}" ; export CFLAGS ; \
+            CXXFLAGS="${CXXFLAGS:-%{?build_cxxflags}}" ; export CXXFLAGS ; \
+            FFLAGS="${FFLAGS:-%{?build_fflags}}" ; export FFLAGS ; \
+            FCFLAGS="${FCFLAGS:-%{?build_fflags}}" ; export FCFLAGS ; \
+            LDFLAGS="${LDFLAGS:-%{?build_ldflags}}" ; export LDFLAGS ; \
+            LT_SYS_LIBRARY_PATH="${LT_SYS_LIBRARY_PATH:-%_libdir:}" ; export LT_SYS_LIBRARY_PATH ; \
+            CC="${CC:-%{__cc}}" ; export CC ; \
+            CXX="${CXX:-%{__cxx}}" ; export CXX
+%endif
+
+# find the system distribution macro in /etc/rpm/macros.dist or /usr/lib/rpm/macros.dist
+%if (0%{?fedora} && 0%{?fedora} >= %{min_fedora}) || (0%{?rhel} && 0%{?rhel} >= %{min_rhel}) || (0%{?openEuler})
+    %define supported_platform 1
+%else
+    %define supported_platform 0
+%endif
 
 # On RHEL 7 and older macro _vpath_builddir is not defined.
 %if 0%{?rhel} && 0%{?rhel} <= 7
