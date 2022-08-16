@@ -249,6 +249,12 @@
     %define tls_priority "@LIBVIRT,SYSTEM"
 %endif
 
+# openEuler lack some libraries to compile libxl,
+# If some day openEuler adds them, this can be removed.
+%if 0%{?openEuler}
+    %define with_libxl 0
+%endif
+
 
 Summary: Library providing a simple virtualization API
 Name: libvirt
