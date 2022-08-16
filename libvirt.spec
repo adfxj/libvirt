@@ -214,7 +214,7 @@
 
 Summary: Library providing a simple virtualization API
 Name: libvirt
-Version: 6.9.1.2
+Version: 6.9.1.3
 Release: 1
 License: LGPLv2+
 URL: https://libvirt.org/
@@ -1947,6 +1947,9 @@ exit 0
 
 
 %changelog
+* Tue Aug 16 2022 <wangxiandong@chinatelecom.cn>
+- cpu_map: Add Phytium FT-2000+ and Tengyun-S2500
+
 * Mon Mar 14 2022 <dengpc12@chinatelecom.cn>
 - add cpu-qos feature
 
