@@ -118,7 +118,7 @@ virSnicGetXMLDesc(virSNICUserNetworkAddressListPtr attachedDevices)
         return NULL;
     }
 
-    return drv_plugged->xmldesc(drv_plugged, attachedDevices);
+    return drv_plugged->xmldesc(attachedDevices);
 }
 
 

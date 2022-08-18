@@ -60,8 +60,7 @@ typedef int
 (*virSnicProbeCB)(struct snicDriver *drv);
 
 typedef char *
-(*virSnicGetXMLDescCB)(struct snicDriver *drv,
-                       virSNICUserNetworkAddressListPtr attachedDevices);
+(*virSnicGetXMLDescCB)(virSNICUserNetworkAddressListPtr attachedDevices);
 
 typedef int
 (*virSnicAddVdpaVfCB)(struct snicDriver *drv, const char *path, const char *bdf);

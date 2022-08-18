@@ -224,15 +224,13 @@ virSnicBF2UpdateVFStatus(virSnicPFDataPtr pfdata,
 
 
 static char *
-virSnicBF2GetXMLDesc(struct snicDriver *drv,
-                     virSNICUserNetworkAddressListPtr attachedDevices)
+virSnicBF2GetXMLDesc(virSNICUserNetworkAddressListPtr attachedDevices)
 {
     virSnicDataPtr snicData = NULL;
     int ret;
     char *desc = NULL;
     size_t i;
 
-    (void)drv;
     snicData = g_new0(virSnicData, 1);
 
     ret = virSnicBF2GetPFDevicesInfo(snicData);
