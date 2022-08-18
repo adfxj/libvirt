@@ -29,17 +29,19 @@ typedef struct _virSnicPFData virSnicPFData;
 typedef virSnicPFData *virSnicPFDataPtr;
 struct _virSnicPFData {
     uint32_t id;
+    uint32_t type;
     uint32_t domain;
     uint32_t bus;
     uint32_t slot;
     uint32_t function;
-    uint32_t type;
-    uint32_t vf_count;
-    uint32_t vf_avail;
-    virNodeDeviceDefPtr def;
+
+    size_t num_virtual_functions;
+    virPCIDeviceAddressPtr *virtual_functions;
+    bool *virtual_functions_used; /* virtual_functions_used[i] indicate virtual_functions[i] is in use */
 };
 
 void virSnicPFDataFree(virSnicPFDataPtr pfdata);
+
 
 struct snicDriver;
 typedef struct _virSnicData virSnicData;
@@ -47,9 +49,9 @@ typedef virSnicData *virSnicDataPtr;
 struct _virSnicData {
     struct snicDriver *drv;
     uint32_t  numa;
-    uint32_t  pf_num;
     uint32_t  queue_max;
     uint32_t  queue_avail;
+    size_t  num_pfs;
     virSnicPFDataPtr *pfs;
 };
 

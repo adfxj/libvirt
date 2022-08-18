@@ -40,13 +40,21 @@ static struct snicDriver *drivers[] = {
 
 static struct snicDriver *drv_plugged;
 
+
 void
 virSnicPFDataFree(virSnicPFDataPtr pfdata)
 {
+    size_t i;
+
     if (!pfdata) {
         return;
     }
-    virNodeDeviceDefFree(pfdata->def);
+
+    for (i = 0; i < pfdata->num_virtual_functions; i++) {
+        virPCIDeviceAddressFree(pfdata->virtual_functions[i]);
+    }
+    VIR_FREE(pfdata->virtual_functions);
+    VIR_FREE(pfdata->virtual_functions_used);
     VIR_FREE(pfdata);
 }
 
@@ -60,7 +68,7 @@ virSnicDataFree(virSnicDataPtr snicData)
         return;
     }
 
-    for (i = 0; i < snicData->pf_num; i++) {
+    for (i = 0; i < snicData->num_pfs; i++) {
         virSnicPFDataFree(snicData->pfs[i]);
     }
     VIR_FREE(snicData->pfs);

@@ -71,7 +71,9 @@ virSnicBF2Probe(struct snicDriver *drv)
 static char *
 virSnicBF2FormatXML(virSnicDataPtr snic)
 {
-    int i = 0;
+    size_t i = 0;
+    size_t j = 0;
+    size_t count = 0;
     g_auto(virBuffer) buf = VIR_BUFFER_INITIALIZER;
 
     if (!snic)
@@ -82,14 +84,20 @@ virSnicBF2FormatXML(virSnicDataPtr snic)
 
     virBufferAsprintf(&buf, "<queue maxCount='%u' availCount='%u' numa='%u'>\n",
                        snic->queue_max, snic->queue_avail, snic->numa);
-    for (i = 0; snic->pfs && i < snic->pf_num; i++) {
-        virSnicPFDataPtr pf = (snic->pfs)[i];
+    for (i = 0; snic->pfs && i < snic->num_pfs; i++) {
+        virSnicPFDataPtr pfdata = (snic->pfs)[i];
+        count = 0;
+        for (j = 0; j < pfdata->num_virtual_functions; j++) {
+            if (pfdata->virtual_functions_used[j]) {
+                count++;
+            }
+        }
         virBufferAsprintf(&buf, "<physical_function domain='0x%04x' "
                           "bus='0x%02x' slot='0x%02x' function='0x%d' "
-                          "type='%s' vfCount='%u' vfAvail='%u'/>\n",
-                           pf->domain, pf->bus, pf->slot, pf->function,
-                           pf->type ? "virt-blk" : "virt-net", pf->vf_count,
-                           pf->vf_avail);
+                          "type='%s' vfCount='%zu' vfAvail='%zu'/>\n",
+                           pfdata->domain, pfdata->bus, pfdata->slot, pfdata->function,
+                           pfdata->type ? "virt-blk" : "virt-net",
+                           pfdata->num_virtual_functions, count);
     }
 
     virBufferAdjustIndent(&buf, -2);
@@ -107,6 +115,7 @@ virSnicBF2GetPFDeviceInfo(virConnectPtr nodeconn,
     virNodeDevicePtr nodedev = NULL;
     virSnicPFDataPtr pfdata = NULL;
     virNodeDevCapPCIDevPtr pciDev = NULL;
+    size_t i;
 
     if (!(nodedev = virNodeDeviceLookupByName(nodeconn, device_name)))
         goto cleanup;
@@ -123,12 +132,9 @@ virSnicBF2GetPFDeviceInfo(virConnectPtr nodeconn,
         !(def->caps->data.pci_dev.flags | VIR_NODE_DEV_CAP_FLAG_PCI_VIRTUAL_FUNCTION))
         goto cleanup;
 
+    pciDev = &(def->caps->data.pci_dev);
+
     pfdata = g_new0(virSnicPFData, 1);
-    pfdata->def = def;
-    def = NULL;
-
-    pciDev = &(pfdata->def->caps->data.pci_dev);
-
     pfdata->id = 0;
     pfdata->domain = pciDev->domain;
     pfdata->bus = pciDev->bus;
@@ -138,7 +144,15 @@ virSnicBF2GetPFDeviceInfo(virConnectPtr nodeconn,
      * FIXME: Set type by checking the product id
      */
     pfdata->type = 0;
-    pfdata->vf_count = pciDev->num_virtual_functions;
+
+    pfdata->num_virtual_functions = pciDev->num_virtual_functions;
+    pfdata->virtual_functions = g_new0(virPCIDeviceAddressPtr,
+                                       pfdata->num_virtual_functions);
+    pfdata->virtual_functions_used = g_new0(bool, pfdata->num_virtual_functions);
+    for (i = 0; i < pfdata->num_virtual_functions; i++) {
+        virPCIDeviceAddressCopy(pfdata->virtual_functions[i],
+                                pciDev->virtual_functions[i]);
+    }
 
 cleanup:
     virNodeDeviceDefFree(def);
@@ -169,8 +183,8 @@ static int virSnicBF2GetPFDevicesInfo(virSnicDataPtr snicData)
     snicData->numa = 0;
     snicData->queue_max = 2048;
     snicData->queue_avail = 2040;
-    snicData->pf_num = nsnic;
-    if (snicData->pf_num) {
+    snicData->num_pfs = nsnic;
+    if (snicData->num_pfs) {
         snicData->pfs = g_new0(virSnicPFDataPtr, nsnic);
     }
 
@@ -192,24 +206,20 @@ cleanup:
 
 
 static void
-virSnicBF2CalcAvailVFDevices(virSnicPFDataPtr pfdata,
-                             virSNICUserNetworkAddressListPtr attachedDevices)
+virSnicBF2UpdateVFStatus(virSnicPFDataPtr pfdata,
+                         virSNICUserNetworkAddressListPtr attachedDevices)
 {
     size_t i;
     size_t j;
-    virNodeDevCapPCIDevPtr pciDev = &(pfdata->def->caps->data.pci_dev);
-    size_t count = 0;
 
     for (i = 0; i < attachedDevices->naddrs; i++) {
-        for (j = 0; j < pciDev->num_virtual_functions; j++) {
-            if (virPCIDeviceAddressEqual(pciDev->virtual_functions[j],
+        for (j = 0; j < pfdata->num_virtual_functions; j++) {
+            if (virPCIDeviceAddressEqual(pfdata->virtual_functions[j],
                                          &(attachedDevices->addrs[i]->vf_bdf))) {
-                count++;
+                pfdata->virtual_functions_used[j] = true;
             }
         }
     }
-
-    pfdata->vf_avail = pciDev->num_virtual_functions - count;
 }
 
 
@@ -232,8 +242,8 @@ virSnicBF2GetXMLDesc(struct snicDriver *drv,
         goto cleanup;
     }
 
-    for (i = 0; i < snicData->pf_num; i++) {
-        virSnicBF2CalcAvailVFDevices(snicData->pfs[i], attachedDevices);
+    for (i = 0; i < snicData->num_pfs; i++) {
+        virSnicBF2UpdateVFStatus(snicData->pfs[i], attachedDevices);
     }
 
     desc = virSnicBF2FormatXML(snicData);
