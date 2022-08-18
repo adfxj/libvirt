@@ -222,13 +222,11 @@ virSnicBF2UpdateVFStatus(virSnicPFDataPtr pfdata,
     }
 }
 
-
-static char *
-virSnicBF2GetXMLDesc(virSNICUserNetworkAddressListPtr attachedDevices)
+static virSnicDataPtr
+virSnicBF2GetStats(virSNICUserNetworkAddressListPtr attachedDevices)
 {
     virSnicDataPtr snicData = NULL;
     int ret;
-    char *desc = NULL;
     size_t i;
 
     snicData = g_new0(virSnicData, 1);
@@ -237,17 +235,61 @@ virSnicBF2GetXMLDesc(virSNICUserNetworkAddressListPtr attachedDevices)
     if (ret) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        _("Failed to get snic pf device info"));
-        goto cleanup;
+        virSnicDataFree(snicData);
+        return NULL;
     }
 
     for (i = 0; i < snicData->num_pfs; i++) {
         virSnicBF2UpdateVFStatus(snicData->pfs[i], attachedDevices);
     }
+    return snicData;
+}
+
+
+static char *
+virSnicBF2GetXMLDesc(virSNICUserNetworkAddressListPtr attachedDevices)
+{
+    virSnicDataPtr snicData = NULL;
+    char *desc = NULL;
+
+    snicData = virSnicBF2GetStats(attachedDevices);
+    if (!snicData) {
+        return NULL;
+    }
 
     desc = virSnicBF2FormatXML(snicData);
-cleanup:
     virSnicDataFree(snicData);
     return desc;
+}
+
+
+static virPCIDeviceAddressPtr
+virSnicBF2GetAvailNetworkVF(virSNICUserNetworkAddressListPtr attachedDevices)
+{
+    virSnicDataPtr snicData = NULL;
+    virSnicPFDataPtr pfData = NULL;
+    virPCIDeviceAddressPtr addr = NULL;
+    size_t i, j;
+
+    snicData = virSnicBF2GetStats(attachedDevices);
+    if (!snicData) {
+        return NULL;
+    }
+
+    for (i = 0; i < snicData->num_pfs; i++) {
+        pfData = snicData->pfs[i];
+        for (j = 0; j < pfData->num_virtual_functions; j++) {
+            if (!pfData->virtual_functions_used[j]) {
+                addr = g_new0(virPCIDeviceAddress, 1);
+                virPCIDeviceAddressCopy(addr,
+                                        pfData->virtual_functions[j]);
+                break;
+            }
+        }
+    }
+
+    virSnicDataFree(snicData);
+    return addr;
 }
 
 
@@ -313,6 +355,7 @@ struct snicDriver snicDriverBF2 = {
     .name = "BF2",
     .probe      =  virSnicBF2Probe,
     .xmldesc    =  virSnicBF2GetXMLDesc,
+    .getAvailNetworkVF = virSnicBF2GetAvailNetworkVF,
     .addvdpavf  =  virSnicBF2AddVdpaVf,
     .delvdpavf  =  virSnicBF2DelVdpaVf,
     .attachUserNetwork = SnicAgentAttachUserNetwork,

@@ -121,6 +121,27 @@ virSnicGetXMLDesc(virSNICUserNetworkAddressListPtr attachedDevices)
     return drv_plugged->xmldesc(attachedDevices);
 }
 
+/**
+ * virSnicGetAvailNetworkVF:
+ *
+ * Get an available network vf
+ *
+ * Returns a pointer to virPCIDeviceAddress object on success.
+ *         NULL on error
+ */
+virPCIDeviceAddressPtr
+virSnicGetAvailNetworkVF(virSNICUserNetworkAddressListPtr attachedDevices)
+{
+    if (!virSnicProbe()) {
+        return NULL;
+    }
+
+    if (!drv_plugged->getAvailNetworkVF) {
+        return NULL;
+    }
+    return drv_plugged->getAvailNetworkVF(attachedDevices);
+}
+
 
 /**
  * virSnicAddVdpaVf:
