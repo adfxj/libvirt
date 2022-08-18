@@ -158,3 +158,46 @@ virSnicDelVdpaVf(const char *path, const char *bdf)
 
     return drv_plugged->delvdpavf(drv_plugged, path, bdf);
 }
+
+
+/**
+ * virSnicAttachUserNetwork
+ *
+ * Attach a user network from DPU hardware
+ *
+ * Returns a pointer to virSNICUserNetworkAddress object describing
+ * the corresponding virtual function attached on success. NULL on error
+ */
+virSNICUserNetworkAddressPtr
+virSnicAttachUserNetwork(virSNICUserNetworkConfigPtr config)
+{
+    if (!virSnicProbe()) {
+        return NULL;
+    }
+
+    if (!drv_plugged->attachUserNetwork) {
+        return NULL;
+    }
+    return drv_plugged->attachUserNetwork(config);
+}
+
+
+/**
+ * virSnicDetachUserNetwork
+ *
+ * Detach a user network from DPU
+ *
+ * Returns 0 on success;
+ */
+int
+virSnicDetachUserNetwork(const char *port_uuid)
+{
+    if (!virSnicProbe()) {
+        return -1;
+    }
+
+    if (!drv_plugged->detachUserNetwork) {
+        return -1;
+    }
+    return drv_plugged->detachUserNetwork(port_uuid);
+}

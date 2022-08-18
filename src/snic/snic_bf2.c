@@ -307,4 +307,6 @@ struct snicDriver snicDriverBF2 = {
     .xmldesc    =  virSnicBF2GetXMLDesc,
     .addvdpavf  =  virSnicBF2AddVdpaVf,
     .delvdpavf  =  virSnicBF2DelVdpaVf,
+    .attachUserNetwork = SnicAgentAttachUserNetwork,
+    .detachUserNetwork = SnicAgentDetachUserNetwork,
 };

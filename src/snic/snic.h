@@ -68,12 +68,20 @@ typedef int
 typedef int
 (*virSnicDelVdpaVfCB)(struct snicDriver *drv, const char *path, const char *bdf);
 
+typedef virSNICUserNetworkAddressPtr
+(*virSnicAttachUserNetworkCB)(virSNICUserNetworkConfigPtr config);
+
+typedef int
+(*virSnicDetachUserNetworkCB)(const char *port_uuid);
+
 struct snicDriver {
     const char *name;
     virSnicProbeCB           probe;
     virSnicGetXMLDescCB      xmldesc;
     virSnicAddVdpaVfCB       addvdpavf;
     virSnicDelVdpaVfCB       delvdpavf;
+    virSnicAttachUserNetworkCB attachUserNetwork;
+    virSnicDetachUserNetworkCB detachUserNetwork;
 };
 
 const char*
@@ -87,3 +95,9 @@ virSnicAddVdpaVf(const char *path, const char *bdf) G_GNUC_NO_INLINE;
 
 int
 virSnicDelVdpaVf(const char *path, const char *bdf) G_GNUC_NO_INLINE;
+
+virSNICUserNetworkAddressPtr
+virSnicAttachUserNetwork(virSNICUserNetworkConfigPtr config) G_GNUC_NO_INLINE;
+
+int
+virSnicDetachUserNetwork(const char *port_uuid) G_GNUC_NO_INLINE;
