@@ -25,30 +25,6 @@
 
 #include "virpci.h"
 
-typedef struct _virSNICUserNetworkConfig virSNICUserNetworkConfig;
-typedef virSNICUserNetworkConfig *virSNICUserNetworkConfigPtr;
-struct _virSNICUserNetworkConfig {
-    char *port_uuid;
-    char *port_name;
-    char *mac;
-    uint32_t queue_num;
-    uint32_t queue_size;
-    uint32_t mtu;
-
-    size_t num_enabled_features;
-    char *enabled_features[64];
-
-    size_t num_disabled_features;
-    char *disabled_features[64];
-};
-
-
-void
-virSNICUserNetworkConfigFree(virSNICUserNetworkConfigPtr config);
-
-G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICUserNetworkConfig,
-                              virSNICUserNetworkConfigFree);
-
 
 typedef struct _virSNICUserNetworkAddress virSNICUserNetworkAddress;
 typedef virSNICUserNetworkAddress *virSNICUserNetworkAddressPtr;
@@ -78,6 +54,34 @@ struct _virSNICUserNetworkAddressList {
 
 void
 virSNICUserNetworkAddressListFree(virSNICUserNetworkAddressListPtr list);
+
+
+typedef struct _virSNICUserNetworkConfig virSNICUserNetworkConfig;
+typedef virSNICUserNetworkConfig *virSNICUserNetworkConfigPtr;
+struct _virSNICUserNetworkConfig {
+    char *port_uuid;
+    char *port_name;
+    char *mac;
+    uint32_t queue_num;
+    uint32_t queue_size;
+    uint32_t mtu;
+    uint32_t vlan_id;
+    virSNICUserNetworkAddress vf_addr;
+
+    size_t num_enabled_features;
+    char *enabled_features[64];
+
+    size_t num_disabled_features;
+    char *disabled_features[64];
+};
+
+
+void
+virSNICUserNetworkConfigFree(virSNICUserNetworkConfigPtr config);
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICUserNetworkConfig,
+                              virSNICUserNetworkConfigFree);
+
 
 typedef struct _virSNICPhysicalFunction virSNICPhysicalFunction;
 typedef virSNICPhysicalFunction *virSNICPhysicalFunctionPtr;

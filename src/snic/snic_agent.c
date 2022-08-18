@@ -191,6 +191,7 @@ SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config)
     g_autoptr(virJSONRPCResponse) resp = NULL;
     g_autoptr(virSNICUserNetworkAddress) addr = NULL;
     const char *bdf = NULL;
+    g_autofree char *bdf_str = NULL;
     size_t i = 0;
 
     feature = virJSONValueNewObject();
@@ -213,13 +214,18 @@ SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config)
         }
     }
 
+    bdf_str = virPCIDeviceAddressAsString(&(config->vf_addr.vf_bdf));
     if (virJSONValueObjectCreate(&interface,
                                  "s:port_uuid", config->port_uuid,
                                  "s:port_name", config->port_name,
                                  "s:mac", config->mac,
                                  "p:queue_num", config->queue_num,
                                  "p:queue_size", config->queue_size,
-                                 "u:mtu", config->mtu,
+                                 "p:mtu", config->mtu,
+                                 "p:vlan_id", config->vlan_id,
+                                 "u:pf_id", config->vf_addr.pf_id,
+                                 "u:vf_id", config->vf_addr.vf_id,
+                                 "s:vf_bdf", bdf_str,
                                  "a:features", &feature,
                                  NULL) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
