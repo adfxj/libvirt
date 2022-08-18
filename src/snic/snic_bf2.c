@@ -79,7 +79,7 @@ virSnicBF2FormatXML(virSnicDataPtr snic)
     if (!snic)
         return NULL;
 
-    virBufferAsprintf(&buf, "<snic type='%s'>\n", snic->drv->name);
+    virBufferAsprintf(&buf, "<snic type='%s'>\n", snicDriverBF2.name);
     virBufferAdjustIndent(&buf, 2);
 
     virBufferAsprintf(&buf, "<queue maxCount='%u' availCount='%u' numa='%u'>\n",
@@ -232,8 +232,8 @@ virSnicBF2GetXMLDesc(struct snicDriver *drv,
     char *desc = NULL;
     size_t i;
 
+    (void)drv;
     snicData = g_new0(virSnicData, 1);
-    snicData->drv = drv;
 
     ret = virSnicBF2GetPFDevicesInfo(snicData);
     if (ret) {

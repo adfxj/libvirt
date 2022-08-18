@@ -47,7 +47,6 @@ struct snicDriver;
 typedef struct _virSnicData virSnicData;
 typedef virSnicData *virSnicDataPtr;
 struct _virSnicData {
-    struct snicDriver *drv;
     uint32_t  numa;
     uint32_t  queue_max;
     uint32_t  queue_avail;
