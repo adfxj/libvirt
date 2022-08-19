@@ -37,9 +37,10 @@ static int testAttachUserNetwork(const void *opaque G_GNUC_UNUSED)
     g_autoptr(virSNICUserNetworkConfig) config = NULL;
 
     config = g_new0(virSNICUserNetworkConfig, 1);
-    config->port_uuid = g_strdup("259bbc74-8c37-4b66-a803-386f1349d0e0");
+
+    strcpy(config->port_uuid, "259bbc74-8c37-4b66-a803-386f1349d0e0");
     config->port_name = g_strdup("portnamedemo");
-    config->mac = g_strdup("00:00:00:00:00:00");
+    strcpy(config->macaddr, "00:00:00:00:00:00");
 
     config->queue_num = 2;
     config->queue_size = 256;

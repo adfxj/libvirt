@@ -41,9 +41,7 @@ virSNICUserNetworkConfigFree(virSNICUserNetworkConfigPtr config)
         return;
     }
 
-    VIR_FREE(config->port_uuid);
     VIR_FREE(config->port_name);
-    VIR_FREE(config->mac);
 
     for (i = 0; i < config->num_enabled_features; i++) {
         VIR_FREE(config->enabled_features[i]);
@@ -218,7 +216,7 @@ SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config)
     if (virJSONValueObjectCreate(&interface,
                                  "s:port_uuid", config->port_uuid,
                                  "s:port_name", config->port_name,
-                                 "s:mac", config->mac,
+                                 "s:mac", config->macaddr,
                                  "p:queue_num", config->queue_num,
                                  "p:queue_size", config->queue_size,
                                  "p:mtu", config->mtu,

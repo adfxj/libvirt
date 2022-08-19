@@ -22,8 +22,8 @@
 #pragma once
 
 #include "internal.h"
-
 #include "virpci.h"
+#include "virmacaddr.h"
 
 
 typedef struct _virSNICUserNetworkAddress virSNICUserNetworkAddress;
@@ -59,9 +59,10 @@ virSNICUserNetworkAddressListFree(virSNICUserNetworkAddressListPtr list);
 typedef struct _virSNICUserNetworkConfig virSNICUserNetworkConfig;
 typedef virSNICUserNetworkConfig *virSNICUserNetworkConfigPtr;
 struct _virSNICUserNetworkConfig {
-    char *port_uuid;
+    char port_uuid[VIR_UUID_STRING_BUFLEN];
     char *port_name;
-    char *mac;
+    char macaddr[VIR_MAC_STRING_BUFLEN];
+
     uint32_t queue_num;
     uint32_t queue_size;
     uint32_t mtu;

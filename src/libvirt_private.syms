@@ -1618,12 +1618,15 @@ virSecurityManagerVerify;
 
 # snic/snic.h
 virSnicAddVdpaVf;
+virSnicAttachUserNetwork;
 virSnicDelVdpaVf;
+virSnicGetAvailNetworkVF;
 virSnicGetXMLDesc;
 virSnicProbe;
 
 
 # snic/snic_agent.h
+virSNICUserNetworkAddressFree;
 virSNICUserNetworkAddressListFree;
 
 

@@ -30,8 +30,8 @@
 #include "qemu_security.h"
 #include "qemu_slirp.h"
 #include "qemu_block.h"
+#include "qemu_snic.h"
 #include "cpu/cpu.h"
-#include "snic/snic.h"
 #include "viralloc.h"
 #include "virlog.h"
 #include "virarch.h"
@@ -8168,6 +8168,14 @@ qemuInterfaceSnicvhuConnect(virQEMUDriverPtr driver,
                             char **chardev)
 {
     g_autoptr(virQEMUDriverConfig) cfg = virQEMUDriverGetConfig(driver);
+
+    if (qemuSnicAttachInterface(driver, net) < 0) {
+        return -1;
+    }
+
+    /*
+     * TODO: Create unix socket path
+     */
 
     switch ((virDomainChrType)net->data.snic.vhu->type) {
     case VIR_DOMAIN_CHR_TYPE_UNIX:
