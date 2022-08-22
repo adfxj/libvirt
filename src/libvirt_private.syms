@@ -1623,6 +1623,7 @@ virSnicDelVdpaVf;
 virSnicGetAvailNetworkVF;
 virSnicGetXMLDesc;
 virSnicProbe;
+virSnicVFExist;
 
 
 # snic/snic_agent.h

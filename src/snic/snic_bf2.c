@@ -295,6 +295,31 @@ virSnicBF2GetAvailNetworkVF(virSNICUserNetworkAddressListPtr attachedDevices)
 }
 
 
+static bool
+virSnicBF2VFExist(virPCIDeviceAddressPtr addr)
+{
+    g_autoptr(virSnicData) snicData = NULL;
+    virSnicPFDataPtr pfData = NULL;
+    size_t i, j;
+
+    snicData = virSnicBF2GetStats(NULL);
+    if (!snicData) {
+        return false;
+    }
+
+    for (i = 0; i < snicData->num_pfs; i++) {
+        pfData = snicData->pfs[i];
+        for (j = 0; j < pfData->num_virtual_functions; j++) {
+                if (virPCIDeviceAddressEqual(addr,
+                                             pfData->virtual_functions[j])) {
+                    return true;
+                }
+        }
+    }
+    return false;
+}
+
+
 static int
 virSnicBF2AddVdpaVf(struct snicDriver *drv, const char *path, const char *bdf)
 {
@@ -358,6 +383,7 @@ struct snicDriver snicDriverBF2 = {
     .probe      =  virSnicBF2Probe,
     .xmldesc    =  virSnicBF2GetXMLDesc,
     .getAvailNetworkVF = virSnicBF2GetAvailNetworkVF,
+    .vfExist    =  virSnicBF2VFExist,
     .addvdpavf  =  virSnicBF2AddVdpaVf,
     .delvdpavf  =  virSnicBF2DelVdpaVf,
     .attachUserNetwork = SnicAgentAttachUserNetwork,

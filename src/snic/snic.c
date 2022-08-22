@@ -144,6 +144,27 @@ virSnicGetAvailNetworkVF(virSNICUserNetworkAddressListPtr attachedDevices)
 
 
 /**
+ * virSnicVFExist:
+ *
+ * Check if Virtual Function exist.
+ *
+ * Returns true if exist
+ */
+bool
+virSnicVFExist(virPCIDeviceAddressPtr pciAddr)
+{
+    if (!virSnicProbe()) {
+        return false;
+    }
+
+    if (!drv_plugged->vfExist) {
+        return false;
+    }
+    return drv_plugged->vfExist(pciAddr);
+}
+
+
+/**
  * virSnicAddVdpaVf:
  *
  * Add virtual function with specified pci addr to dpdk-vdpa, and
