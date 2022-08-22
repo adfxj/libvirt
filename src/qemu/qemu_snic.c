@@ -20,6 +20,7 @@
 
 #include "qemu_snic.h"
 #include "virlog.h"
+#include "viralloc.h"
 #include "snic/snic.h"
 
 #define VIR_FROM_THIS VIR_FROM_QEMU
@@ -49,6 +50,17 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver,
     virSNICUserNetworkAddressListPtr attachedDevices = NULL;
     virSNICUserNetworkConfigPtr config = NULL;
     g_autoptr(virSNICUserNetworkAddress) ret = NULL;
+    char *bdfstr = NULL;
+
+    if (net->data.snic.addr) {
+        if (!virSnicVFExist(&(net->data.snic.addr->vf_bdf))) {
+            bdfstr = virPCIDeviceAddressAsString(&(net->data.snic.addr->vf_bdf));
+            VIR_WARN(_("SNIC VF '%s' not found"), bdfstr);
+            VIR_FREE(bdfstr);
+            virSNICUserNetworkAddressFree(net->data.snic.addr);
+            net->data.snic.addr = NULL;
+        }
+    }
 
     if (!net->data.snic.addr) {
         attachedDevices = virDomainObjListGetAttachedSNICDevices(driver->domains);
@@ -61,17 +73,17 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver,
         }
         net->data.snic.addr = g_new0(virSNICUserNetworkAddress, 1);
         virPCIDeviceAddressCopy(&(net->data.snic.addr->vf_bdf), addr);
+
+        bdfstr = virPCIDeviceAddressAsString(addr);
+        VIR_WARN(_("Allocate a SNIC VF '%s' not found"), bdfstr);
+        VIR_FREE(bdfstr);
+
         /*
          * FIXME: Find pf_id/vf_id by execute mst tool
          */
         net->data.snic.addr->pf_id = -1;
         net->data.snic.addr->vf_id = -1;
         virPCIDeviceAddressFree(addr);
-    } else {
-        /*
-         * FIXME: Check if the vf exist, otherwise reallocate a vf to the domain
-         */
-        ;
     }
 
     config = g_new0(virSNICUserNetworkConfig, 1);
