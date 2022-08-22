@@ -42,6 +42,28 @@ qemuSnicSetInterfaceFeature(virSNICUserNetworkConfigPtr config,
     }
 }
 
+
+static int
+qemuSnicDetachInterface(virQEMUDriverPtr driver G_GNUC_UNUSED,
+                        virDomainNetDefPtr net)
+{
+    char port_uuid[VIR_UUID_STRING_BUFLEN];
+    char macaddr[VIR_MAC_STRING_BUFLEN];
+
+    virUUIDFormat(net->data.snic.uuid, port_uuid);
+    virMacAddrFormat(&net->mac, macaddr);
+    /*
+     * FIXME: fix port_name
+     */
+    if (virSnicDetachUserNetwork(port_uuid, port_uuid, macaddr) < 0) {
+        VIR_ERROR(_("Failed to detach snic interface %s"), port_uuid);
+        return -1;
+    }
+
+    return 0;
+}
+
+
 int
 qemuSnicAttachInterface(virQEMUDriverPtr driver,
                         virDomainNetDefPtr net)
@@ -128,4 +150,24 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver,
         return -1;
     }
     return 0;
+}
+
+
+int
+qemuSnicDestroyInterface(virQEMUDriverPtr driver G_GNUC_UNUSED,
+                         virDomainNetDefPtr net)
+{
+    g_autofree char *bdfstr = NULL;
+    int ret = 0;
+
+    if (qemuSnicDetachInterface(driver, net) < 0) {
+        ret = -1;
+    }
+
+    bdfstr = virPCIDeviceAddressAsString(&(net->data.snic.addr->vf_bdf));
+    if (virSnicDelVdpaVf(net->data.snic.vhu->data.nix.path, bdfstr) < 0) {
+        VIR_ERROR(_("Failed to delete vdpa vf %s"), bdfstr);
+        ret = -1;
+    }
+    return ret;
 }

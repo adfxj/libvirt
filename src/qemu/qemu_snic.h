@@ -27,3 +27,8 @@
 int
 qemuSnicAttachInterface(virQEMUDriverPtr driver,
                         virDomainNetDefPtr net);
+
+
+int
+qemuSnicDestroyInterface(virQEMUDriverPtr driver,
+                         virDomainNetDefPtr net);
