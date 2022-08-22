@@ -212,6 +212,10 @@ virSnicBF2UpdateVFStatus(virSnicPFDataPtr pfdata,
     size_t i;
     size_t j;
 
+    if (!attachedDevices) {
+        return;
+    }
+
     for (i = 0; i < attachedDevices->naddrs; i++) {
         for (j = 0; j < pfdata->num_virtual_functions; j++) {
             if (virPCIDeviceAddressEqual(pfdata->virtual_functions[j],
