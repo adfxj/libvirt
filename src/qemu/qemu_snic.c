@@ -71,7 +71,8 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver,
     virPCIDeviceAddressPtr addr = NULL;
     virSNICUserNetworkAddressListPtr attachedDevices = NULL;
     virSNICUserNetworkConfigPtr config = NULL;
-    g_autoptr(virSNICUserNetworkAddress) ret = NULL;
+    g_autoptr(virSNICUserNetworkAddress) retAddr = NULL;
+    int ret;
     char *bdfstr = NULL;
 
     if (net->data.snic.addr) {
@@ -96,10 +97,6 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver,
         net->data.snic.addr = g_new0(virSNICUserNetworkAddress, 1);
         virPCIDeviceAddressCopy(&(net->data.snic.addr->vf_bdf), addr);
 
-        bdfstr = virPCIDeviceAddressAsString(addr);
-        VIR_WARN(_("Allocate a SNIC VF '%s' not found"), bdfstr);
-        VIR_FREE(bdfstr);
-
         /*
          * FIXME: Find pf_id/vf_id by execute mst tool
          */
@@ -110,6 +107,11 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver,
 
     config = g_new0(virSNICUserNetworkConfig, 1);
     virUUIDFormat(net->data.snic.uuid, config->port_uuid);
+
+    bdfstr = virPCIDeviceAddressAsString(&(net->data.snic.addr->vf_bdf));
+    VIR_INFO(_("Allocate SNIC VF %s for port_uuid %s"), bdfstr, config->port_uuid);
+    VIR_FREE(bdfstr);
+
     /*
      * FIXME: Generate port name
      */
@@ -144,11 +146,23 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver,
     qemuSnicSetInterfaceFeature(config, "guest_ecn", net->driver.virtio.guest.ecn);
     qemuSnicSetInterfaceFeature(config, "guest_ufo", net->driver.virtio.guest.ufo);
 
-
-    ret = virSnicAttachUserNetwork(config);
-    if (!ret) {
+    retAddr = virSnicAttachUserNetwork(config);
+    if (!retAddr) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       _("Failed to attach vf for port_uuid %s"), config->port_uuid);
         return -1;
     }
+
+    bdfstr = virPCIDeviceAddressAsString(&(net->data.snic.addr->vf_bdf));
+    ret = virSnicAddVdpaVf(net->data.snic.vhu->data.nix.path, bdfstr);
+    VIR_FREE(bdfstr);
+    if (ret < 0) {
+        if (qemuSnicDetachInterface(driver, net) < 0) {
+            VIR_WARN(_("Failed to detach vf for port_uuid %s"), config->port_uuid);
+        }
+        return -1;
+    }
+
     return 0;
 }
 

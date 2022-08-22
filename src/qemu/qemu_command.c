@@ -8173,10 +8173,6 @@ qemuInterfaceSnicvhuConnect(virQEMUDriverPtr driver,
         return -1;
     }
 
-    /*
-     * TODO: Create unix socket path
-     */
-
     switch ((virDomainChrType)net->data.snic.vhu->type) {
     case VIR_DOMAIN_CHR_TYPE_UNIX:
         if (!(*chardev = qemuBuildChrChardevStr(logManager, secManager,
