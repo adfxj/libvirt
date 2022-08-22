@@ -1620,6 +1620,7 @@ virSecurityManagerVerify;
 virSnicAddVdpaVf;
 virSnicAttachUserNetwork;
 virSnicDelVdpaVf;
+virSnicDetachUserNetwork;
 virSnicGetAvailNetworkVF;
 virSnicGetXMLDesc;
 virSnicProbe;

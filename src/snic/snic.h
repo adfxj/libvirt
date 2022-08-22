@@ -79,7 +79,9 @@ typedef virSNICUserNetworkAddressPtr
 (*virSnicAttachUserNetworkCB)(virSNICUserNetworkConfigPtr config);
 
 typedef int
-(*virSnicDetachUserNetworkCB)(const char *port_uuid);
+(*virSnicDetachUserNetworkCB)(const char *port_uuid,
+                              const char *port_name,
+                              const char *mac);
 
 struct snicDriver {
     const char *name;
@@ -115,4 +117,6 @@ virSNICUserNetworkAddressPtr
 virSnicAttachUserNetwork(virSNICUserNetworkConfigPtr config) G_GNUC_NO_INLINE;
 
 int
-virSnicDetachUserNetwork(const char *port_uuid) G_GNUC_NO_INLINE;
+virSnicDetachUserNetwork(const char *port_uuid,
+                         const char *port_name,
+                         const char *mac) G_GNUC_NO_INLINE;

@@ -125,7 +125,9 @@ SnicAgentDeinit(void);
 virSNICUserNetworkAddressPtr
 SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config);
 int
-SnicAgentDetachUserNetwork(const char *port_uuid);
+SnicAgentDetachUserNetwork(const char *port_uuid,
+                           const char *port_name,
+                           const char *mac);
 
 virSNICHardwareInfoPtr
 SnicAgentCollectHardwareVirt(void);

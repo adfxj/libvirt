@@ -276,7 +276,9 @@ SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config)
 }
 
 int
-SnicAgentDetachUserNetwork(const char *port_uuid)
+SnicAgentDetachUserNetwork(const char *port_uuid,
+                           const char *port_name,
+                           const char *mac)
 {
     const char *method = "DetachSmartNICUserNetworkVirt";
     virJSONValuePtr params = NULL;
@@ -285,6 +287,8 @@ SnicAgentDetachUserNetwork(const char *port_uuid)
     if (virJSONValueObjectCreate(&params,
                                  "s:action", method,
                                  "s:port_uuid", port_uuid,
+                                 "s:port_name", port_name,
+                                 "s:mac", mac,
                                  NULL) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        "Failed to create parameters for json-rpc method '%s'",
