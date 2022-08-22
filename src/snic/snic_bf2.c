@@ -270,7 +270,7 @@ virSnicBF2GetXMLDesc(virSNICUserNetworkAddressListPtr attachedDevices)
 static virPCIDeviceAddressPtr
 virSnicBF2GetAvailNetworkVF(virSNICUserNetworkAddressListPtr attachedDevices)
 {
-    virSnicDataPtr snicData = NULL;
+    g_autoptr(virSnicData) snicData = NULL;
     virSnicPFDataPtr pfData = NULL;
     virPCIDeviceAddressPtr addr = NULL;
     size_t i, j;
@@ -287,13 +287,11 @@ virSnicBF2GetAvailNetworkVF(virSNICUserNetworkAddressListPtr attachedDevices)
                 addr = g_new0(virPCIDeviceAddress, 1);
                 virPCIDeviceAddressCopy(addr,
                                         pfData->virtual_functions[j]);
-                break;
+                return addr;
             }
         }
     }
-
-    virSnicDataFree(snicData);
-    return addr;
+    return NULL;
 }
 
 

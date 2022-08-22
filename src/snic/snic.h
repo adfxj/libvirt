@@ -55,6 +55,7 @@ struct _virSnicData {
 };
 
 void virSnicDataFree(virSnicDataPtr snicData);
+G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSnicData, virSnicDataFree);
 
 typedef int
 (*virSnicProbeCB)(struct snicDriver *drv);
