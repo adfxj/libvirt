@@ -8170,7 +8170,7 @@ qemuInterfaceSnicvhuConnect(virQEMUDriverPtr driver,
     g_autoptr(virQEMUDriverConfig) cfg = virQEMUDriverGetConfig(driver);
     int ret = -1;
 
-    if (qemuSnicAttachInterface(driver, net) < 0) {
+    if (qemuSnicStartInterface(driver, net) < 0) {
         return -1;
     }
 

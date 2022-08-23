@@ -25,8 +25,8 @@
 #include "qemu_conf.h"
 
 int
-qemuSnicAttachInterface(virQEMUDriverPtr driver,
-                        virDomainNetDefPtr net);
+qemuSnicStartInterface(virQEMUDriverPtr driver,
+                       virDomainNetDefPtr net);
 
 
 int
