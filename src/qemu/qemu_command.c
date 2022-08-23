@@ -8168,6 +8168,7 @@ qemuInterfaceSnicvhuConnect(virQEMUDriverPtr driver,
                             char **chardev)
 {
     g_autoptr(virQEMUDriverConfig) cfg = virQEMUDriverGetConfig(driver);
+    int ret = -1;
 
     if (qemuSnicAttachInterface(driver, net) < 0) {
         return -1;
@@ -8179,7 +8180,7 @@ qemuInterfaceSnicvhuConnect(virQEMUDriverPtr driver,
                                                 cmd, cfg, def,
                                                 net->data.snic.vhu,
                                                 net->info.alias, qemuCaps, 0)))
-            return -1;
+            goto cleanup;
         break;
 
     case VIR_DOMAIN_CHR_TYPE_NULL:
@@ -8199,10 +8200,12 @@ qemuInterfaceSnicvhuConnect(virQEMUDriverPtr driver,
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        _("snic vhu type '%s' not supported"),
                        virDomainChrTypeToString(net->data.snic.vhu->type));
-        return -1;
+        goto cleanup;
     }
-
-    return 0;
+    ret = 0;
+cleanup:
+    qemuSnicDestroyInterface(driver, net);
+    return ret;
 }
 
 static int
@@ -8237,7 +8240,7 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
     virDomainNetType actualType = virDomainNetGetActualType(net);
     const virNetDevBandwidth *actualBandwidth;
     bool requireNicdev = false;
-    bool vdpavf_attached = false;
+    bool snicvf_attached = false;
     qemuSlirpPtr slirp;
     size_t i;
     g_autoptr(virJSONValue) hostnetprops = NULL;
@@ -8333,9 +8336,7 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
                                                    &net->ifname) < 0)
             goto cleanup;
 
-        if (virSnicAddVdpaVf(net->data.snic.vhu->data.nix.path, "b3:00.3") < 0)
-            goto cleanup;
-        vdpavf_attached = true;
+        snicvf_attached = true;
 
         break;
 
@@ -8533,8 +8534,8 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
         virErrorRestore(&saved_err);
     }
 
-    if (vdpavf_attached) {
-        virSnicDelVdpaVf(net->data.snic.vhu->data.nix.path, "b3:00.3");
+    if (snicvf_attached) {
+        qemuSnicDestroyInterface(driver, net);
     }
 
     for (i = 0; vhostfd && i < vhostfdSize; i++) {
