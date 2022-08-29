@@ -291,6 +291,7 @@ qemuProcessHandleMonitorEOF(qemuMonitorPtr mon,
     virQEMUDriverPtr driver = opaque;
     qemuDomainObjPrivatePtr priv;
     struct qemuProcessEvent *processEvent;
+    qemuDomainJobInfoPtr jobInfo;
 
     virObjectLock(vm);
 
@@ -300,6 +301,12 @@ qemuProcessHandleMonitorEOF(qemuMonitorPtr mon,
     if (priv->beingDestroyed) {
         VIR_DEBUG("Domain is being destroyed, EOF is expected");
         goto cleanup;
+    }
+
+    jobInfo = priv->job.current;
+
+    if (jobInfo && jobInfo->status == QEMU_DOMAIN_JOB_STATUS_UPGRADING) {
+        jobInfo->status = QEMU_DOMAIN_JOB_STATUS_FAILED;
     }
 
     if (priv->beingSwitched && qemuMonitorIsQuitting(mon)) {
