@@ -270,3 +270,9 @@ int qemuProcessDetectIOThreadPIDs(virQEMUDriverPtr driver,
                                   int asyncJob);
 
 int qemuProcessSetupIOThreads(virDomainObjPtr vm);
+
+int qemuProcessPrepareDomainStorage(virQEMUDriverPtr driver,
+                                    virDomainObjPtr vm,
+                                    qemuDomainObjPrivatePtr priv,
+                                    virQEMUDriverConfigPtr cfg,
+                                    unsigned int flags);

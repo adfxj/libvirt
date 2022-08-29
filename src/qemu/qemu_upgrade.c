@@ -268,6 +268,12 @@ qemuDomainUpgradePostSetup(virQEMUDriverPtr driver,
                            virDomainObjPtr vm,
                            qemuDomainAsyncJob asyncJob)
 {
+    size_t i;
+
+    VIR_INFO("Destroy disk secret info");
+    for (i = 0; i < vm->def->ndisks; i++)
+        qemuDomainSecretDiskDestroy(vm->def->disks[i]);
+
     VIR_INFO("Refresh vCPU info");
     if (qemuDomainRefreshVcpuInfo(driver, vm, asyncJob, true) < 0)
         return -1;
@@ -313,6 +319,7 @@ qemuDomainDoUpgrade(virQEMUDriverPtr driver,
     g_autofree int *nicindexes = NULL;
     VIR_AUTOSTRINGLIST args = NULL;
     virObjectEventPtr event = NULL;
+    g_autoptr(virQEMUDriverConfig) cfg = virQEMUDriverGetConfig(driver);
     size_t nargs = 0;
     int pid;
     int ret = -1;
@@ -345,6 +352,10 @@ qemuDomainDoUpgrade(virQEMUDriverPtr driver,
     if (qemuDomainUpgradePrepareMonitor(driver, vm,
                                         &vm->def->upgrade_conf->child_mon,
                                         priv->libDir) < 0)
+        goto endjob;
+
+    VIR_INFO("Setting up storage");
+    if (qemuProcessPrepareDomainStorage(driver, vm, priv, cfg, flags) < 0)
         goto endjob;
 
     VIR_INFO("Building command line of child process for upgrade");

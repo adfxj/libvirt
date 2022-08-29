@@ -6300,7 +6300,7 @@ qemuProcessPrepareDomainNUMAPlacement(virQEMUDriverPtr driver,
 }
 
 
-static int
+int
 qemuProcessPrepareDomainStorage(virQEMUDriverPtr driver,
                                 virDomainObjPtr vm,
                                 qemuDomainObjPrivatePtr priv,
