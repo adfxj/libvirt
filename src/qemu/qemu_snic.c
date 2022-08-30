@@ -71,7 +71,6 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver,
     virPCIDeviceAddressPtr addr = NULL;
     virSNICUserNetworkAddressListPtr attachedDevices = NULL;
     virSNICUserNetworkConfigPtr config = NULL;
-    g_autoptr(virSNICUserNetworkAddress) retAddr = NULL;
     char *bdfstr = NULL;
 
     if (net->data.snic.addr) {
@@ -145,8 +144,7 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver,
     qemuSnicSetInterfaceFeature(config, "guest_ecn", net->driver.virtio.guest.ecn);
     qemuSnicSetInterfaceFeature(config, "guest_ufo", net->driver.virtio.guest.ufo);
 
-    retAddr = virSnicAttachUserNetwork(config);
-    if (!retAddr) {
+    if (virSnicAttachUserNetwork(config) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        _("Failed to attach vf for port_uuid %s"), config->port_uuid);
         return -1;

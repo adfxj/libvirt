@@ -179,7 +179,7 @@ SnicAgentCheckError(const char *method, virJSONRPCResponsePtr resp)
 }
 
 
-virSNICUserNetworkAddressPtr
+int
 SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config)
 {
     const char *method = "AttachSmartNICUserNetworkVirt";
@@ -188,7 +188,6 @@ SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config)
     virJSONValuePtr params = NULL;
     g_autoptr(virJSONRPCResponse) resp = NULL;
     g_autoptr(virSNICUserNetworkAddress) addr = NULL;
-    const char *bdf = NULL;
     g_autofree char *bdf_str = NULL;
     size_t i = 0;
 
@@ -199,7 +198,7 @@ SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config)
                                            "on") < 0) {
             virReportError(VIR_ERR_INTERNAL_ERROR,
                            "Failed to add enabled features to feature list");
-            return NULL;
+            return -1;
         }
     }
     for (i = 0; i < config->num_disabled_features; i++) {
@@ -208,7 +207,7 @@ SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config)
                                            "off") < 0) {
             virReportError(VIR_ERR_INTERNAL_ERROR,
                            "Failed to add disabled features to feature list");
-            return NULL;
+            return -1;
         }
     }
 
@@ -221,14 +220,12 @@ SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config)
                                  "p:queue_size", config->queue_size,
                                  "p:mtu", config->mtu,
                                  "p:vlan_id", config->vlan_id,
-                                 "u:pf_id", config->vf_addr.pf_id,
-                                 "u:vf_id", config->vf_addr.vf_id,
                                  "s:vf_bdf", bdf_str,
                                  "a:features", &feature,
                                  NULL) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        "Failed to create interface parameters");
-        return NULL;
+        return -1;
     }
     feature = NULL;
 
@@ -239,40 +236,19 @@ SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config)
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        "Failed to create parameters for json-rpc method '%s'",
                        method);
-        return NULL;
+        return -1;
     }
     interface = NULL;
 
     if (SnicAgentRequest(method, params, &resp) < 0) {
-        return NULL;
+        return -1;
     }
 
     if (SnicAgentCheckError(method, resp) < 0) {
-        return NULL;
+        return -1;
     }
 
-    addr = g_new0(virSNICUserNetworkAddress, 1);
-    addr->pf_id = -1;
-    addr->vf_id = -1;
-    ignore_value(virJSONValueObjectGetNumberInt(resp->u.result,
-                                                "pf_id", &addr->pf_id));
-    ignore_value(virJSONValueObjectGetNumberInt(resp->u.result,
-                                                "vf_id", &addr->vf_id));
-    if (addr->pf_id == -1 || addr->vf_id == -1) {
-        virReportError(VIR_ERR_INTERNAL_ERROR,
-                       "pf_num and vf_num fields must be included");
-        return NULL;
-    }
-
-    bdf = virJSONValueObjectGetString(resp->u.result, "vf_bdf");
-    if (virPCIDeviceAddressParse((char *)bdf, &addr->vf_bdf) < 0) {
-        virReportError(VIR_ERR_INTERNAL_ERROR,
-                       "Failed to parse PCI config address '%s' "
-                       "for snic user network", bdf);
-        return NULL;
-    }
-
-    return  g_steal_pointer(&addr);
+    return 0;
 }
 
 int

@@ -122,7 +122,7 @@ SnicAgentInit(const char *ip, uint16_t port);
 void
 SnicAgentDeinit(void);
 
-virSNICUserNetworkAddressPtr
+int
 SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config);
 int
 SnicAgentDetachUserNetwork(const char *port_uuid,

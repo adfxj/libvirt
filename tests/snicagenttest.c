@@ -33,7 +33,6 @@ VIR_LOG_INIT("tests.snicagenttest");
 
 static int testAttachUserNetwork(const void *opaque G_GNUC_UNUSED)
 {
-    g_autoptr(virSNICUserNetworkAddress) addr = NULL;
     g_autoptr(virSNICUserNetworkConfig) config = NULL;
 
     config = g_new0(virSNICUserNetworkConfig, 1);
@@ -54,17 +53,11 @@ static int testAttachUserNetwork(const void *opaque G_GNUC_UNUSED)
     config->disabled_features[0] = g_strdup("tso4");
     config->disabled_features[1] = g_strdup("tso6");
 
-    addr = SnicAgentAttachUserNetwork(config);
-    if (!addr) {
+    if (SnicAgentAttachUserNetwork(config) < 0) {
         VIR_DEBUG("SnicAgentAttachUserNetwork got no reply");
         return -1;
     }
 
-    VIR_DEBUG("SnicAgentAttachUserNetwork got reply: pf_index %d "
-             "vf_index %d vf_bdf %4d.%2d.%2d.%2d",
-             addr->pf_id, addr->vf_id,
-             addr->vf_bdf.domain, addr->vf_bdf.bus,
-             addr->vf_bdf.slot, addr->vf_bdf.function);
     return 0;
 }
 

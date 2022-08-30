@@ -215,18 +215,17 @@ virSnicDelVdpaVf(const char *path, const char *bdf)
  *
  * Attach a user network from DPU hardware
  *
- * Returns a pointer to virSNICUserNetworkAddress object describing
- * the corresponding virtual function attached on success. NULL on error
+ * Returns 0 on success. -1 on error
  */
-virSNICUserNetworkAddressPtr
+int
 virSnicAttachUserNetwork(virSNICUserNetworkConfigPtr config)
 {
     if (!virSnicProbe()) {
-        return NULL;
+        return -1;
     }
 
     if (!drv_plugged->attachUserNetwork) {
-        return NULL;
+        return -1;
     }
     return drv_plugged->attachUserNetwork(config);
 }
