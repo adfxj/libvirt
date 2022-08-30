@@ -26,30 +26,11 @@
 #include "virmacaddr.h"
 
 
-typedef struct _virSNICUserNetworkAddress virSNICUserNetworkAddress;
-typedef virSNICUserNetworkAddress *virSNICUserNetworkAddressPtr;
-struct _virSNICUserNetworkAddress {
-    int pf_id;
-    int vf_id;
-    virPCIDeviceAddress vf_bdf;
-};
-
-virSNICUserNetworkAddressPtr
-virSNICUserNetworkAddressCopy(virSNICUserNetworkAddressPtr dst,
-                              virSNICUserNetworkAddressPtr src);
-
-void
-virSNICUserNetworkAddressFree(virSNICUserNetworkAddressPtr addr);
-
-G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICUserNetworkAddress,
-                              virSNICUserNetworkAddressFree);
-
-
 typedef struct _virSNICUserNetworkAddressList virSNICUserNetworkAddressList;
 typedef virSNICUserNetworkAddressList *virSNICUserNetworkAddressListPtr;
 struct _virSNICUserNetworkAddressList {
     size_t naddrs;
-    virSNICUserNetworkAddressPtr *addrs;
+    virPCIDeviceAddressPtr *addrs;
 };
 
 void
@@ -67,7 +48,7 @@ struct _virSNICUserNetworkConfig {
     uint32_t queue_size;
     uint32_t mtu;
     uint32_t vlan_id;
-    virSNICUserNetworkAddress vf_addr;
+    virPCIDeviceAddress vf_addr;
 
     size_t num_enabled_features;
     char *enabled_features[64];

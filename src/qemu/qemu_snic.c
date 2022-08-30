@@ -68,45 +68,35 @@ static int
 qemuSnicAttachInterface(virQEMUDriverPtr driver,
                         virDomainNetDefPtr net)
 {
-    virPCIDeviceAddressPtr addr = NULL;
     virSNICUserNetworkAddressListPtr attachedDevices = NULL;
     virSNICUserNetworkConfigPtr config = NULL;
     char *bdfstr = NULL;
 
-    if (net->data.snic.addr) {
-        if (!virSnicVFExist(&(net->data.snic.addr->vf_bdf))) {
-            bdfstr = virPCIDeviceAddressAsString(&(net->data.snic.addr->vf_bdf));
+    if (net->data.snic.vf_addr) {
+        if (!virSnicVFExist(net->data.snic.vf_addr)) {
+            bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
             VIR_WARN(_("SNIC VF '%s' not found"), bdfstr);
             VIR_FREE(bdfstr);
-            virSNICUserNetworkAddressFree(net->data.snic.addr);
-            net->data.snic.addr = NULL;
+            virPCIDeviceAddressFree(net->data.snic.vf_addr);
+            net->data.snic.vf_addr = NULL;
         }
     }
 
-    if (!net->data.snic.addr) {
+    if (!net->data.snic.vf_addr) {
         attachedDevices = virDomainObjListGetAttachedSNICDevices(driver->domains);
-        addr = virSnicGetAvailNetworkVF(attachedDevices);
+        net->data.snic.vf_addr = virSnicGetAvailNetworkVF(attachedDevices);
         virSNICUserNetworkAddressListFree(attachedDevices);
-        if (!addr) {
+        if (!net->data.snic.vf_addr) {
             virReportError(VIR_ERR_INTERNAL_ERROR,
                                    _("No available SNIC VF found"));
             return -1;
         }
-        net->data.snic.addr = g_new0(virSNICUserNetworkAddress, 1);
-        virPCIDeviceAddressCopy(&(net->data.snic.addr->vf_bdf), addr);
-
-        /*
-         * FIXME: Find pf_id/vf_id by execute mst tool
-         */
-        net->data.snic.addr->pf_id = -1;
-        net->data.snic.addr->vf_id = -1;
-        virPCIDeviceAddressFree(addr);
     }
 
     config = g_new0(virSNICUserNetworkConfig, 1);
     virUUIDFormat(net->data.snic.uuid, config->port_uuid);
 
-    bdfstr = virPCIDeviceAddressAsString(&(net->data.snic.addr->vf_bdf));
+    bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
     VIR_INFO(_("Allocate SNIC VF %s for port_uuid %s"), bdfstr, config->port_uuid);
     VIR_FREE(bdfstr);
 
@@ -125,10 +115,7 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver,
         config->vlan_id = net->vlan.tag[0];
     }
 
-    config->vf_addr.pf_id = net->data.snic.addr->pf_id;
-    config->vf_addr.vf_id = net->data.snic.addr->vf_id;
-    virPCIDeviceAddressCopy(&(config->vf_addr.vf_bdf), &(net->data.snic.addr->vf_bdf));
-
+    virPCIDeviceAddressCopy(&(config->vf_addr), net->data.snic.vf_addr);
 
     qemuSnicSetInterfaceFeature(config, "csum", net->driver.virtio.host.csum);
     qemuSnicSetInterfaceFeature(config, "gso", net->driver.virtio.host.gso);
@@ -164,7 +151,7 @@ qemuSnicStartInterface(virQEMUDriverPtr driver,
         return -1;
     }
 
-    bdfstr = virPCIDeviceAddressAsString(&(net->data.snic.addr->vf_bdf));
+    bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
     ret = virSnicAddVdpaVf(net->data.snic.vhu->data.nix.path, bdfstr);
     if (ret < 0) {
         char port_uuid[VIR_UUID_STRING_BUFLEN];
@@ -190,7 +177,7 @@ qemuSnicDestroyInterface(virQEMUDriverPtr driver G_GNUC_UNUSED,
         ret = -1;
     }
 
-    bdfstr = virPCIDeviceAddressAsString(&(net->data.snic.addr->vf_bdf));
+    bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
     if (virSnicDelVdpaVf(net->data.snic.vhu->data.nix.path, bdfstr) < 0) {
         VIR_ERROR(_("Failed to delete vdpa vf %s"), bdfstr);
         ret = -1;

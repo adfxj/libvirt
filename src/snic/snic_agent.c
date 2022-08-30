@@ -53,23 +53,6 @@ virSNICUserNetworkConfigFree(virSNICUserNetworkConfigPtr config)
     VIR_FREE(config);
 }
 
-virSNICUserNetworkAddressPtr
-virSNICUserNetworkAddressCopy(virSNICUserNetworkAddressPtr dst,
-                              virSNICUserNetworkAddressPtr src)
-{
-    if (dst && src) {
-        *dst = *src;
-    }
-    return dst;
-}
-
-
-void
-virSNICUserNetworkAddressFree(virSNICUserNetworkAddressPtr addr)
-{
-    VIR_FREE(addr);
-}
-
 
 void
 virSNICUserNetworkAddressListFree(virSNICUserNetworkAddressListPtr list)
@@ -81,7 +64,7 @@ virSNICUserNetworkAddressListFree(virSNICUserNetworkAddressListPtr list)
     }
 
     for (i = 0; i < list->naddrs; i++) {
-        virSNICUserNetworkAddressFree(list->addrs[i]);
+        virPCIDeviceAddressFree(list->addrs[i]);
     }
 
     VIR_FREE(list->addrs);
@@ -187,7 +170,6 @@ SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config)
     g_autoptr(virJSONValue) interface = NULL;
     virJSONValuePtr params = NULL;
     g_autoptr(virJSONRPCResponse) resp = NULL;
-    g_autoptr(virSNICUserNetworkAddress) addr = NULL;
     g_autofree char *bdf_str = NULL;
     size_t i = 0;
 
@@ -211,7 +193,7 @@ SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config)
         }
     }
 
-    bdf_str = virPCIDeviceAddressAsString(&(config->vf_addr.vf_bdf));
+    bdf_str = virPCIDeviceAddressAsString(&(config->vf_addr));
     if (virJSONValueObjectCreate(&interface,
                                  "s:port_uuid", config->port_uuid,
                                  "s:port_name", config->port_name,

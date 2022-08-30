@@ -2554,7 +2554,8 @@ virDomainNetDefFree(virDomainNetDefPtr def)
     case VIR_DOMAIN_NET_TYPE_SNIC:
         virObjectUnref(def->data.snic.vhu);
         def->data.snic.vhu = NULL;
-        virSNICUserNetworkAddressFree(def->data.snic.addr);
+        virPCIDeviceAddressFree(def->data.snic.vf_addr);
+        def->data.snic.vf_addr = NULL;
         break;
 
     case VIR_DOMAIN_NET_TYPE_ETHERNET:
@@ -27515,16 +27516,14 @@ virDomainNetDefFormat(virBufferPtr buf,
 
                 virUUIDFormat(def->data.snic.uuid, uuidstr);
                 virBufferAsprintf(buf, "<uuid>%s</uuid>\n", uuidstr);
-                if (def->data.snic.addr) {
-                    virBufferAsprintf(buf, "<virtual_function id='%d' pf_id='%d'>",
-                                           def->data.snic.addr->vf_id,
-                                           def->data.snic.addr->pf_id);
+                if (def->data.snic.vf_addr) {
+                    virBufferAsprintf(buf, "<virtual_function>");
                     virBufferAsprintf(buf, "<address type='pci' domain='0x%04x' bus='0x%02x' "
                                            "slot='0x%02x' function='0x%d'/>",
-                                           def->data.snic.addr->vf_bdf.domain,
-                                           def->data.snic.addr->vf_bdf.bus,
-                                           def->data.snic.addr->vf_bdf.slot,
-                                           def->data.snic.addr->vf_bdf.function);
+                                           def->data.snic.vf_addr->domain,
+                                           def->data.snic.vf_addr->bus,
+                                           def->data.snic.vf_addr->slot,
+                                           def->data.snic.vf_addr->function);
                     virBufferAsprintf(buf, "</virtual_function>");
                 }
             }

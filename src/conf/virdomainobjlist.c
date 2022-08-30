@@ -803,8 +803,8 @@ virDomainObjListFindAttachedSNICDevices(void *payload,
         if (net->type != VIR_DOMAIN_NET_TYPE_SNIC) {
             continue;
         }
-        virSNICUserNetworkAddressCopy(list->addrs[list->naddrs],
-                                      net->data.snic.addr);
+        virPCIDeviceAddressCopy(list->addrs[list->naddrs],
+                                net->data.snic.vf_addr);
         list->naddrs++;
     }
     virObjectUnlock(obj);
@@ -843,7 +843,7 @@ virDomainObjListGetAttachedSNICDevices(virDomainObjListPtr doms)
     virObjectRWLockRead(doms);
     virHashForEach(doms->objs, virDomainObjListGetAttachedSNICDeviceCount, &count);
     list = g_new0(virSNICUserNetworkAddressList, 1);
-    list->addrs = g_new0(virSNICUserNetworkAddressPtr, count);
+    list->addrs = g_new0(virPCIDeviceAddressPtr, count);
     virHashForEach(doms->objs, virDomainObjListFindAttachedSNICDevices, list);
     virObjectRWUnlock(doms);
 

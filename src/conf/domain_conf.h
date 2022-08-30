@@ -1082,7 +1082,7 @@ struct _virDomainNetDef {
         struct {
             unsigned char uuid[VIR_UUID_BUFLEN];
             virDomainChrSourceDefPtr vhu;
-            virSNICUserNetworkAddressPtr addr;
+            virPCIDeviceAddressPtr vf_addr;
         } snic;
     } data;
     /* virtPortProfile is used by network/bridge/direct/hostdev */
