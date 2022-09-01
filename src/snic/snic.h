@@ -60,6 +60,9 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSnicData, virSnicDataFree);
 typedef int
 (*virSnicProbeCB)(struct snicDriver *drv);
 
+typedef int
+(*virSnicInitializeCB)(void);
+
 typedef char *
 (*virSnicGetXMLDescCB)(virSNICUserNetworkAddressListPtr attachedDevices);
 
@@ -86,6 +89,7 @@ typedef int
 struct snicDriver {
     const char *name;
     virSnicProbeCB           probe;
+    virSnicInitializeCB     initialize;
     virSnicGetXMLDescCB      xmldesc;
     virSnicGetAvailNetworkVFCB  getAvailNetworkVF;
     virSnicVFExistCB            vfExist;
@@ -97,6 +101,9 @@ struct snicDriver {
 
 const char*
 virSnicProbe(void) G_GNUC_NO_INLINE;
+
+int
+virSnicInitialize(void) G_GNUC_NO_INLINE;
 
 char*
 virSnicGetXMLDesc(virSNICUserNetworkAddressListPtr attachedDevices) G_GNUC_NO_INLINE;

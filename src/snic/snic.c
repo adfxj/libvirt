@@ -104,6 +104,19 @@ virSnicProbe(void)
 }
 
 
+int
+virSnicInitialize(void)
+{
+    if (!virSnicProbe()) {
+        return -1;
+    }
+
+    if (!drv_plugged->initialize) {
+        return 0;
+    }
+    return drv_plugged->initialize();
+}
+
 /**
  * virSnicGetXMLDesc:
  *
