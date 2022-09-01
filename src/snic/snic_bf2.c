@@ -321,6 +321,9 @@ virSnicBF2GetAvailNetworkVF(virSNICUserNetworkAddressListPtr attachedDevices)
 
     for (i = 0; i < snicData->num_pfs; i++) {
         pfData = snicData->pfs[i];
+        if (pfData->type != SNIC_DEVICE_TYPE_NET) {
+            continue;
+        }
         for (j = 0; j < pfData->num_virtual_functions; j++) {
             if (!pfData->virtual_functions_used[j]) {
                 addr = g_new0(virPCIDeviceAddress, 1);
