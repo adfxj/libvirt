@@ -80,7 +80,6 @@
 #include "virxml.h"
 #include "cpu/cpu.h"
 #include "snic/snic.h"
-#include "snic/snic_conf.h"
 #include "virsysinfo.h"
 #include "domain_nwfilter.h"
 #include "virhook.h"
@@ -669,8 +668,9 @@ qemuStateInitialize(bool privileged,
     if (virQEMUDriverConfigLoadFile(cfg, driverConf, privileged) < 0)
         goto error;
 
-    if (virSnicConfigLoadFile() < 0)
-        goto error;
+    if (virSnicProbe() && virSnicInitialize() < 0)
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       _("Failed to initialize snic env"));
 
     if (virQEMUDriverConfigValidate(cfg) < 0)
         goto error;
