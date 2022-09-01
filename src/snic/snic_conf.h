@@ -44,8 +44,8 @@ typedef struct _virSnicDeviceType virSnicDeviceType;
 typedef virSnicDeviceType *virSnicDeviceTypePtr;
 struct _virSnicDeviceType {
     uint32_t                 pf_num;
+    char                    **pf_device_names;
     uint32_t                 vf_num_per_pf;
-    virPCIDeviceAddressPtr   pf_bdfs;
 };
 
 

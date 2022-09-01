@@ -84,6 +84,20 @@ virSnicDeviceTypePtr virSnicGetDeviceType(virSnicDeviceTyper type)
     return ret;
 }
 
+static void virSnicDeviceTypeFree(virSnicDeviceTypePtr obj)
+{
+    size_t i;
+
+    if (!obj) {
+        return;
+    }
+
+    for (i = 0; obj->pf_device_names[i]; i++) {
+        VIR_FREE(obj->pf_device_names[i]);
+    }
+    VIR_FREE(obj->pf_device_names);
+}
+
 /**
  * virSnicConfDispose:
  * destructor to release memory
@@ -94,51 +108,12 @@ void virSnicConfDispose(void)
         VIR_FREE(snic_conf.rpc_server.ip);
     }
 
-    if (!snic_conf.net.pf_bdfs) {
-        VIR_FREE(snic_conf.net.pf_bdfs);
-    }
-
-    if (!snic_conf.blk.pf_bdfs) {
-        VIR_FREE(snic_conf.blk.pf_bdfs);
-    }
+    virSnicDeviceTypeFree(&snic_conf.net);
+    virSnicDeviceTypeFree(&snic_conf.blk);
 
     memset(&snic_conf, 0, sizeof(snic_conf));
 }
 
-/**
- * virQEMUDriverSincConfigLoadPFAddress:
- * @conf: content of snic conf file
- * @pf_bdfs_name: key string of pf
- * @snic_device_type: pointer of snic device type to be updated
- * get a snic device type info; allocated memory will be freed in virSnicConfDispose
- *
- * Returns -1 in case of error, 0 in case of success.
- */
-static int
-virQEMUDriverSincConfigLoadPFAddress(virConfPtr conf,
-                                     const char* pf_bdfs_name,
-                                     virSnicDeviceTypePtr snic_device_type)
-{
-    VIR_AUTOSTRINGLIST pf_addresses = NULL;
-    size_t i;
-
-    if (virConfGetValueStringList(conf, pf_bdfs_name, false, &pf_addresses) < 0)
-        return -1;
-
-    if (pf_addresses) {
-        snic_device_type->pf_num = virStringListLength((const char *const *)pf_addresses);
-        if (pf_addresses[0])
-            snic_device_type->pf_bdfs = g_new0(virPCIDeviceAddress, snic_device_type->pf_num);
-
-        for (i = 0; i < snic_device_type->pf_num; i++) {
-            if (virPCIDeviceAddressParse(pf_addresses[i], &(snic_device_type->pf_bdfs[i])) < 0) {
-                return -1;
-            }
-
-        }
-    }
-    return 0;
-}
 
 /**
  * virSnicConfigLoadFile:
@@ -174,7 +149,7 @@ int virSnicConfigLoadFile(void)
     if (virConfGetValueUInt(conf, "virt_net_pf_num", &snic_conf.net.pf_num) < 0)
         return -1;
 
-    if (virQEMUDriverSincConfigLoadPFAddress(conf, "virt_net_pf_bdfs", &snic_conf.net) < 0)
+    if (virConfGetValueStringList(conf, "virt_net_pf_bdfs", false, &snic_conf.net.pf_device_names) < 0)
         return -1;
 
     if (virConfGetValueUInt(conf, "virt_net_vf_num_per_pf", &snic_conf.net.vf_num_per_pf) < 0)
@@ -184,7 +159,8 @@ int virSnicConfigLoadFile(void)
     if (virConfGetValueUInt(conf, "virt_blk_pf_num", &snic_conf.blk.pf_num) < 0)
         return -1;
 
-    if (virQEMUDriverSincConfigLoadPFAddress(conf, "virt_blk_pf_bdfs", &snic_conf.blk) < 0)
+
+    if (virConfGetValueStringList(conf, "virt_blk_pf_bdfs", false, &snic_conf.blk.pf_device_names) < 0)
         return -1;
 
     if (virConfGetValueUInt(conf, "virt_blk_vf_num_per_pf", &snic_conf.blk.vf_num_per_pf) < 0)
