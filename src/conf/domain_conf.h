@@ -994,6 +994,18 @@ struct _virDomainActualNetDef {
     unsigned int class_id; /* class ID for bandwidth 'floor' */
 };
 
+/* snic virtual_funciton status */
+typedef enum {
+    VIR_SNIC_VF_STATE_NONE = 0,    /* Default virtual_funciton state */
+    VIR_SNIC_VF_STATE_ALLOCATED,   /* vf is allocated by libvirt */
+    VIR_SNIC_VF_STATE_PROVISIONED, /* vf is provisioned in dpu side */
+    VIR_SNIC_VF_STATE_CONNECTED,   /* vf is connected to dpu side */
+
+    VIR_SNIC_VF_STATE_LAST
+} virSNICVirtualFuncitonState;
+
+VIR_ENUM_DECL(virSNICVirtualFuncitonState);
+
 /* Stores the virtual network interface configuration */
 struct _virDomainNetDef {
     virDomainNetType type;
@@ -1083,6 +1095,7 @@ struct _virDomainNetDef {
             unsigned char uuid[VIR_UUID_BUFLEN];
             virDomainChrSourceDefPtr vhu;
             virPCIDeviceAddressPtr vf_addr;
+            virSNICVirtualFuncitonState state;
         } snic;
     } data;
     /* virtPortProfile is used by network/bridge/direct/hostdev */
@@ -3921,6 +3934,12 @@ int
 virDomainNetResolveActualType(virDomainNetDefPtr iface)
     ATTRIBUTE_NONNULL(1);
 
+void
+virDomainNetSetSnicVFState(virDomainNetDefPtr net,
+                           virSNICVirtualFuncitonState state);
+
+virSNICVirtualFuncitonState
+virDomainNetGetSnicVFState(virDomainNetDefPtr net);
 
 int virDomainDiskTranslateSourcePool(virDomainDiskDefPtr def);
 

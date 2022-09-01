@@ -1366,6 +1366,14 @@ VIR_ENUM_IMPL(virDomainCPUPriority,
               "high",
 );
 
+VIR_ENUM_IMPL(virSNICVirtualFuncitonState,
+              VIR_SNIC_VF_STATE_LAST,
+              "none",
+              "allocated",
+              "provisioned",
+              "connected",
+);
+
 static virClassPtr virDomainObjClass;
 static virClassPtr virDomainXMLOptionClass;
 static void virDomainObjDispose(void *obj);
@@ -27517,7 +27525,8 @@ virDomainNetDefFormat(virBufferPtr buf,
                 virUUIDFormat(def->data.snic.uuid, uuidstr);
                 virBufferAsprintf(buf, "<uuid>%s</uuid>\n", uuidstr);
                 if (def->data.snic.vf_addr) {
-                    virBufferAsprintf(buf, "<virtual_function>");
+                    virBufferAsprintf(buf, "<virtual_function state='%s'>",
+                        virSNICVirtualFuncitonStateTypeToString(virDomainNetGetSnicVFState(def)));
                     virBufferAsprintf(buf, "<address type='pci' domain='0x%04x' bus='0x%02x' "
                                            "slot='0x%02x' function='0x%d'/>",
                                            def->data.snic.vf_addr->domain,
@@ -31855,7 +31864,6 @@ virDomainNetGetActualPortOptionsIsolated(const virDomainNetDef *iface)
     return iface->isolatedPort;
 }
 
-
 bool
 virDomainNetGetActualTrustGuestRxFilters(const virDomainNetDef *iface)
 {
@@ -31900,6 +31908,19 @@ virDomainNetSetModelString(virDomainNetDefPtr net,
 
     net->modelstr = g_strdup(model);
     return 0;
+}
+
+void
+virDomainNetSetSnicVFState(virDomainNetDefPtr net,
+                           virSNICVirtualFuncitonState state)
+{
+    net->data.snic.state = state;
+}
+
+virSNICVirtualFuncitonState
+virDomainNetGetSnicVFState(virDomainNetDefPtr net)
+{
+    return net->data.snic.state;
 }
 
 bool
