@@ -63,6 +63,9 @@ typedef int
 typedef int
 (*virSnicInitializeCB)(void);
 
+typedef int
+(*virSnicCleanupCB)(void);
+
 typedef char *
 (*virSnicGetXMLDescCB)(virSNICUserNetworkAddressListPtr attachedDevices);
 
@@ -90,6 +93,7 @@ struct snicDriver {
     const char *name;
     virSnicProbeCB           probe;
     virSnicInitializeCB     initialize;
+    virSnicCleanupCB        cleanup;
     virSnicGetXMLDescCB      xmldesc;
     virSnicGetAvailNetworkVFCB  getAvailNetworkVF;
     virSnicVFExistCB            vfExist;
@@ -104,6 +108,9 @@ virSnicProbe(void) G_GNUC_NO_INLINE;
 
 int
 virSnicInitialize(void) G_GNUC_NO_INLINE;
+
+int
+virSnicCleanup(void) G_GNUC_NO_INLINE;
 
 char*
 virSnicGetXMLDesc(virSNICUserNetworkAddressListPtr attachedDevices) G_GNUC_NO_INLINE;

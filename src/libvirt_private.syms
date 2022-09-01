@@ -1619,6 +1619,7 @@ virSecurityManagerVerify;
 # snic/snic.h
 virSnicAddVdpaVf;
 virSnicAttachUserNetwork;
+virSnicCleanup;
 virSnicDelVdpaVf;
 virSnicDetachUserNetwork;
 virSnicGetAvailNetworkVF;
