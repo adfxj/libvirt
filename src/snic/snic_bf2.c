@@ -24,6 +24,7 @@
 #include "virfile.h"
 #include "snic.h"
 #include "snic_bf2.h"
+#include "snic_conf.h"
 #include "virstring.h"
 #include "virlog.h"
 #include "vircommand.h"
@@ -67,6 +68,22 @@ virSnicBF2Probe(struct snicDriver *drv)
 
     return 0;
 }
+
+
+static int
+virSnicBF2Initialize(void)
+{
+    virSnicRPCServerInfoPtr rpcServer;
+
+    if (virSnicConfigLoadFile() < 0) {
+        return -1;
+    }
+
+    rpcServer = virSnicGetRPCServerInfo();
+    SnicAgentInit(rpcServer->ip, (uint16_t)rpcServer->port);
+    return 0;
+}
+
 
 static char *
 virSnicBF2FormatXML(virSnicDataPtr snic)
@@ -381,6 +398,7 @@ virSnicBF2DelVdpaVf(struct snicDriver *drv, const char *path, const char *bdf)
 struct snicDriver snicDriverBF2 = {
     .name = "BF2",
     .probe      =  virSnicBF2Probe,
+    .initialize =  virSnicBF2Initialize,
     .xmldesc    =  virSnicBF2GetXMLDesc,
     .getAvailNetworkVF = virSnicBF2GetAvailNetworkVF,
     .vfExist    =  virSnicBF2VFExist,
