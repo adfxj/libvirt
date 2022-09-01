@@ -189,45 +189,58 @@ cleanup:
 }
 
 
-static int virSnicBF2GetPFDevicesInfo(virSnicDataPtr snicData)
+static int virSnicBF2GetPFDevicesInfoByType(virConnectPtr nodeconn,
+                                            virSnicDataPtr snicData,
+                                            virSnicDeviceTypePtr devconf,
+                                            virSnicDeviceTyper type)
 {
     size_t i;
-    size_t nsnic = 0;
-    /* device name Format: pci_0000_00_00_0 */
-    const char **snics = NULL;
-    virConnectPtr nodeconn = NULL;
     virSnicPFDataPtr pfdata = NULL;
-    int ret = -1;
 
-    /*
-     * TODO Load snic configuration to get:
-     *      1. managed PF device names with the format conform to
-     *         the name output by virsh nodedev-list
-     *      2. load the max_queue_num supported by snic
-     *      3. the numa conf ?
-     */
+    for (i = 0; i < devconf->pf_num; i++) {
+        pfdata = virSnicBF2GetPFDeviceInfo(nodeconn,
+                                           devconf->pf_device_names[i]);
+        if (!pfdata) {
+            VIR_WARN("Failed to get information of SNIC PF %s",
+                     devconf->pf_device_names[i]);
+            continue;
+        }
+        pfdata->type = type;
+        snicData->pfs[snicData->num_pfs++] = pfdata;
+    }
+    return 0;
+}
+
+
+static int virSnicBF2GetPFDevicesInfo(virSnicDataPtr snicData)
+{
+    size_t total_pfs;
+    virConnectPtr nodeconn = NULL;
+    virSnicDeviceTypePtr netconf;
+    virSnicDeviceTypePtr blkconf;
+
+    netconf = virSnicGetDeviceType(SNIC_DEVICE_TYPE_NET);
+    blkconf = virSnicGetDeviceType(SNIC_DEVICE_TYPE_BLK);
+
     snicData->numa = 0;
     snicData->queue_max = 2048;
     snicData->queue_avail = 2040;
-    snicData->num_pfs = nsnic;
+    total_pfs = netconf->pf_num + blkconf->pf_num;
     if (snicData->num_pfs) {
-        snicData->pfs = g_new0(virSnicPFDataPtr, nsnic);
+        snicData->pfs = g_new0(virSnicPFDataPtr, total_pfs);
     }
 
-    if (!(nodeconn = virGetConnectNodeDev()))
-        goto cleanup;
-
-    for (i = 0; i < nsnic; i++) {
-        pfdata = virSnicBF2GetPFDeviceInfo(nodeconn, snics[i]);
-        if (!pfdata) {
-            goto cleanup;
-        }
-        snicData->pfs[i] = pfdata;
+    if (!(nodeconn = virGetConnectNodeDev())) {
+        return -1;
     }
-    ret = 0;
-cleanup:
+
+    snicData->num_pfs = 0;
+    virSnicBF2GetPFDevicesInfoByType(nodeconn, snicData,
+                                     netconf, SNIC_DEVICE_TYPE_NET);
+    virSnicBF2GetPFDevicesInfoByType(nodeconn, snicData,
+                                     blkconf, SNIC_DEVICE_TYPE_BLK);
     virObjectUnref(nodeconn);
-    return ret;
+    return 0;
 }
 
 
