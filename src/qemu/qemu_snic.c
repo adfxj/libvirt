@@ -22,6 +22,7 @@
 #include "virlog.h"
 #include "viralloc.h"
 #include "snic/snic.h"
+#include "conf/domain_conf.h"
 
 #define VIR_FROM_THIS VIR_FROM_QEMU
 
@@ -63,14 +64,37 @@ qemuSnicDetachInterface(virQEMUDriverPtr driver G_GNUC_UNUSED,
     return 0;
 }
 
+static int
+qemuSnicAllocatNetworkVF(virQEMUDriverPtr driver,
+                         virDomainNetDefPtr net)
+{
+    virSNICUserNetworkAddressListPtr attachedDevices = NULL;
+
+    if (!virDomainNetGetSnicVFState(net)) {
+        attachedDevices = virDomainObjListGetAttachedSNICDevices(driver->domains);
+        net->data.snic.vf_addr = virSnicGetAvailNetworkVF(attachedDevices);
+        virSNICUserNetworkAddressListFree(attachedDevices);
+        virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_ALLOCATED);
+    }
+
+    if (!net->data.snic.vf_addr)
+        return -1;
+
+    return 0;
+}
 
 static int
 qemuSnicAttachInterface(virQEMUDriverPtr driver,
                         virDomainNetDefPtr net)
 {
-    virSNICUserNetworkAddressListPtr attachedDevices = NULL;
     virSNICUserNetworkConfigPtr config = NULL;
     char *bdfstr = NULL;
+
+    if (qemuSnicAllocatNetworkVF(driver, net) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       _("No available SNIC VF found"));
+        return -1;
+    }
 
     if (net->data.snic.vf_addr) {
         if (!virSnicVFExist(net->data.snic.vf_addr)) {
@@ -79,17 +103,6 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver,
             VIR_FREE(bdfstr);
             virPCIDeviceAddressFree(net->data.snic.vf_addr);
             net->data.snic.vf_addr = NULL;
-        }
-    }
-
-    if (!net->data.snic.vf_addr) {
-        attachedDevices = virDomainObjListGetAttachedSNICDevices(driver->domains);
-        net->data.snic.vf_addr = virSnicGetAvailNetworkVF(attachedDevices);
-        virSNICUserNetworkAddressListFree(attachedDevices);
-        if (!net->data.snic.vf_addr) {
-            virReportError(VIR_ERR_INTERNAL_ERROR,
-                                   _("No available SNIC VF found"));
-            return -1;
         }
     }
 
@@ -139,10 +152,9 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver,
     return 0;
 }
 
-
 int
 qemuSnicStartInterface(virQEMUDriverPtr driver,
-                        virDomainNetDefPtr net)
+                       virDomainNetDefPtr net)
 {
     int ret;
     g_autofree char *bdfstr = NULL;
@@ -150,6 +162,8 @@ qemuSnicStartInterface(virQEMUDriverPtr driver,
     if (qemuSnicAttachInterface(driver, net) < 0) {
         return -1;
     }
+
+    virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_PROVISIONED);
 
     bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
     ret = virSnicAddVdpaVf(net->data.snic.vhu->data.nix.path, bdfstr);
@@ -162,9 +176,10 @@ qemuSnicStartInterface(virQEMUDriverPtr driver,
         return -1;
     }
 
+    virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_CONNECTED);
+
     return 0;
 }
-
 
 int
 qemuSnicDestroyInterface(virQEMUDriverPtr driver G_GNUC_UNUSED,
@@ -173,14 +188,19 @@ qemuSnicDestroyInterface(virQEMUDriverPtr driver G_GNUC_UNUSED,
     g_autofree char *bdfstr = NULL;
     int ret = 0;
 
-    if (qemuSnicDetachInterface(driver, net) < 0) {
-        ret = -1;
-    }
-
     bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
     if (virSnicDelVdpaVf(net->data.snic.vhu->data.nix.path, bdfstr) < 0) {
         VIR_ERROR(_("Failed to delete vdpa vf %s"), bdfstr);
         ret = -1;
     }
+
+    virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_PROVISIONED);
+
+    if (qemuSnicDetachInterface(driver, net) < 0) {
+        ret = -1;
+    }
+
+    virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_ALLOCATED);
+
     return ret;
 }
