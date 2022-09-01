@@ -1631,6 +1631,13 @@ virSnicVFExist;
 virSNICUserNetworkAddressFree;
 virSNICUserNetworkAddressListFree;
 
+# snic/snic_conf.h
+virSnicConfigLoadFile;
+virSnicConfDispose;
+virSnicGetTotalQueues;
+virSnicGetRPCServerInfo;
+virSnicGetDeviceType;
+
 
 # util/glibcompat.h
 vir_g_canonicalize_filename;

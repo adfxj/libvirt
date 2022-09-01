@@ -42,6 +42,7 @@
 #include "virlog.h"
 #include "cpu/cpu.h"
 #include "snic/snic.h"
+#include "snic/snic_conf.h"
 #include "domain_driver.h"
 #include "domain_nwfilter.h"
 #include "virfile.h"
@@ -382,6 +383,8 @@ static void virQEMUDriverConfigDispose(void *obj)
     VIR_FREE(cfg->swtpmStorageDir);
 
     g_strfreev(cfg->capabilityfilters);
+
+    virSnicConfDispose();
 }
 
 
