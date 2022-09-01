@@ -85,6 +85,15 @@ virSnicBF2Initialize(void)
 }
 
 
+static int
+virSnicBF2Cleanup(void)
+{
+    virSnicConfDispose();
+    SnicAgentDeinit();
+    return 0;
+}
+
+
 static char *
 virSnicBF2FormatXML(virSnicDataPtr snic)
 {
@@ -399,6 +408,7 @@ struct snicDriver snicDriverBF2 = {
     .name = "BF2",
     .probe      =  virSnicBF2Probe,
     .initialize =  virSnicBF2Initialize,
+    .cleanup    =  virSnicBF2Cleanup,
     .xmldesc    =  virSnicBF2GetXMLDesc,
     .getAvailNetworkVF = virSnicBF2GetAvailNetworkVF,
     .vfExist    =  virSnicBF2VFExist,
