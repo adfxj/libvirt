@@ -176,6 +176,7 @@ virSnicBF2GetPFDeviceInfo(virConnectPtr nodeconn,
                                        pfdata->num_virtual_functions);
     pfdata->virtual_functions_used = g_new0(bool, pfdata->num_virtual_functions);
     for (i = 0; i < pfdata->num_virtual_functions; i++) {
+	pfdata->virtual_functions[i] = g_new0(virPCIDeviceAddress, 1);
         virPCIDeviceAddressCopy(pfdata->virtual_functions[i],
                                 pciDev->virtual_functions[i]);
     }
@@ -226,7 +227,7 @@ static int virSnicBF2GetPFDevicesInfo(virSnicDataPtr snicData)
     snicData->queue_max = 2048;
     snicData->queue_avail = 2040;
     total_pfs = netconf->pf_num + blkconf->pf_num;
-    if (snicData->num_pfs) {
+    if (total_pfs) {
         snicData->pfs = g_new0(virSnicPFDataPtr, total_pfs);
     }
 
