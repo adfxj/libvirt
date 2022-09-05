@@ -31,8 +31,9 @@
 #include "conf/node_device_conf.h"
 
 #define VIR_FROM_THIS VIR_FROM_SNIC
-#define BF2_MST "/usr/bin/mst"
 #define BF2_DEV "/dev/mst/mt41686_pciconf0"
+#define BF2_VID "15b3"
+#define BF2_PID "a2d6"
 #define VHOSTMGMT "/usr/bin/vhostmgmt.py"
 
 VIR_LOG_INIT("snic.snic_bf2");
@@ -41,28 +42,16 @@ VIR_LOG_INIT("snic.snic_bf2");
 static int
 virSnicBF2Probe(struct snicDriver *drv)
 {
-    g_autoptr(virCommand) cmd = NULL;
-    int status = 0;
+    g_autoptr(virPCIDeviceList) list = NULL;
 
     (void)drv;
 
-    if (!virFileExists(BF2_MST)) {
-        return -1;
+    if (virFileExists(BF2_DEV)) {
+        return 0;
     }
 
-    cmd = virCommandNewArgList(BF2_MST, "start", NULL);
-
-    if (virCommandRun(cmd, &status) < 0)
-        return -1;
-
-    if (status != 0) {
-        VIR_DEBUG("mst %s exited with status %d", BF2_MST, status);
-        virReportError(VIR_ERR_INTERNAL_ERROR,
-                       _("Failed to start %s for probing snic"), BF2_MST);
-        return -1;
-    }
-
-    if (!virFileExists(BF2_DEV)) {
+    list = virPCIDeviceFindByVPID(BF2_VID, BF2_PID);
+    if (!list || !virPCIDeviceListCount(list)) {
         return -1;
     }
 
@@ -353,10 +342,10 @@ virSnicBF2VFExist(virPCIDeviceAddressPtr addr)
     for (i = 0; i < snicData->num_pfs; i++) {
         pfData = snicData->pfs[i];
         for (j = 0; j < pfData->num_virtual_functions; j++) {
-                if (virPCIDeviceAddressEqual(addr,
-                                             pfData->virtual_functions[j])) {
-                    return true;
-                }
+            if (virPCIDeviceAddressEqual(addr,
+                                         pfData->virtual_functions[j])) {
+                return true;
+            }
         }
     }
     return false;
