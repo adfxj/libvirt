@@ -92,10 +92,12 @@ static void virSnicDeviceTypeFree(virSnicDeviceTypePtr obj)
         return;
     }
 
-    for (i = 0; obj->pf_device_names[i]; i++) {
-        VIR_FREE(obj->pf_device_names[i]);
+    if (obj->pf_device_names) {
+        for (i = 0; obj->pf_device_names[i]; i++) {
+            VIR_FREE(obj->pf_device_names[i]);
+        }
+        VIR_FREE(obj->pf_device_names);
     }
-    VIR_FREE(obj->pf_device_names);
 }
 
 /**
