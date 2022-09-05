@@ -274,6 +274,8 @@ qemuDomainUpgradePostSetup(virQEMUDriverPtr driver,
     for (i = 0; i < vm->def->ndisks; i++)
         qemuDomainSecretDiskDestroy(vm->def->disks[i]);
 
+    /* TODO cleanup tap device */
+
     VIR_INFO("Refresh vCPU info");
     if (qemuDomainRefreshVcpuInfo(driver, vm, asyncJob, true) < 0)
         return -1;
@@ -301,8 +303,19 @@ qemuDomainUpgradePostSetup(virQEMUDriverPtr driver,
     if (qemuProcessDetectIOThreadPIDs(driver, vm, asyncJob) < 0)
         return -1;
 
+    VIR_INFO("Setting global CPU cgroup (if required)");
+    if (qemuSetupGlobalCpuCgroup(vm) < 0)
+        return -1;
+
     VIR_INFO("Setting IOThread tuning/settings");
     if (qemuProcessSetupIOThreads(vm) < 0)
+        return -1;
+
+    VIR_INFO("Setting emulator scheduler");
+    if (vm->def->cputune.emulatorsched &&
+        virProcessSetScheduler(vm->pid,
+                               vm->def->cputune.emulatorsched->policy,
+                               vm->def->cputune.emulatorsched->priority) < 0)
         return -1;
 
     return 0;
