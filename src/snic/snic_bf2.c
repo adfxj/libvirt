@@ -114,7 +114,7 @@ virSnicBF2FormatXML(virSnicDataPtr snic)
         virSnicPFDataPtr pfdata = (snic->pfs)[i];
         count = 0;
         for (j = 0; j < pfdata->num_virtual_functions; j++) {
-            if (pfdata->virtual_functions_used[j]) {
+            if (!pfdata->virtual_functions_used[j]) {
                 count++;
             }
         }
@@ -122,7 +122,7 @@ virSnicBF2FormatXML(virSnicDataPtr snic)
                           "bus='0x%02x' slot='0x%02x' function='0x%d' "
                           "type='%s' vfCount='%zu' vfAvail='%zu'/>\n",
                            pfdata->domain, pfdata->bus, pfdata->slot, pfdata->function,
-                           pfdata->type ? "virt-blk" : "virt-net",
+                           pfdata->type == SNIC_DEVICE_TYPE_NET ? "virt-net" : "virt-blk",
                            pfdata->num_virtual_functions, count);
     }
 
