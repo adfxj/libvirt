@@ -531,6 +531,7 @@ virDomainNetGetActualType;
 virDomainNetGetActualVirtPortProfile;
 virDomainNetGetActualVlan;
 virDomainNetGetModelString;
+virDomainNetGetSnicVFState;
 virDomainNetInsert;
 virDomainNetIsVirtioModel;
 virDomainNetModelTypeFromString;
@@ -541,12 +542,11 @@ virDomainNetRemove;
 virDomainNetRemoveHostdev;
 virDomainNetResolveActualType;
 virDomainNetSetModelString;
+virDomainNetSetSnicVFState;
 virDomainNetTypeFromString;
 virDomainNetTypeSharesHostView;
 virDomainNetTypeToString;
 virDomainNetUpdate;
-virDomainNetSetSnicVFState;
-virDomainNetGetSnicVFState;
 virDomainNostateReasonTypeFromString;
 virDomainNostateReasonTypeToString;
 virDomainNVDimmAlignSizePseries;
@@ -1632,15 +1632,14 @@ virSnicVFExist;
 
 
 # snic/snic_agent.h
-virSNICUserNetworkAddressFree;
 virSNICUserNetworkAddressListFree;
 
 # snic/snic_conf.h
-virSnicConfigLoadFile;
 virSnicConfDispose;
-virSnicGetTotalQueues;
-virSnicGetRPCServerInfo;
+virSnicConfigLoadFile;
 virSnicGetDeviceType;
+virSnicGetRPCServerInfo;
+virSnicGetTotalQueues;
 
 
 # util/glibcompat.h
