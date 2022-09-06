@@ -64,15 +64,31 @@ qemuSnicDetachInterface(virQEMUDriverPtr driver G_GNUC_UNUSED,
     return 0;
 }
 
+static
+bool qemuSnicDomainObjListSnicDeviceFilter(virDomainObjPtr dom,
+                                           void *opaque)
+{
+    virDomainDefPtr def = opaque;
+    char uuid1[VIR_UUID_STRING_BUFLEN];
+    char uuid2[VIR_UUID_STRING_BUFLEN];
+
+    virUUIDFormat(def->uuid, uuid1);
+    virUUIDFormat(dom->def->uuid, uuid2);
+    return STREQ(uuid1, uuid2);
+}
+
+
 static int
 qemuSnicAllocatNetworkVF(virQEMUDriverPtr driver,
+                         virDomainDefPtr def,
                          virDomainNetDefPtr net)
 {
     virSNICUserNetworkAddressListPtr attachedDevices = NULL;
 
     if (!virDomainNetGetSnicVFState(net)) {
         attachedDevices = virDomainObjListGetAttachedSNICDevices(driver->domains,
-                                                                 NULL, NULL);
+                                                                 qemuSnicDomainObjListSnicDeviceFilter,
+                                                                 def);
         net->data.snic.vf_addr = virSnicGetAvailNetworkVF(attachedDevices);
         virSNICUserNetworkAddressListFree(attachedDevices);
         virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_ALLOCATED);
@@ -86,12 +102,13 @@ qemuSnicAllocatNetworkVF(virQEMUDriverPtr driver,
 
 static int
 qemuSnicAttachInterface(virQEMUDriverPtr driver,
+                        virDomainDefPtr def,
                         virDomainNetDefPtr net)
 {
     virSNICUserNetworkConfigPtr config = NULL;
     char *bdfstr = NULL;
 
-    if (qemuSnicAllocatNetworkVF(driver, net) < 0) {
+    if (qemuSnicAllocatNetworkVF(driver, def, net) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        _("No available SNIC VF found"));
         return -1;
@@ -155,12 +172,13 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver,
 
 int
 qemuSnicStartInterface(virQEMUDriverPtr driver,
+                       virDomainDefPtr def,
                        virDomainNetDefPtr net)
 {
     int ret;
     g_autofree char *bdfstr = NULL;
 
-    if (qemuSnicAttachInterface(driver, net) < 0) {
+    if (qemuSnicAttachInterface(driver, def, net) < 0) {
         return -1;
     }
 

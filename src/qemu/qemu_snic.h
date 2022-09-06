@@ -26,6 +26,7 @@
 
 int
 qemuSnicStartInterface(virQEMUDriverPtr driver,
+                       virDomainDefPtr def,
                        virDomainNetDefPtr net);
 
 
