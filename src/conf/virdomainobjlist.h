@@ -86,8 +86,14 @@ int virDomainObjListGetInactiveNames(virDomainObjListPtr doms,
                                      int maxnames,
                                      virDomainObjListACLFilter filter,
                                      virConnectPtr conn);
+
+typedef bool (*virDomainObjListSNICDeviceFilter)(virDomainObjPtr dom,
+                                                 void *opaque);
+
 virSNICUserNetworkAddressListPtr
-virDomainObjListGetAttachedSNICDevices(virDomainObjListPtr doms);
+virDomainObjListGetAttachedSNICDevices(virDomainObjListPtr doms,
+                                       virDomainObjListSNICDeviceFilter filter,
+                                       void *opaque);
 
 typedef int (*virDomainObjListIterator)(virDomainObjPtr dom,
                                         void *opaque);

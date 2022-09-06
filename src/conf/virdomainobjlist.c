@@ -787,15 +787,28 @@ virDomainObjListGetInactiveNames(virDomainObjListPtr doms,
     return data.numnames;
 }
 
+
+struct virDomainListSNICDeviceIterateData {
+    virDomainObjListSNICDeviceFilter filter;
+    void *filter_opaque;
+    void *opaque;
+};
+
+
 static int
 virDomainObjListFindAttachedSNICDevices(void *payload,
                                         const char *name G_GNUC_UNUSED,
                                         void *opaque)
 {
     virDomainObjPtr obj = payload;
-    virSNICUserNetworkAddressListPtr list = opaque;
+    struct virDomainListSNICDeviceIterateData *data = opaque;
+    virSNICUserNetworkAddressListPtr list = data->opaque;
     size_t i;
     virDomainNetDefPtr net = NULL;
+
+    if (data->filter && data->filter(obj, data->filter_opaque)) {
+        return 0;
+    }
 
     virObjectLock(obj);
     for (i = 0; i < obj->def->nnets; i++) {
@@ -814,15 +827,21 @@ virDomainObjListFindAttachedSNICDevices(void *payload,
     return 0;
 }
 
+
 static int
 virDomainObjListGetAttachedSNICDeviceCount(void *payload,
                                            const char *name G_GNUC_UNUSED,
                                            void *opaque)
 {
     virDomainObjPtr obj = payload;
-    size_t *count = opaque;
+    struct virDomainListSNICDeviceIterateData *data = opaque;
+    size_t *count = data->opaque;
     size_t i;
     virDomainNetDefPtr net = NULL;
+
+    if (data->filter && data->filter(obj, data->filter_opaque)) {
+        return 0;
+    }
 
     virObjectLock(obj);
     for (i = 0; i < obj->def->nnets; i++) {
@@ -838,17 +857,26 @@ virDomainObjListGetAttachedSNICDeviceCount(void *payload,
 
 
 virSNICUserNetworkAddressListPtr
-virDomainObjListGetAttachedSNICDevices(virDomainObjListPtr doms)
+virDomainObjListGetAttachedSNICDevices(virDomainObjListPtr doms,
+                                       virDomainObjListSNICDeviceFilter filter,
+                                       void *opaque)
 {
 
     virSNICUserNetworkAddressListPtr list = NULL;
     size_t count = 0;
 
+    struct virDomainListSNICDeviceIterateData data = {
+            .filter = filter,
+            .filter_opaque = opaque,
+            .opaque = &count,
+    };
+
     virObjectRWLockRead(doms);
-    virHashForEach(doms->objs, virDomainObjListGetAttachedSNICDeviceCount, &count);
+    virHashForEach(doms->objs, virDomainObjListGetAttachedSNICDeviceCount, &data);
     list = g_new0(virSNICUserNetworkAddressList, 1);
     list->addrs = g_new0(virPCIDeviceAddressPtr, count);
-    virHashForEach(doms->objs, virDomainObjListFindAttachedSNICDevices, list);
+    data.opaque = list;
+    virHashForEach(doms->objs, virDomainObjListFindAttachedSNICDevices, &data);
     virObjectRWUnlock(doms);
 
     return list;

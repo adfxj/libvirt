@@ -17452,7 +17452,8 @@ qemuNodeGetDPUStats(virConnectPtr conn, unsigned int flags)
     if (virNodeGetDPUStatsEnsureACL(conn) < 0)
         return NULL;
 
-    attachedDevices = virDomainObjListGetAttachedSNICDevices(qemu_driver->domains);
+    attachedDevices = virDomainObjListGetAttachedSNICDevices(qemu_driver->domains,
+                                                             NULL, NULL);
 
     xml = virSnicGetXMLDesc(attachedDevices);
     virSNICUserNetworkAddressListFree(attachedDevices);

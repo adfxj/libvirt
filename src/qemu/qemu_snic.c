@@ -71,7 +71,8 @@ qemuSnicAllocatNetworkVF(virQEMUDriverPtr driver,
     virSNICUserNetworkAddressListPtr attachedDevices = NULL;
 
     if (!virDomainNetGetSnicVFState(net)) {
-        attachedDevices = virDomainObjListGetAttachedSNICDevices(driver->domains);
+        attachedDevices = virDomainObjListGetAttachedSNICDevices(driver->domains,
+                                                                 NULL, NULL);
         net->data.snic.vf_addr = virSnicGetAvailNetworkVF(attachedDevices);
         virSNICUserNetworkAddressListFree(attachedDevices);
         virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_ALLOCATED);
