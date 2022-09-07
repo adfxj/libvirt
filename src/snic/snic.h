@@ -23,6 +23,7 @@
 #include "virerror.h"
 #include "datatypes.h"
 #include "node_device_conf.h"
+#include "qemu/qemu_conf.h"
 #include "snic_agent.h"
 
 typedef struct _virSnicPFData virSnicPFData;
@@ -61,7 +62,7 @@ typedef int
 (*virSnicProbeCB)(struct snicDriver *drv);
 
 typedef int
-(*virSnicInitializeCB)(void);
+(*virSnicInitializeCB)(virQEMUDriverPtr qemu_driver);
 
 typedef int
 (*virSnicCleanupCB)(void);
@@ -107,7 +108,7 @@ const char*
 virSnicProbe(void) G_GNUC_NO_INLINE;
 
 int
-virSnicInitialize(void) G_GNUC_NO_INLINE;
+virSnicInitialize(virQEMUDriverPtr qemu_driver) G_GNUC_NO_INLINE;
 
 int
 virSnicCleanup(void) G_GNUC_NO_INLINE;

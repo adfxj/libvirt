@@ -105,7 +105,7 @@ virSnicProbe(void)
 
 
 int
-virSnicInitialize(void)
+virSnicInitialize(virQEMUDriverPtr qemu_driver)
 {
     if (!virSnicProbe()) {
         return -1;
@@ -114,7 +114,7 @@ virSnicInitialize(void)
     if (!drv_plugged->initialize) {
         return 0;
     }
-    return drv_plugged->initialize();
+    return drv_plugged->initialize(qemu_driver);
 }
 
 

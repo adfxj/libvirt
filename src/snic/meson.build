@@ -15,6 +15,7 @@ snic_lib = static_library(
   ],
   include_directories: [
     conf_inc_dir,
+    hypervisor_inc_dir,
   ],
 )
 

@@ -668,7 +668,7 @@ qemuStateInitialize(bool privileged,
     if (virQEMUDriverConfigLoadFile(cfg, driverConf, privileged) < 0)
         goto error;
 
-    if (virSnicProbe() && virSnicInitialize() < 0)
+    if (virSnicProbe() && virSnicInitialize(qemu_driver) < 0)
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        _("Failed to initialize snic env"));
 

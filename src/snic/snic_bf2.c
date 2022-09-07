@@ -39,6 +39,11 @@
 VIR_LOG_INIT("snic.snic_bf2");
 
 
+struct SnicBF2State {
+    virQEMUDriverPtr qemu_driver;
+} bf2State;
+
+
 static int
 virSnicBF2Probe(struct snicDriver *drv)
 {
@@ -60,7 +65,7 @@ virSnicBF2Probe(struct snicDriver *drv)
 
 
 static int
-virSnicBF2Initialize(void)
+virSnicBF2Initialize(virQEMUDriverPtr qemu_driver)
 {
     virSnicRPCServerInfoPtr rpcServer;
 
@@ -70,6 +75,7 @@ virSnicBF2Initialize(void)
 
     rpcServer = virSnicGetRPCServerInfo();
     SnicAgentInit(rpcServer->ip, (uint16_t)rpcServer->port);
+    bf2State.qemu_driver = qemu_driver;
     return 0;
 }
 
