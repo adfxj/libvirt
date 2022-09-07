@@ -153,16 +153,16 @@ virSnicGetXMLDesc(void)
  *         NULL on error
  */
 virPCIDeviceAddressPtr
-virSnicGetAvailNetworkVF(virSNICUserNetworkAddressListPtr attachedDevices)
+virSnicAllocNetworkVF(virDomainDefPtr def)
 {
     if (!virSnicProbe()) {
         return NULL;
     }
 
-    if (!drv_plugged->getAvailNetworkVF) {
+    if (!drv_plugged->allocNetworkVF) {
         return NULL;
     }
-    return drv_plugged->getAvailNetworkVF(attachedDevices);
+    return drv_plugged->allocNetworkVF(def);
 }
 
 

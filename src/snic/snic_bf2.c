@@ -309,15 +309,34 @@ cleanup:
 }
 
 
+static
+bool virSnicBF2DomainObjListSnicDeviceFilter(virDomainObjPtr dom,
+                                             void *opaque)
+{
+    virDomainDefPtr def = opaque;
+    char uuid1[VIR_UUID_STRING_BUFLEN];
+    char uuid2[VIR_UUID_STRING_BUFLEN];
+
+    virUUIDFormat(def->uuid, uuid1);
+    virUUIDFormat(dom->def->uuid, uuid2);
+    return STREQ(uuid1, uuid2);
+}
+
+
 static virPCIDeviceAddressPtr
-virSnicBF2GetAvailNetworkVF(virSNICUserNetworkAddressListPtr attachedDevices)
+virSnicBF2AllocNetworkVF(virDomainDefPtr def)
 {
     g_autoptr(virSnicData) snicData = NULL;
     virSnicPFDataPtr pfData = NULL;
     virPCIDeviceAddressPtr addr = NULL;
     size_t i, j;
+    virSNICUserNetworkAddressListPtr attachedDevices = NULL;
 
+    attachedDevices = virDomainObjListGetAttachedSNICDevices(bf2State.qemu_driver->domains,
+                                                             virSnicBF2DomainObjListSnicDeviceFilter,
+                                                             def);
     snicData = virSnicBF2GetStats(attachedDevices);
+    virSNICUserNetworkAddressListFree(attachedDevices);
     if (!snicData) {
         return NULL;
     }
@@ -429,7 +448,7 @@ struct snicDriver snicDriverBF2 = {
     .initialize =  virSnicBF2Initialize,
     .cleanup    =  virSnicBF2Cleanup,
     .xmldesc    =  virSnicBF2GetXMLDesc,
-    .getAvailNetworkVF = virSnicBF2GetAvailNetworkVF,
+    .allocNetworkVF = virSnicBF2AllocNetworkVF,
     .vfExist    =  virSnicBF2VFExist,
     .addvdpavf  =  virSnicBF2AddVdpaVf,
     .delvdpavf  =  virSnicBF2DelVdpaVf,
