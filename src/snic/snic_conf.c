@@ -148,22 +148,19 @@ int virSnicConfigLoadFile(void)
         return -1;
 
     /* virt-net */
-    if (virConfGetValueUInt(conf, "virt_net_pf_num", &snic_conf.net.pf_num) < 0)
-        return -1;
-
     if (virConfGetValueStringList(conf, "virt_net_pf_bdfs", false, &snic_conf.net.pf_device_names) < 0)
         return -1;
+
+    snic_conf.net.pf_num = virStringListLength((const char *const *)snic_conf.net.pf_device_names);
 
     if (virConfGetValueUInt(conf, "virt_net_vf_num_per_pf", &snic_conf.net.vf_num_per_pf) < 0)
         return -1;
 
     /* virt-blk */
-    if (virConfGetValueUInt(conf, "virt_blk_pf_num", &snic_conf.blk.pf_num) < 0)
-        return -1;
-
-
     if (virConfGetValueStringList(conf, "virt_blk_pf_bdfs", false, &snic_conf.blk.pf_device_names) < 0)
         return -1;
+
+    snic_conf.blk.pf_num = virStringListLength((const char *const *)snic_conf.blk.pf_device_names);
 
     if (virConfGetValueUInt(conf, "virt_blk_vf_num_per_pf", &snic_conf.blk.vf_num_per_pf) < 0)
         return -1;
