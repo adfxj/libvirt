@@ -135,13 +135,13 @@ virSnicCleanup(void)
  * Returns snic resource description xml.
  */
 char*
-virSnicGetXMLDesc(virSNICUserNetworkAddressListPtr attachedDevices)
+virSnicGetXMLDesc(void)
 {
     if (!virSnicProbe()) {
         return NULL;
     }
 
-    return drv_plugged->xmldesc(attachedDevices);
+    return drv_plugged->xmldesc();
 }
 
 /**

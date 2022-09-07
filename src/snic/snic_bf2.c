@@ -286,18 +286,25 @@ virSnicBF2GetStats(virSNICUserNetworkAddressListPtr attachedDevices)
 
 
 static char *
-virSnicBF2GetXMLDesc(virSNICUserNetworkAddressListPtr attachedDevices)
+virSnicBF2GetXMLDesc(void)
 {
+
+    virSNICUserNetworkAddressListPtr attachedDevices = NULL;
     virSnicDataPtr snicData = NULL;
     char *desc = NULL;
 
+    attachedDevices = virDomainObjListGetAttachedSNICDevices(bf2State.qemu_driver->domains,
+                                                             NULL, NULL);
+
     snicData = virSnicBF2GetStats(attachedDevices);
     if (!snicData) {
-        return NULL;
+        goto cleanup;
     }
 
     desc = virSnicBF2FormatXML(snicData);
     virSnicDataFree(snicData);
+cleanup:
+    virSNICUserNetworkAddressListFree(attachedDevices);
     return desc;
 }
 

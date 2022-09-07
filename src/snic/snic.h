@@ -68,7 +68,7 @@ typedef int
 (*virSnicCleanupCB)(void);
 
 typedef char *
-(*virSnicGetXMLDescCB)(virSNICUserNetworkAddressListPtr attachedDevices);
+(*virSnicGetXMLDescCB)(void);
 
 typedef virPCIDeviceAddressPtr
 (*virSnicGetAvailNetworkVFCB)(virSNICUserNetworkAddressListPtr attachedDevices);
@@ -114,7 +114,7 @@ int
 virSnicCleanup(void) G_GNUC_NO_INLINE;
 
 char*
-virSnicGetXMLDesc(virSNICUserNetworkAddressListPtr attachedDevices) G_GNUC_NO_INLINE;
+virSnicGetXMLDesc(void) G_GNUC_NO_INLINE;
 
 virPCIDeviceAddressPtr
 virSnicGetAvailNetworkVF(virSNICUserNetworkAddressListPtr attachedDevices);
