@@ -1,0 +1,263 @@
+/*
+ * virsnicdevobjlist.c: snic device list utilities
+ *
+ * Copyright (C) 2022 Chinatelecom, Inc.
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library.  If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+#include <config.h>
+
+#include "virsnicdevobjlist.h"
+#include "virobject.h"
+#include "virlog.h"
+#include "viralloc.h"
+#include "viruuid.h"
+#include "virhash.h"
+
+#define VIR_FROM_THIS VIR_FROM_SNIC
+VIR_LOG_INIT("snic.snicdevobjlist");
+
+
+struct _virSnicDevObjList {
+    virObjectRWLockable parent;
+
+    /* name string -> virSnicDevObj mapping
+     * for O(1), lockless lookup-by-name */
+    virHashTable *objs;
+
+};
+
+
+static virClassPtr virSnicDevObjClass;
+static virClassPtr virSnicDevObjListClass;
+static void virSnicDevObjDispose(void *opaque);
+static void virSnicDevObjListDispose(void *obj);
+
+
+static int
+virSnicDevObjOnceInit(void)
+{
+    if (!VIR_CLASS_NEW(virSnicDevObj, virClassForObjectLockable()))
+        return -1;
+
+    return 0;
+}
+
+VIR_ONCE_GLOBAL_INIT(virSnicDevObj);
+
+
+static void
+virSnicDevObjDispose(void *opaque)
+{
+    virSnicDevObjPtr obj = opaque;
+    if (obj->dev_type == SNIC_DEVICE_TYPE_NET) {
+        virSNICNetDefFree(obj->u.def);
+    }
+}
+
+
+static  virSnicDevObjPtr
+virSnicDetObjNew(void)
+{
+    virSnicDevObjPtr obj;
+
+    if (virSnicDevObjInitialize() < 0)
+        return NULL;
+
+    if (!(obj = virObjectLockableNew(virSnicDevObjClass)))
+        return NULL;
+
+    virObjectLock(obj);
+    return obj;
+}
+
+void
+virSnicDevObjEndAPI(virSnicDevObjPtr *obj)
+{
+    if (!*obj)
+        return;
+
+    virObjectUnlock(*obj);
+    virObjectUnref(*obj);
+    *obj = NULL;
+}
+
+
+
+static int virSnicDevObjListOnceInit(void)
+{
+    if (!VIR_CLASS_NEW(virSnicDevObjList, virClassForObjectRWLockable()))
+        return -1;
+
+    return 0;
+}
+
+VIR_ONCE_GLOBAL_INIT(virSnicDevObjList);
+
+virSnicDevObjListPtr
+virSnicDevObjListNew(void)
+{
+    virSnicDevObjListPtr list;
+
+    if (virSnicDevObjListInitialize() < 0)
+        return NULL;
+
+    if (!(list = virObjectRWLockableNew(virSnicDevObjListClass)))
+        return NULL;
+
+    if (!(list->objs = virHashNew(virObjectFreeHashData))) {
+        virObjectUnref(list);
+        return NULL;
+    }
+
+    return list;
+}
+
+
+static void
+virSnicDevObjListDispose(void *obj)
+{
+    virSnicDevObjListPtr list = obj;
+
+    virHashFree(list->objs);
+}
+
+
+void
+virSnicDevObjListFree(virSnicDevObjListPtr list)
+{
+    virObjectUnref(list);
+}
+
+
+static const char *
+virSnicDevObjGetUUID(virSnicDevObjPtr obj)
+{
+    return obj->u.def->port_uuid;
+}
+
+
+static int
+virSnicDevObjListAddLocked(virSnicDevObjListPtr list,
+                           const char *name,
+                           virSnicDevObjPtr obj)
+{
+
+    if (virHashAddEntry(list->objs, name, obj) < 0) {
+        return -1;
+    }
+    virObjectRef(obj);
+    return 0;
+}
+
+
+
+virSnicDevObjPtr
+virSnicDevObjListAssinNetDef(virSnicDevObjListPtr list,
+                             virSNICNetDefPtr def)
+{
+    virSnicDevObjPtr obj = NULL;
+
+    virObjectRWLockWrite(list);
+    if (virHashLookup(list->objs, def->port_uuid) != NULL) {
+        virReportError(VIR_ERR_OPERATION_FAILED,
+                       _("snic net object %s already exists"),
+                       def->port_uuid);
+        goto cleanup;
+    }
+
+    if (!(obj = virSnicDetObjNew())) {
+        goto cleanup;
+    }
+
+    if (virSnicDevObjListAddLocked(list, def->port_uuid, obj) < 0) {
+        virSnicDevObjEndAPI(&obj);
+        goto cleanup;
+    }
+    obj->u.def = def;
+    obj->dev_type = SNIC_DEVICE_TYPE_NET;
+cleanup:
+    virObjectRWUnlock(list);
+    return obj;
+}
+
+
+static virSnicDevObjPtr
+virSnicDevObjListLookupByUUIDLocked(virSnicDevObjListPtr list,
+                                    const char *uuid)
+{
+    virSnicDevObjPtr net = NULL;
+
+    net = virHashLookup(list->objs, uuid);
+    if (!net) {
+        return NULL;
+    }
+
+    virObjectRef(net);
+    virObjectLock(net);
+    return net;
+}
+
+
+virSnicDevObjPtr
+virSnicDevObjListLookupByUUID(virSnicDevObjListPtr list,
+                              const char *uuid)
+{
+    virSnicDevObjPtr net = NULL;
+
+    virObjectRWLockWrite(list);
+    net = virSnicDevObjListLookupByUUIDLocked(list, uuid);
+    virObjectRWUnlock(list);
+    return net;
+}
+
+
+virSnicDevObjPtr
+virSnicDevObjListUpdateNetDef(virSnicDevObjListPtr list,
+                              virSNICNetDefPtr def)
+{
+    virSnicDevObjPtr obj = NULL;
+
+    virObjectRWLockWrite(list);
+    obj = virSnicDevObjListLookupByUUIDLocked(list, def->port_uuid);
+    if (!obj) {
+        virReportError(VIR_ERR_OPERATION_FAILED,
+                       _("snic net object %s does't exists"),
+                       def->port_uuid);
+        goto cleanup;
+    }
+
+    virSNICNetDefFree(obj->u.def);
+    obj->u.def = def;
+cleanup:
+    virObjectRWUnlock(list);
+    return obj;
+}
+
+
+void
+virSnicDevObjListRemove(virSnicDevObjListPtr list,
+                        virSnicDevObjPtr obj)
+{
+    virObjectRef(obj);
+    virObjectUnlock(obj);
+    virObjectRWLockWrite(list);
+    virObjectLock(obj);
+    virHashRemoveEntry(list->objs, virSnicDevObjGetUUID(obj));
+    virObjectUnlock(obj);
+    virObjectUnref(obj);
+    virObjectRWUnlock(list);
+}

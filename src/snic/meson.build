@@ -6,6 +6,7 @@ snic_sources = [
   'jsonrpc_client.c',
   'snic_agent.c',
   'snic_conf.c',
+  'virsnicdevobjlist.c',
 ]
 
 snic_lib = static_library(
