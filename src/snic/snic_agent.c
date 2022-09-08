@@ -21,7 +21,6 @@
 
 #include "snic_agent.h"
 #include "viralloc.h"
-#include "virpci.h"
 #include "virlog.h"
 #include "virjson.h"
 #include "jsonrpc_client.h"
@@ -30,46 +29,6 @@
 VIR_LOG_INIT("snic.snic_agent");
 
 static virJSONRPCClientPtr rpcClient;
-
-
-void
-virSNICUserNetworkConfigFree(virSNICUserNetworkConfigPtr config)
-{
-    int i = 0;
-
-    if (!config) {
-        return;
-    }
-
-    VIR_FREE(config->port_name);
-
-    for (i = 0; i < config->num_enabled_features; i++) {
-        VIR_FREE(config->enabled_features[i]);
-    }
-
-    for (i = 0; i < config->num_disabled_features; i++) {
-        VIR_FREE(config->disabled_features[i]);
-    }
-    VIR_FREE(config);
-}
-
-
-void
-virSNICUserNetworkAddressListFree(virSNICUserNetworkAddressListPtr list)
-{
-    size_t i;
-
-    if (!list) {
-        return;
-    }
-
-    for (i = 0; i < list->naddrs; i++) {
-        virPCIDeviceAddressFree(list->addrs[i]);
-    }
-
-    VIR_FREE(list->addrs);
-    VIR_FREE(list);
-}
 
 
 void

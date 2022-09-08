@@ -1631,7 +1631,7 @@ virSnicProbe;
 virSnicVFExist;
 
 
-# snic/snic_agent.h
+# snic/snic_common.h
 virSNICUserNetworkAddressListFree;
 
 # snic/snic_conf.h

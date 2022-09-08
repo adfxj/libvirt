@@ -21,48 +21,7 @@
 
 #pragma once
 
-#include "internal.h"
-#include "virpci.h"
-#include "virmacaddr.h"
-
-
-typedef struct _virSNICUserNetworkAddressList virSNICUserNetworkAddressList;
-typedef virSNICUserNetworkAddressList *virSNICUserNetworkAddressListPtr;
-struct _virSNICUserNetworkAddressList {
-    size_t naddrs;
-    virPCIDeviceAddressPtr *addrs;
-};
-
-void
-virSNICUserNetworkAddressListFree(virSNICUserNetworkAddressListPtr list);
-
-
-typedef struct _virSNICUserNetworkConfig virSNICUserNetworkConfig;
-typedef virSNICUserNetworkConfig *virSNICUserNetworkConfigPtr;
-struct _virSNICUserNetworkConfig {
-    char port_uuid[VIR_UUID_STRING_BUFLEN];
-    char *port_name;
-    char macaddr[VIR_MAC_STRING_BUFLEN];
-
-    uint32_t queue_num;
-    uint32_t queue_size;
-    uint32_t mtu;
-    uint32_t vlan_id;
-    virPCIDeviceAddress vf_addr;
-
-    size_t num_enabled_features;
-    char *enabled_features[64];
-
-    size_t num_disabled_features;
-    char *disabled_features[64];
-};
-
-
-void
-virSNICUserNetworkConfigFree(virSNICUserNetworkConfigPtr config);
-
-G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICUserNetworkConfig,
-                              virSNICUserNetworkConfigFree);
+#include "snic_common.h"
 
 
 void
