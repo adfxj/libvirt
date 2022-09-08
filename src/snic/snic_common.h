@@ -25,20 +25,20 @@
 #include "virmacaddr.h"
 
 
-typedef struct _virSNICUserNetworkAddressList virSNICUserNetworkAddressList;
-typedef virSNICUserNetworkAddressList *virSNICUserNetworkAddressListPtr;
-struct _virSNICUserNetworkAddressList {
+typedef struct _virSNICNetDefList virSNICNetDefList;
+typedef virSNICNetDefList *virSNICNetDefListPtr;
+struct _virSNICNetDefList {
     size_t naddrs;
     virPCIDeviceAddressPtr *addrs;
 };
 
 void
-virSNICUserNetworkAddressListFree(virSNICUserNetworkAddressListPtr list);
+virSNICNetDefListFree(virSNICNetDefListPtr list);
 
 
-typedef struct _virSNICUserNetworkConfig virSNICUserNetworkConfig;
-typedef virSNICUserNetworkConfig *virSNICUserNetworkConfigPtr;
-struct _virSNICUserNetworkConfig {
+typedef struct _virSNICNetDef virSNICNetDef;
+typedef virSNICNetDef *virSNICNetDefPtr;
+struct _virSNICNetDef {
     char port_uuid[VIR_UUID_STRING_BUFLEN];
     char *port_name;
     char macaddr[VIR_MAC_STRING_BUFLEN];
@@ -58,7 +58,7 @@ struct _virSNICUserNetworkConfig {
 
 
 void
-virSNICUserNetworkConfigFree(virSNICUserNetworkConfigPtr config);
+virSNICNetDefFree(virSNICNetDefPtr def);
 
-G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICUserNetworkConfig,
-                              virSNICUserNetworkConfigFree);
+G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICNetDef,
+                              virSNICNetDefFree);

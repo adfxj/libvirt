@@ -28,29 +28,29 @@
 VIR_LOG_INIT("snic.snic_common");
 
 void
-virSNICUserNetworkConfigFree(virSNICUserNetworkConfigPtr config)
+virSNICNetDefFree(virSNICNetDefPtr def)
 {
     int i = 0;
 
-    if (!config) {
+    if (!def) {
         return;
     }
 
-    VIR_FREE(config->port_name);
+    VIR_FREE(def->port_name);
 
-    for (i = 0; i < config->num_enabled_features; i++) {
-        VIR_FREE(config->enabled_features[i]);
+    for (i = 0; i < def->num_enabled_features; i++) {
+        VIR_FREE(def->enabled_features[i]);
     }
 
-    for (i = 0; i < config->num_disabled_features; i++) {
-        VIR_FREE(config->disabled_features[i]);
+    for (i = 0; i < def->num_disabled_features; i++) {
+        VIR_FREE(def->disabled_features[i]);
     }
-    VIR_FREE(config);
+    VIR_FREE(def);
 }
 
 
 void
-virSNICUserNetworkAddressListFree(virSNICUserNetworkAddressListPtr list)
+virSNICNetDefListFree(virSNICNetDefListPtr list)
 {
     size_t i;
 

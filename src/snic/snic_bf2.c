@@ -242,7 +242,7 @@ static int virSnicBF2GetPFDevicesInfo(virSnicDataPtr snicData)
 
 static void
 virSnicBF2UpdateVFStatus(virSnicPFDataPtr pfdata,
-                         virSNICUserNetworkAddressListPtr attachedDevices)
+                         virSNICNetDefListPtr attachedDevices)
 {
     size_t i;
     size_t j;
@@ -262,7 +262,7 @@ virSnicBF2UpdateVFStatus(virSnicPFDataPtr pfdata,
 }
 
 static virSnicDataPtr
-virSnicBF2GetStats(virSNICUserNetworkAddressListPtr attachedDevices)
+virSnicBF2GetStats(virSNICNetDefListPtr attachedDevices)
 {
     virSnicDataPtr snicData = NULL;
     int ret;
@@ -289,7 +289,7 @@ static char *
 virSnicBF2GetXMLDesc(void)
 {
 
-    virSNICUserNetworkAddressListPtr attachedDevices = NULL;
+    virSNICNetDefListPtr attachedDevices = NULL;
     virSnicDataPtr snicData = NULL;
     char *desc = NULL;
 
@@ -304,7 +304,7 @@ virSnicBF2GetXMLDesc(void)
     desc = virSnicBF2FormatXML(snicData);
     virSnicDataFree(snicData);
 cleanup:
-    virSNICUserNetworkAddressListFree(attachedDevices);
+    virSNICNetDefListFree(attachedDevices);
     return desc;
 }
 
@@ -330,13 +330,13 @@ virSnicBF2AllocNetworkVF(virDomainDefPtr def)
     virSnicPFDataPtr pfData = NULL;
     virPCIDeviceAddressPtr addr = NULL;
     size_t i, j;
-    virSNICUserNetworkAddressListPtr attachedDevices = NULL;
+    virSNICNetDefListPtr attachedDevices = NULL;
 
     attachedDevices = virDomainObjListGetAttachedSNICDevices(bf2State.qemu_driver->domains,
                                                              virSnicBF2DomainObjListSnicDeviceFilter,
                                                              def);
     snicData = virSnicBF2GetStats(attachedDevices);
-    virSNICUserNetworkAddressListFree(attachedDevices);
+    virSNICNetDefListFree(attachedDevices);
     if (!snicData) {
         return NULL;
     }

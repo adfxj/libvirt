@@ -802,7 +802,7 @@ virDomainObjListFindAttachedSNICDevices(void *payload,
 {
     virDomainObjPtr obj = payload;
     struct virDomainListSNICDeviceIterateData *data = opaque;
-    virSNICUserNetworkAddressListPtr list = data->opaque;
+    virSNICNetDefListPtr list = data->opaque;
     size_t i;
     virDomainNetDefPtr net = NULL;
 
@@ -856,13 +856,13 @@ virDomainObjListGetAttachedSNICDeviceCount(void *payload,
 }
 
 
-virSNICUserNetworkAddressListPtr
+virSNICNetDefListPtr
 virDomainObjListGetAttachedSNICDevices(virDomainObjListPtr doms,
                                        virDomainObjListSNICDeviceFilter filter,
                                        void *opaque)
 {
 
-    virSNICUserNetworkAddressListPtr list = NULL;
+    virSNICNetDefListPtr list = NULL;
     size_t count = 0;
 
     struct virDomainListSNICDeviceIterateData data = {
@@ -873,7 +873,7 @@ virDomainObjListGetAttachedSNICDevices(virDomainObjListPtr doms,
 
     virObjectRWLockRead(doms);
     virHashForEach(doms->objs, virDomainObjListGetAttachedSNICDeviceCount, &data);
-    list = g_new0(virSNICUserNetworkAddressList, 1);
+    list = g_new0(virSNICNetDefList, 1);
     list->addrs = g_new0(virPCIDeviceAddressPtr, count);
     data.opaque = list;
     virHashForEach(doms->objs, virDomainObjListFindAttachedSNICDevices, &data);

@@ -88,7 +88,7 @@ SnicAgentCheckError(const char *method, virJSONRPCResponsePtr resp)
 
 
 int
-SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config)
+SnicAgentAttachUserNetwork(virSNICNetDefPtr config)
 {
     const char *method = "AttachSmartNICUserNetworkVirt";
     g_autoptr(virJSONValue) feature = NULL;

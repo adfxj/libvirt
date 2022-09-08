@@ -33,9 +33,9 @@ VIR_LOG_INIT("tests.snicagenttest");
 
 static int testAttachUserNetwork(const void *opaque G_GNUC_UNUSED)
 {
-    g_autoptr(virSNICUserNetworkConfig) config = NULL;
+    g_autoptr(virSNICNetDef) config = NULL;
 
-    config = g_new0(virSNICUserNetworkConfig, 1);
+    config = g_new0(virSNICNetDef, 1);
 
     strcpy(config->port_uuid, "259bbc74-8c37-4b66-a803-386f1349d0e0");
     config->port_name = g_strdup("portnamedemo");

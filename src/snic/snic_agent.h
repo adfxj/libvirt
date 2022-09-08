@@ -31,7 +31,7 @@ void
 SnicAgentDeinit(void);
 
 int
-SnicAgentAttachUserNetwork(virSNICUserNetworkConfigPtr config);
+SnicAgentAttachUserNetwork(virSNICNetDefPtr config);
 int
 SnicAgentDetachUserNetwork(const char *port_uuid,
                            const char *port_name,

@@ -1632,7 +1632,8 @@ virSnicVFExist;
 
 
 # snic/snic_common.h
-virSNICUserNetworkAddressListFree;
+virSNICNetDefFree;
+virSNICNetDefListFree;
 
 # snic/snic_conf.h
 virSnicConfDispose;

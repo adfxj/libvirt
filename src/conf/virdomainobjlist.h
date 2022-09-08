@@ -90,7 +90,7 @@ int virDomainObjListGetInactiveNames(virDomainObjListPtr doms,
 typedef bool (*virDomainObjListSNICDeviceFilter)(virDomainObjPtr dom,
                                                  void *opaque);
 
-virSNICUserNetworkAddressListPtr
+virSNICNetDefListPtr
 virDomainObjListGetAttachedSNICDevices(virDomainObjListPtr doms,
                                        virDomainObjListSNICDeviceFilter filter,
                                        void *opaque);
