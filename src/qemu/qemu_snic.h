@@ -31,5 +31,5 @@ qemuSnicStartInterface(virQEMUDriverPtr driver,
 
 
 int
-qemuSnicDestroyInterface(virQEMUDriverPtr driver,
+qemuSnicDestroyInterface(virDomainDefPtr def,
                          virDomainNetDefPtr net);

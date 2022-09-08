@@ -262,9 +262,7 @@ virSnicAttachUserNetwork(virSNICNetDefPtr snicnet)
  * Returns 0 on success;
  */
 int
-virSnicDetachUserNetwork(const char *port_uuid,
-                         const char *port_name,
-                         const char *mac)
+virSnicDetachUserNetwork(virDomainDefPtr def, virDomainNetDefPtr net)
 {
     if (!virSnicProbe()) {
         return -1;
@@ -273,5 +271,5 @@ virSnicDetachUserNetwork(const char *port_uuid,
     if (!drv_plugged->detachUserNetwork) {
         return -1;
     }
-    return drv_plugged->detachUserNetwork(port_uuid, port_name, mac);
+    return drv_plugged->detachUserNetwork(def, net);
 }

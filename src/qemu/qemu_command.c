@@ -8204,7 +8204,7 @@ qemuInterfaceSnicvhuConnect(virQEMUDriverPtr driver,
     }
     ret = 0;
 cleanup:
-    qemuSnicDestroyInterface(driver, net);
+    qemuSnicDestroyInterface(def, net);
     return ret;
 }
 
@@ -8535,7 +8535,7 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
     }
 
     if (snicvf_attached) {
-        qemuSnicDestroyInterface(driver, net);
+        qemuSnicDestroyInterface(def, net);
     }
 
     for (i = 0; vhostfd && i < vhostfdSize; i++) {

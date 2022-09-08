@@ -45,27 +45,6 @@ qemuSnicSetInterfaceFeature(virSNICNetDefPtr snicnet,
 
 
 static int
-qemuSnicDetachInterface(virQEMUDriverPtr driver G_GNUC_UNUSED,
-                        virDomainNetDefPtr net)
-{
-    char port_uuid[VIR_UUID_STRING_BUFLEN];
-    char macaddr[VIR_MAC_STRING_BUFLEN];
-
-    virUUIDFormat(net->data.snic.uuid, port_uuid);
-    virMacAddrFormat(&net->mac, macaddr);
-    /*
-     * FIXME: fix port_name
-     */
-    if (virSnicDetachUserNetwork(port_uuid, port_uuid, macaddr) < 0) {
-        VIR_ERROR(_("Failed to detach snic interface %s"), port_uuid);
-        return -1;
-    }
-
-    return 0;
-}
-
-
-static int
 qemuSnicAllocatNetworkVF(virDomainDefPtr def,
                          virDomainNetDefPtr net)
 {
@@ -169,7 +148,7 @@ qemuSnicStartInterface(virQEMUDriverPtr driver,
     if (ret < 0) {
         char port_uuid[VIR_UUID_STRING_BUFLEN];
         virUUIDFormat(net->data.snic.uuid, port_uuid);
-        if (qemuSnicDetachInterface(driver, net) < 0) {
+        if (virSnicDetachUserNetwork(def, net) < 0) {
             VIR_WARN(_("Failed to detach vf %s for port_uuid %s"), bdfstr, port_uuid);
         }
         return -1;
@@ -181,7 +160,7 @@ qemuSnicStartInterface(virQEMUDriverPtr driver,
 }
 
 int
-qemuSnicDestroyInterface(virQEMUDriverPtr driver G_GNUC_UNUSED,
+qemuSnicDestroyInterface(virDomainDefPtr def,
                          virDomainNetDefPtr net)
 {
     g_autofree char *bdfstr = NULL;
@@ -195,7 +174,7 @@ qemuSnicDestroyInterface(virQEMUDriverPtr driver G_GNUC_UNUSED,
 
     virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_PROVISIONED);
 
-    if (qemuSnicDetachInterface(driver, net) < 0) {
+    if (virSnicDetachUserNetwork(def, net) < 0) {
         ret = -1;
     }
 

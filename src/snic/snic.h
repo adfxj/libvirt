@@ -86,9 +86,7 @@ typedef int
 (*virSnicAttachUserNetworkCB)(virSNICNetDefPtr snicnet);
 
 typedef int
-(*virSnicDetachUserNetworkCB)(const char *port_uuid,
-                              const char *port_name,
-                              const char *mac);
+(*virSnicDetachUserNetworkCB)(virDomainDefPtr def, virDomainNetDefPtr net);
 
 struct snicDriver {
     const char *name;
@@ -132,6 +130,4 @@ int
 virSnicAttachUserNetwork(virSNICNetDefPtr snicnet) G_GNUC_NO_INLINE;
 
 int
-virSnicDetachUserNetwork(const char *port_uuid,
-                         const char *port_name,
-                         const char *mac) G_GNUC_NO_INLINE;
+virSnicDetachUserNetwork(virDomainDefPtr def, virDomainNetDefPtr net) G_GNUC_NO_INLINE;

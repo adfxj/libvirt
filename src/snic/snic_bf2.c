@@ -442,6 +442,26 @@ virSnicBF2DelVdpaVf(struct snicDriver *drv, const char *path, const char *bdf)
     return 0;
 }
 
+static int
+virSnicBF2DetachUserNetwork(virDomainDefPtr def G_GNUC_UNUSED,
+                            virDomainNetDefPtr net)
+{
+    char port_uuid[VIR_UUID_STRING_BUFLEN];
+    char macaddr[VIR_MAC_STRING_BUFLEN];
+
+    virUUIDFormat(net->data.snic.uuid, port_uuid);
+    virMacAddrFormat(&net->mac, macaddr);
+    /*
+     * FIXME: fix port_name
+     */
+    if (SnicAgentDetachUserNetwork(port_uuid, port_uuid, macaddr) < 0) {
+        VIR_ERROR(_("Failed to detach snic interface %s"), port_uuid);
+        return -1;
+    }
+
+    return 0;
+}
+
 struct snicDriver snicDriverBF2 = {
     .name = "BF2",
     .probe      =  virSnicBF2Probe,
@@ -453,5 +473,5 @@ struct snicDriver snicDriverBF2 = {
     .addvdpavf  =  virSnicBF2AddVdpaVf,
     .delvdpavf  =  virSnicBF2DelVdpaVf,
     .attachUserNetwork = SnicAgentAttachUserNetwork,
-    .detachUserNetwork = SnicAgentDetachUserNetwork,
+    .detachUserNetwork = virSnicBF2DetachUserNetwork,
 };
