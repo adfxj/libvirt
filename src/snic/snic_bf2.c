@@ -227,9 +227,6 @@ static int virSnicBF2GetPFDevicesInfo(virSnicDataPtr snicData)
     netconf = virSnicGetDeviceType(SNIC_DEVICE_TYPE_NET);
     blkconf = virSnicGetDeviceType(SNIC_DEVICE_TYPE_BLK);
 
-    snicData->numa = 0;
-    snicData->queue_max = 2048;
-    snicData->queue_avail = 2040;
     total_pfs = netconf->pf_num + blkconf->pf_num;
     if (total_pfs) {
         snicData->pfs = g_new0(virSnicPFDataPtr, total_pfs);
@@ -250,32 +247,42 @@ static int virSnicBF2GetPFDevicesInfo(virSnicDataPtr snicData)
 
 
 static void
-virSnicBF2UpdateVFStatus(virSnicPFDataPtr pfdata,
-                         virSNICNetDefListPtr attachedDevices)
+virSnicBF2UpdatePFStats(virSnicPFDataPtr pfdata,
+                        virSNICDevStatsListPtr statslist,
+                        size_t *num_queues)
 {
     size_t i;
     size_t j;
 
-    if (!attachedDevices) {
+    if (!statslist) {
         return;
     }
 
-    for (i = 0; i < attachedDevices->naddrs; i++) {
+    *num_queues = 0;
+    for (i = 0; i < statslist->ndevs; i++) {
+        if (pfdata->type != statslist->devs[i]->dev_type) {
+            continue;
+        }
+
         for (j = 0; j < pfdata->num_virtual_functions; j++) {
             if (virPCIDeviceAddressEqual(pfdata->virtual_functions[j],
-                                         attachedDevices->addrs[i])) {
+                                         &statslist->devs[i]->vf_addr)) {
                 pfdata->virtual_functions_used[j] = true;
+                (*num_queues)++;
             }
         }
     }
 }
 
 static virSnicDataPtr
-virSnicBF2GetStats(virSNICNetDefListPtr attachedDevices)
+virSnicBF2GetStats(void)
 {
     virSnicDataPtr snicData = NULL;
+    g_autoptr(virSNICDevStatsList) statslist = NULL;
     int ret;
     size_t i;
+    size_t total_used_queues = 0;
+    size_t num_queues;
 
     snicData = g_new0(virSnicData, 1);
 
@@ -287,9 +294,18 @@ virSnicBF2GetStats(virSNICNetDefListPtr attachedDevices)
         return NULL;
     }
 
+    statslist = virSnicDevObjListGetDevStats(bf2State.snic_devs);
+
     for (i = 0; i < snicData->num_pfs; i++) {
-        virSnicBF2UpdateVFStatus(snicData->pfs[i], attachedDevices);
+        num_queues = 0;
+        virSnicBF2UpdatePFStats(snicData->pfs[i],
+                                statslist,
+                                &num_queues);
+        total_used_queues++;
     }
+    snicData->queue_max = virSnicGetTotalQueues();
+    snicData->queue_avail = snicData->queue_max - total_used_queues;
+
     return snicData;
 }
 
@@ -298,37 +314,17 @@ static char *
 virSnicBF2GetXMLDesc(void)
 {
 
-    virSNICNetDefListPtr attachedDevices = NULL;
     virSnicDataPtr snicData = NULL;
     char *desc = NULL;
 
-    attachedDevices = virDomainObjListGetAttachedSNICDevices(bf2State.qemu_driver->domains,
-                                                             NULL, NULL);
-
-    snicData = virSnicBF2GetStats(attachedDevices);
+    snicData = virSnicBF2GetStats();
     if (!snicData) {
-        goto cleanup;
+        return NULL;
     }
 
     desc = virSnicBF2FormatXML(snicData);
     virSnicDataFree(snicData);
-cleanup:
-    virSNICNetDefListFree(attachedDevices);
     return desc;
-}
-
-
-static
-bool virSnicBF2DomainObjListSnicDeviceFilter(virDomainObjPtr dom,
-                                             void *opaque)
-{
-    virDomainDefPtr def = opaque;
-    char uuid1[VIR_UUID_STRING_BUFLEN];
-    char uuid2[VIR_UUID_STRING_BUFLEN];
-
-    virUUIDFormat(def->uuid, uuid1);
-    virUUIDFormat(dom->def->uuid, uuid2);
-    return STREQ(uuid1, uuid2);
 }
 
 
@@ -339,15 +335,10 @@ virSnicBF2AllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net)
     virSnicPFDataPtr pfData = NULL;
     virPCIDeviceAddressPtr addr = NULL;
     size_t i, j;
-    virSNICNetDefListPtr attachedDevices = NULL;
     virSNICNetDefPtr snetDef = NULL;
     virSnicDevObjPtr sdevObj = NULL;
 
-    attachedDevices = virDomainObjListGetAttachedSNICDevices(bf2State.qemu_driver->domains,
-                                                             virSnicBF2DomainObjListSnicDeviceFilter,
-                                                             def);
-    snicData = virSnicBF2GetStats(attachedDevices);
-    virSNICNetDefListFree(attachedDevices);
+    snicData = virSnicBF2GetStats();
     if (!snicData) {
         return NULL;
     }
@@ -386,7 +377,7 @@ virSnicBF2VFExist(virPCIDeviceAddressPtr addr)
     virSnicPFDataPtr pfData = NULL;
     size_t i, j;
 
-    snicData = virSnicBF2GetStats(NULL);
+    snicData = virSnicBF2GetStats();
     if (!snicData) {
         return false;
     }

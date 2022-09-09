@@ -31,7 +31,7 @@ typedef struct _virSnicPFData virSnicPFData;
 typedef virSnicPFData *virSnicPFDataPtr;
 struct _virSnicPFData {
     uint32_t id;
-    uint32_t type;
+    virSnicDeviceTyper type;
     uint32_t domain;
     uint32_t bus;
     uint32_t slot;
