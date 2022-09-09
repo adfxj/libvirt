@@ -29,19 +29,6 @@
 VIR_LOG_INIT("qemu.qemu_snic");
 
 
-static void
-qemuSnicSetInterfaceFeature(virSNICNetDefPtr snicnet,
-                            const char *feature,
-                            const virTristateSwitch value)
-{
-    if (value == VIR_TRISTATE_SWITCH_ON) {
-        snicnet->enabled_features[snicnet->num_enabled_features] = g_strdup(feature);
-        snicnet->num_enabled_features++;
-    } else if (value == VIR_TRISTATE_SWITCH_OFF) {
-        snicnet->disabled_features[snicnet->num_disabled_features] = g_strdup(feature);
-        snicnet->num_disabled_features++;
-    }
-}
 
 
 static int
@@ -64,7 +51,7 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver G_GNUC_UNUSED,
                         virDomainDefPtr def,
                         virDomainNetDefPtr net)
 {
-    virSNICNetDefPtr snicnet = NULL;
+    g_autoptr(virSNICNetDef) snicnet = NULL;
     char *bdfstr = NULL;
 
     if (qemuSnicAllocatNetworkVF(def, net) < 0) {
@@ -82,45 +69,10 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver G_GNUC_UNUSED,
             net->data.snic.vf_addr = NULL;
         }
     }
-
-    snicnet = g_new0(virSNICNetDef, 1);
-    virUUIDFormat(net->data.snic.uuid, snicnet->port_uuid);
-
     bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
     VIR_INFO(_("Allocate SNIC VF %s for port_uuid %s"), bdfstr, snicnet->port_uuid);
     VIR_FREE(bdfstr);
-
-    /*
-     * FIXME: Generate port name
-     */
-    snicnet->port_name = g_strdup(snicnet->port_uuid);
-    virMacAddrFormat(&net->mac, snicnet->macaddr);
-
-    snicnet->queue_num = net->driver.virtio.queues;
-    snicnet->queue_size = net->driver.virtio.tx_queue_size > net->driver.virtio.rx_queue_size ?
-            net->driver.virtio.tx_queue_size : net->driver.virtio.rx_queue_size;
-
-    snicnet->mtu = net->mtu;
-    if (net->vlan.nTags > 0) {
-        snicnet->vlan_id = net->vlan.tag[0];
-    }
-
-    virPCIDeviceAddressCopy(&(snicnet->vf_addr), net->data.snic.vf_addr);
-
-    qemuSnicSetInterfaceFeature(snicnet, "csum", net->driver.virtio.host.csum);
-    qemuSnicSetInterfaceFeature(snicnet, "gso", net->driver.virtio.host.gso);
-    qemuSnicSetInterfaceFeature(snicnet, "host_tso4", net->driver.virtio.host.tso4);
-    qemuSnicSetInterfaceFeature(snicnet, "host_tso6", net->driver.virtio.host.tso6);
-    qemuSnicSetInterfaceFeature(snicnet, "host_ecn", net->driver.virtio.host.ecn);
-    qemuSnicSetInterfaceFeature(snicnet, "host_ufo", net->driver.virtio.host.ufo);
-    qemuSnicSetInterfaceFeature(snicnet, "mrg_rxbuf", net->driver.virtio.host.mrg_rxbuf);
-
-    qemuSnicSetInterfaceFeature(snicnet, "guest_csum", net->driver.virtio.guest.csum);
-    qemuSnicSetInterfaceFeature(snicnet, "guest_tso4", net->driver.virtio.guest.tso4);
-    qemuSnicSetInterfaceFeature(snicnet, "guest_tso6", net->driver.virtio.guest.tso6);
-    qemuSnicSetInterfaceFeature(snicnet, "guest_ecn", net->driver.virtio.guest.ecn);
-    qemuSnicSetInterfaceFeature(snicnet, "guest_ufo", net->driver.virtio.guest.ufo);
-
+    snicnet = virSNICCreateSNICNetDef(net);
     if (virSnicAttachUserNetwork(snicnet) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        _("Failed to attach vf for port_uuid %s"), snicnet->port_uuid);
