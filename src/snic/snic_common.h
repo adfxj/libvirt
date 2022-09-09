@@ -23,7 +23,7 @@
 #include "internal.h"
 #include "virpci.h"
 #include "virmacaddr.h"
-
+#include "conf/virconftypes.h"
 
 typedef struct _virSNICNetDefList virSNICNetDefList;
 typedef virSNICNetDefList *virSNICNetDefListPtr;
@@ -62,3 +62,6 @@ virSNICNetDefFree(virSNICNetDefPtr def);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICNetDef,
                               virSNICNetDefFree);
+
+virSNICNetDefPtr
+virSNICCreateSNICNetDef(virDomainNetDefPtr net);

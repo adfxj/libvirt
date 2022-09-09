@@ -23,6 +23,8 @@
 #include "snic_common.h"
 #include "virlog.h"
 #include "viralloc.h"
+#include "viruuid.h"
+#include "qemu/qemu_conf.h"
 
 #define VIR_FROM_THIS VIR_FROM_SNIC
 VIR_LOG_INIT("snic.snic_common");
@@ -64,4 +66,61 @@ virSNICNetDefListFree(virSNICNetDefListPtr list)
 
     VIR_FREE(list->addrs);
     VIR_FREE(list);
+}
+
+
+static void
+virSNICSetNetFeature(virSNICNetDefPtr snicnet,
+                     const char *feature,
+                     const virTristateSwitch value)
+{
+    if (value == VIR_TRISTATE_SWITCH_ON) {
+        snicnet->enabled_features[snicnet->num_enabled_features] = g_strdup(feature);
+        snicnet->num_enabled_features++;
+    } else if (value == VIR_TRISTATE_SWITCH_OFF) {
+        snicnet->disabled_features[snicnet->num_disabled_features] = g_strdup(feature);
+        snicnet->num_disabled_features++;
+    }
+}
+
+virSNICNetDefPtr
+virSNICCreateSNICNetDef(virDomainNetDefPtr net)
+{
+    virSNICNetDefPtr snicnet = NULL;
+
+    snicnet = g_new0(virSNICNetDef, 1);
+    virUUIDFormat(net->data.snic.uuid, snicnet->port_uuid);
+
+    /*
+     * FIXME: Generate port name. Note that for the same domain net def,
+     * we must generate the same port
+     */
+    snicnet->port_name = g_strdup(snicnet->port_uuid);
+    virMacAddrFormat(&net->mac, snicnet->macaddr);
+
+    snicnet->queue_num = net->driver.virtio.queues;
+    snicnet->queue_size = net->driver.virtio.tx_queue_size > net->driver.virtio.rx_queue_size ?
+            net->driver.virtio.tx_queue_size : net->driver.virtio.rx_queue_size;
+
+    snicnet->mtu = net->mtu;
+    if (net->vlan.nTags > 0) {
+        snicnet->vlan_id = net->vlan.tag[0];
+    }
+
+    virPCIDeviceAddressCopy(&(snicnet->vf_addr), net->data.snic.vf_addr);
+
+    virSNICSetNetFeature(snicnet, "csum", net->driver.virtio.host.csum);
+    virSNICSetNetFeature(snicnet, "gso", net->driver.virtio.host.gso);
+    virSNICSetNetFeature(snicnet, "host_tso4", net->driver.virtio.host.tso4);
+    virSNICSetNetFeature(snicnet, "host_tso6", net->driver.virtio.host.tso6);
+    virSNICSetNetFeature(snicnet, "host_ecn", net->driver.virtio.host.ecn);
+    virSNICSetNetFeature(snicnet, "host_ufo", net->driver.virtio.host.ufo);
+    virSNICSetNetFeature(snicnet, "mrg_rxbuf", net->driver.virtio.host.mrg_rxbuf);
+
+    virSNICSetNetFeature(snicnet, "guest_csum", net->driver.virtio.guest.csum);
+    virSNICSetNetFeature(snicnet, "guest_tso4", net->driver.virtio.guest.tso4);
+    virSNICSetNetFeature(snicnet, "guest_tso6", net->driver.virtio.guest.tso6);
+    virSNICSetNetFeature(snicnet, "guest_ecn", net->driver.virtio.guest.ecn);
+    virSNICSetNetFeature(snicnet, "guest_ufo", net->driver.virtio.guest.ufo);
+    return snicnet;
 }
