@@ -9902,6 +9902,7 @@ qemuMonitorJSONCPRFork(qemuMonitorPtr mon,
 
     cmd = qemuMonitorJSONMakeCommand("cpr-fork",
                                      "a:argv", &cmdsJSON,
+                                     "b:deferred", true,
                                      NULL);
 
     if (qemuMonitorJSONCommand(mon, cmd, &reply) < 0)

@@ -48,6 +48,10 @@ qemuUpgradeUpdateJobType(qemuDomainJobInfoPtr jobInfo)
         jobInfo->status = QEMU_DOMAIN_JOB_STATUS_FAILED;
         break;
 
+    case QEMU_MONITOR_UPGRADE_STATUS_DEFERRED:
+        jobInfo->status = QEMU_DOMAIN_JOB_STATUS_PAUSED;
+        break;
+
     case QEMU_MONITOR_UPGRADE_STATUS_SUCCESS:
         jobInfo->status = QEMU_DOMAIN_JOB_STATUS_COMPLETED;
         break;

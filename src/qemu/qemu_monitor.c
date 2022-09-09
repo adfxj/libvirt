@@ -211,7 +211,8 @@ VIR_ENUM_IMPL(qemuMonitorMemoryFailureAction,
 
 VIR_ENUM_IMPL(qemuMonitorUpgradeStatus,
               QEMU_MONITOR_UPGRADE_STATUS_LAST,
-	      "inactive", "failed", "success",
+              "inactive", "deferred",
+              "failed", "success",
 );
 
 #if DEBUG_RAW_IO
