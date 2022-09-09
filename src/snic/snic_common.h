@@ -24,6 +24,7 @@
 #include "virpci.h"
 #include "virmacaddr.h"
 #include "conf/virconftypes.h"
+#include "snic_conf.h"
 
 typedef struct _virSNICNetDefList virSNICNetDefList;
 typedef virSNICNetDefList *virSNICNetDefListPtr;
@@ -62,6 +63,29 @@ virSNICNetDefFree(virSNICNetDefPtr def);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICNetDef,
                               virSNICNetDefFree);
+
+
+typedef struct _virSNICDevStats virSNICDevStats;
+typedef virSNICDevStats *virSNICDevStatsPtr;
+struct _virSNICDevStats {
+    virSnicDeviceTyper dev_type;
+    virPCIDeviceAddress vf_addr;
+    uint32_t queue_num;
+};
+
+
+typedef struct _virSNICDevStatsList virSNICDevStatsList;
+typedef virSNICDevStatsList *virSNICDevStatsListPtr;
+struct _virSNICDevStatsList {
+    size_t ndevs;
+    virSNICDevStatsPtr *devs;
+};
+
+void
+virSNICDevStatsListFree(virSNICDevStatsListPtr statslist);
+G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICDevStatsList,
+                              virSNICDevStatsListFree);
+
 
 virSNICNetDefPtr
 virSNICCreateSNICNetDef(virDomainNetDefPtr net);

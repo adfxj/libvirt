@@ -70,6 +70,32 @@ virSNICNetDefListFree(virSNICNetDefListPtr list)
 
 
 static void
+virSNICDevStatsFree(virSNICDevStatsPtr stats)
+{
+    VIR_FREE(stats);
+}
+
+
+void
+virSNICDevStatsListFree(virSNICDevStatsListPtr statslist)
+{
+    size_t i;
+
+    if (!statslist) {
+        return;
+    }
+
+    for (i = 0; i < statslist->ndevs; i++) {
+        virSNICDevStatsFree(statslist->devs[i]);
+    }
+
+    VIR_FREE(statslist->devs);
+    VIR_FREE(statslist);
+
+}
+
+
+static void
 virSNICSetNetFeature(virSNICNetDefPtr snicnet,
                      const char *feature,
                      const virTristateSwitch value)

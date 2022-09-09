@@ -261,3 +261,43 @@ virSnicDevObjListRemove(virSnicDevObjListPtr list,
     virObjectUnref(obj);
     virObjectRWUnlock(list);
 }
+
+
+static int
+virSnicDevObjListGetStatCallback(void *payload,
+                                 const char *name G_GNUC_UNUSED,
+                                 void *opaque)
+{
+    virSnicDevObjPtr obj = payload;
+    virSNICDevStatsListPtr statslist = opaque;
+    virSNICDevStatsPtr stats = NULL;
+
+    stats = g_new0(virSNICDevStats, 1);
+    stats->dev_type = obj->dev_type;
+    if (obj->dev_type == SNIC_DEVICE_TYPE_NET) {
+        virPCIDeviceAddressCopy(&stats->vf_addr,
+                                &(obj->u.def->vf_addr));
+        stats->queue_num = obj->u.def->queue_num;
+    }
+    statslist->devs[statslist->ndevs] = stats;
+    statslist->ndevs++;
+    return 0;
+
+}
+
+virSNICDevStatsListPtr
+virSnicDevObjListGetDevStats(virSnicDevObjListPtr list)
+{
+    size_t size;
+    virSNICDevStatsListPtr statslist = g_new0(virSNICDevStatsList, 1);;
+
+    virObjectRWLockWrite(list);
+    size = virHashSize(list->objs);
+    if (size) {
+        statslist->devs = g_new0(virSNICDevStatsPtr, size);
+        virHashForEach(list->objs, virSnicDevObjListGetStatCallback, statslist);
+    }
+    virObjectRWUnlock(list);
+
+    return statslist;
+}

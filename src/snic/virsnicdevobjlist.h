@@ -58,3 +58,6 @@ virSnicDevObjListUpdateNetDef(virSnicDevObjListPtr nets,
 void
 virSnicDevObjListRemove(virSnicDevObjListPtr nets,
                         virSnicDevObjPtr obj);
+
+virSNICDevStatsListPtr
+virSnicDevObjListGetDevStats(virSnicDevObjListPtr list);
