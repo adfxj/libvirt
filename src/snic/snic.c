@@ -153,7 +153,7 @@ virSnicGetXMLDesc(void)
  *         NULL on error
  */
 virPCIDeviceAddressPtr
-virSnicAllocNetworkVF(virDomainDefPtr def)
+virSnicAllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net)
 {
     if (!virSnicProbe()) {
         return NULL;
@@ -162,7 +162,7 @@ virSnicAllocNetworkVF(virDomainDefPtr def)
     if (!drv_plugged->allocNetworkVF) {
         return NULL;
     }
-    return drv_plugged->allocNetworkVF(def);
+    return drv_plugged->allocNetworkVF(def, net);
 }
 
 

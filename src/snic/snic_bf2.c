@@ -325,7 +325,7 @@ bool virSnicBF2DomainObjListSnicDeviceFilter(virDomainObjPtr dom,
 
 
 static virPCIDeviceAddressPtr
-virSnicBF2AllocNetworkVF(virDomainDefPtr def)
+virSnicBF2AllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net G_GNUC_UNUSED)
 {
     g_autoptr(virSnicData) snicData = NULL;
     virSnicPFDataPtr pfData = NULL;

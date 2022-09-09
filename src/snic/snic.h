@@ -72,7 +72,7 @@ typedef char *
 (*virSnicGetXMLDescCB)(void);
 
 typedef virPCIDeviceAddressPtr
-(*virSnicAllocNetworkVFCB)(virDomainDefPtr def);
+(*virSnicAllocNetworkVFCB)(virDomainDefPtr def, virDomainNetDefPtr net);
 
 typedef bool
 (*virSnicVFExistCB)(virPCIDeviceAddressPtr pciAddr);
@@ -116,7 +116,7 @@ char*
 virSnicGetXMLDesc(void) G_GNUC_NO_INLINE;
 
 virPCIDeviceAddressPtr
-virSnicAllocNetworkVF(virDomainDefPtr def);
+virSnicAllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net);
 
 bool
 virSnicVFExist(virPCIDeviceAddressPtr pciAddr);

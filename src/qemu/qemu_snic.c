@@ -36,7 +36,7 @@ qemuSnicAllocatNetworkVF(virDomainDefPtr def,
                          virDomainNetDefPtr net)
 {
     if (!virDomainNetGetSnicVFState(net)) {
-        net->data.snic.vf_addr = virSnicAllocNetworkVF(def);
+        net->data.snic.vf_addr = virSnicAllocNetworkVF(def, net);
         virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_ALLOCATED);
     }
 
