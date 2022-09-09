@@ -121,7 +121,7 @@ virSnicInitialize(void)
 int
 virSnicCleanup(void)
 {
-    if (!drv_plugged->cleanup) {
+    if (!drv_plugged || !drv_plugged->cleanup) {
         return 0;
     }
     return drv_plugged->cleanup();
