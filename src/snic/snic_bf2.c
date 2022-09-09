@@ -25,7 +25,7 @@
 #include "snic.h"
 #include "snic_bf2.h"
 #include "snic_conf.h"
-#include "snic_common.h"
+#include "virsnicdevobjlist.h"
 #include "virstring.h"
 #include "virlog.h"
 #include "vircommand.h"
@@ -42,6 +42,7 @@ VIR_LOG_INIT("snic.snic_bf2");
 
 struct SnicBF2State {
     virQEMUDriverPtr qemu_driver;
+    virSnicDevObjListPtr snic_devs;
 } bf2State;
 
 
@@ -74,6 +75,12 @@ virSnicBF2Initialize(virQEMUDriverPtr qemu_driver)
         return -1;
     }
 
+    bf2State.snic_devs = virSnicDevObjListNew();
+    if (!bf2State.snic_devs) {
+        virSnicConfDispose();
+        return -1;
+    }
+
     rpcServer = virSnicGetRPCServerInfo();
     SnicAgentInit(rpcServer->ip, (uint16_t)rpcServer->port);
     bf2State.qemu_driver = qemu_driver;
@@ -85,6 +92,7 @@ static int
 virSnicBF2Cleanup(void)
 {
     virSnicConfDispose();
+    virSnicDevObjListFree(bf2State.snic_devs);
     SnicAgentDeinit();
     return 0;
 }
@@ -325,13 +333,15 @@ bool virSnicBF2DomainObjListSnicDeviceFilter(virDomainObjPtr dom,
 
 
 static virPCIDeviceAddressPtr
-virSnicBF2AllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net G_GNUC_UNUSED)
+virSnicBF2AllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net)
 {
     g_autoptr(virSnicData) snicData = NULL;
     virSnicPFDataPtr pfData = NULL;
     virPCIDeviceAddressPtr addr = NULL;
     size_t i, j;
     virSNICNetDefListPtr attachedDevices = NULL;
+    virSNICNetDefPtr snetDef = NULL;
+    virSnicDevObjPtr sdevObj = NULL;
 
     attachedDevices = virDomainObjListGetAttachedSNICDevices(bf2State.qemu_driver->domains,
                                                              virSnicBF2DomainObjListSnicDeviceFilter,
@@ -349,6 +359,15 @@ virSnicBF2AllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net G_GNUC_UNUS
         }
         for (j = 0; j < pfData->num_virtual_functions; j++) {
             if (!pfData->virtual_functions_used[j]) {
+                snetDef = virSNICCreateSNICNetDef(net);
+                sdevObj = virSnicDevObjListAssinNetDef(bf2State.snic_devs, snetDef);
+                if (!sdevObj) {
+                    virSNICNetDefFree(snetDef);
+                     return NULL;
+                }
+                virUUIDFormat(def->uuid, sdevObj->domain_uuid);
+                virSnicDevObjEndAPI(&sdevObj);
+
                 addr = g_new0(virPCIDeviceAddress, 1);
                 virPCIDeviceAddressCopy(addr,
                                         pfData->virtual_functions[j]);
@@ -445,12 +464,22 @@ virSnicBF2DelVdpaVf(struct snicDriver *drv, const char *path, const char *bdf)
 
 
 static int
-virSnicBF2AttachUserNetwork(virDomainDefPtr def G_GNUC_UNUSED,
+virSnicBF2AttachUserNetwork(virDomainDefPtr def,
                             virDomainNetDefPtr net)
 {
-    g_autoptr(virSNICNetDef) snicnet = NULL;
-    snicnet = virSNICCreateSNICNetDef(net);
-    return SnicAgentAttachUserNetwork(snicnet);
+    virSNICNetDefPtr snetDef = NULL;
+    virSnicDevObjPtr sdevObj = NULL;
+
+    snetDef = virSNICCreateSNICNetDef(net);
+    sdevObj = virSnicDevObjListUpdateNetDef(bf2State.snic_devs, snetDef);
+    if (!sdevObj) {
+        virSNICNetDefFree(snetDef);
+        return -1;
+    }
+    virUUIDFormat(def->uuid, sdevObj->domain_uuid);
+    virSnicDevObjEndAPI(&sdevObj);
+
+    return SnicAgentAttachUserNetwork(snetDef);
 }
 
 
@@ -460,8 +489,15 @@ virSnicBF2DetachUserNetwork(virDomainDefPtr def G_GNUC_UNUSED,
 {
     char port_uuid[VIR_UUID_STRING_BUFLEN];
     char macaddr[VIR_MAC_STRING_BUFLEN];
+    virSnicDevObjPtr snetObj = NULL;
 
     virUUIDFormat(net->data.snic.uuid, port_uuid);
+    snetObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, port_uuid);
+    if (snetObj) {
+        virSnicDevObjListRemove(bf2State.snic_devs, snetObj);
+        virSnicDevObjEndAPI(&snetObj);
+    }
+
     virMacAddrFormat(&net->mac, macaddr);
     /*
      * FIXME: fix port_name
