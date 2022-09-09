@@ -736,3 +736,5 @@ qemuMonitorJSONCPRFork(qemuMonitorPtr mon,
                        int *pid);
 
 int qemuMonitorJSONQuit(qemuMonitorPtr mon);
+
+int qemuMonitorJSONCPRLoadMemfd(qemuMonitorPtr mon);

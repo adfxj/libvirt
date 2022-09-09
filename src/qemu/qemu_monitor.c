@@ -4880,3 +4880,11 @@ qemuMonitorSetQuitting(qemuMonitorPtr mon, bool quitting)
 {
     mon->isQuitting = quitting;
 }
+
+int
+qemuMonitorCPRLoadMemfd(qemuMonitorPtr mon)
+{
+    QEMU_CHECK_MONITOR(mon);
+
+    return qemuMonitorJSONCPRLoadMemfd(mon);
+}
