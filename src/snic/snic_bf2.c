@@ -25,6 +25,7 @@
 #include "snic.h"
 #include "snic_bf2.h"
 #include "snic_conf.h"
+#include "snic_common.h"
 #include "virstring.h"
 #include "virlog.h"
 #include "vircommand.h"
@@ -442,6 +443,17 @@ virSnicBF2DelVdpaVf(struct snicDriver *drv, const char *path, const char *bdf)
     return 0;
 }
 
+
+static int
+virSnicBF2AttachUserNetwork(virDomainDefPtr def G_GNUC_UNUSED,
+                            virDomainNetDefPtr net)
+{
+    g_autoptr(virSNICNetDef) snicnet = NULL;
+    snicnet = virSNICCreateSNICNetDef(net);
+    return SnicAgentAttachUserNetwork(snicnet);
+}
+
+
 static int
 virSnicBF2DetachUserNetwork(virDomainDefPtr def G_GNUC_UNUSED,
                             virDomainNetDefPtr net)
@@ -472,6 +484,6 @@ struct snicDriver snicDriverBF2 = {
     .vfExist    =  virSnicBF2VFExist,
     .addvdpavf  =  virSnicBF2AddVdpaVf,
     .delvdpavf  =  virSnicBF2DelVdpaVf,
-    .attachUserNetwork = SnicAgentAttachUserNetwork,
+    .attachUserNetwork = virSnicBF2AttachUserNetwork,
     .detachUserNetwork = virSnicBF2DetachUserNetwork,
 };

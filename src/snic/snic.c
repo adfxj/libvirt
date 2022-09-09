@@ -241,7 +241,7 @@ virSnicDelVdpaVf(const char *path, const char *bdf)
  * Returns 0 on success. -1 on error
  */
 int
-virSnicAttachUserNetwork(virSNICNetDefPtr snicnet)
+virSnicAttachUserNetwork(virDomainDefPtr def, virDomainNetDefPtr net)
 {
     if (!virSnicProbe()) {
         return -1;
@@ -250,7 +250,7 @@ virSnicAttachUserNetwork(virSNICNetDefPtr snicnet)
     if (!drv_plugged->attachUserNetwork) {
         return -1;
     }
-    return drv_plugged->attachUserNetwork(snicnet);
+    return drv_plugged->attachUserNetwork(def, net);
 }
 
 

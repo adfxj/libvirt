@@ -84,7 +84,7 @@ typedef int
 (*virSnicDelVdpaVfCB)(struct snicDriver *drv, const char *path, const char *bdf);
 
 typedef int
-(*virSnicAttachUserNetworkCB)(virSNICNetDefPtr snicnet);
+(*virSnicAttachUserNetworkCB)(virDomainDefPtr def, virDomainNetDefPtr net);
 
 typedef int
 (*virSnicDetachUserNetworkCB)(virDomainDefPtr def, virDomainNetDefPtr net);
@@ -128,7 +128,7 @@ int
 virSnicDelVdpaVf(const char *path, const char *bdf) G_GNUC_NO_INLINE;
 
 int
-virSnicAttachUserNetwork(virSNICNetDefPtr snicnet) G_GNUC_NO_INLINE;
+virSnicAttachUserNetwork(virDomainDefPtr def, virDomainNetDefPtr net) G_GNUC_NO_INLINE;
 
 int
 virSnicDetachUserNetwork(virDomainDefPtr def, virDomainNetDefPtr net) G_GNUC_NO_INLINE;

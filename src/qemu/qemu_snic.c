@@ -51,7 +51,7 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver G_GNUC_UNUSED,
                         virDomainDefPtr def,
                         virDomainNetDefPtr net)
 {
-    g_autoptr(virSNICNetDef) snicnet = NULL;
+    char port_uuid[VIR_UUID_STRING_BUFLEN];
     char *bdfstr = NULL;
 
     if (qemuSnicAllocatNetworkVF(def, net) < 0) {
@@ -69,13 +69,14 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver G_GNUC_UNUSED,
             net->data.snic.vf_addr = NULL;
         }
     }
+
+    virUUIDFormat(net->data.snic.uuid, port_uuid);
     bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
-    VIR_INFO(_("Allocate SNIC VF %s for port_uuid %s"), bdfstr, snicnet->port_uuid);
+    VIR_INFO(_("Allocate SNIC VF %s for port_uuid %s"), bdfstr, port_uuid);
     VIR_FREE(bdfstr);
-    snicnet = virSNICCreateSNICNetDef(net);
-    if (virSnicAttachUserNetwork(snicnet) < 0) {
+    if (virSnicAttachUserNetwork(def, net) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
-                       _("Failed to attach vf for port_uuid %s"), snicnet->port_uuid);
+                       _("Failed to attach vf for port_uuid %s"), port_uuid);
         return -1;
     }
     return 0;
