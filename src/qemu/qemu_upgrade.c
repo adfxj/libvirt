@@ -63,6 +63,26 @@ qemuUpgradeUpdateJobType(qemuDomainJobInfoPtr jobInfo)
 }
 
 static int
+qemuDomainUpgradeValideHotpluggableVcpus(virQEMUDriverPtr driver,
+                                         virDomainObjPtr vm,
+                                         qemuDomainAsyncJob asyncJob)
+{
+    /* check if vm has hotpluggable vcpus */
+    if (qemuDomainHasHotpluggableStartupVcpus(vm->def)) {
+        if (qemuDomainRefreshVcpuInfo(driver, vm, asyncJob, false) < 0)
+            return -1;
+
+        if (qemuProcessValidateHotpluggableVcpus(vm->def) < 0)
+            return -1;
+
+        if (qemuProcessSetupHotpluggableVcpus(driver, vm, asyncJob) < 0)
+            return -1;
+    }
+
+    return 0;
+}
+
+static int
 qemuDomainUpgradeJobCheckStatus(virQEMUDriverPtr driver G_GNUC_UNUSED,
                                 virDomainObjPtr vm,
                                 qemuDomainAsyncJob asyncJob G_GNUC_UNUSED)
@@ -87,10 +107,20 @@ qemuDomainUpgradeJobCheckStatus(virQEMUDriverPtr driver G_GNUC_UNUSED,
     return ret;
 }
 
+/*
+ * Check if cpr cmd complete
+ * cpr-fork may publish failed, deferred, success events,
+ * cpr-load-memfd may publish failed, success events.
+ * if deferred event was got, cpr-load-memfd need to be called.
+ * return value:
+ * -1, cmd complete with failed
+ *  0, cmd executing is in process
+ *  1, cmd complete with success or deferred
+ **/
 static int
-qemuUpgradeCompleted(virQEMUDriverPtr driver G_GNUC_UNUSED,
-                     virDomainObjPtr vm,
-                     qemuDomainAsyncJob asyncJob G_GNUC_UNUSED)
+qemuUpgradeCPRCmdComplete(virQEMUDriverPtr driver G_GNUC_UNUSED,
+                          virDomainObjPtr vm,
+                          qemuDomainAsyncJob asyncJob G_GNUC_UNUSED)
 {
     qemuDomainObjPrivatePtr priv = vm->privateData;
     qemuDomainJobInfoPtr jobInfo = priv->job.current;
@@ -98,7 +128,8 @@ qemuUpgradeCompleted(virQEMUDriverPtr driver G_GNUC_UNUSED,
     if (qemuDomainUpgradeJobCheckStatus(driver, vm, asyncJob) < 0)
         return -1;
 
-    if (jobInfo->status == QEMU_DOMAIN_JOB_STATUS_COMPLETED)
+    if ((jobInfo->status == QEMU_DOMAIN_JOB_STATUS_COMPLETED) ||
+        (jobInfo->status == QEMU_DOMAIN_JOB_STATUS_PAUSED))
         return 1;
 
     return 0;
@@ -117,7 +148,7 @@ qemuUpgradeWaitForCompletion(virQEMUDriverPtr driver,
 
     jobInfo->status = QEMU_DOMAIN_JOB_STATUS_UPGRADING;
 
-    while ((rv = qemuUpgradeCompleted(driver, vm, asyncJob)) < 1) {
+    while ((rv = qemuUpgradeCPRCmdComplete(driver, vm, asyncJob)) < 1) {
         int rc = -1;
 
         if (rv < 0)
@@ -187,7 +218,24 @@ qemuDomainUpgradeSwitchOver(virQEMUDriverPtr driver,
     if (qemuProcessInitMonitor(driver, vm, asyncJob) < 0)
         goto rollback;
 
+    if (qemuDomainUpgradeValideHotpluggableVcpus(driver, vm, asyncJob) < 0)
+        goto rollback;
+
     if (qemuMigrationCapsCheck(driver, vm, asyncJob) < 0)
+        goto rollback;
+
+    if (qemuDomainObjEnterMonitorAsync(driver, vm, asyncJob) < 0)
+        goto rollback;
+
+    if (qemuMonitorCPRLoadMemfd(child_mon) < 0) {
+        ignore_value(qemuDomainObjExitMonitor(driver, vm));
+        goto rollback;
+    }
+
+    if (qemuDomainObjExitMonitor(driver, vm) < 0)
+        goto rollback;
+
+    if (qemuUpgradeWaitForCompletion(driver, vm, asyncJob) < 0)
         goto rollback;
 
     if (qemuDomainObjEnterMonitorAsync(driver, vm, asyncJob) < 0)
@@ -449,8 +497,25 @@ qemuDomainDoUpgrade(virQEMUDriverPtr driver,
 
 endjob:
     if (ret < 0) {
+        qemuDomainJobInfoPtr jobInfo = priv->job.current;
+
+        if (jobInfo->status == QEMU_DOMAIN_JOB_STATUS_PAUSED) {
+            if (qemuDomainObjEnterMonitorAsync(driver, vm,
+                                               QEMU_ASYNC_JOB_UPGRADE) < 0)
+                goto event;
+
+            if (qemuMonitorStartCPUs(qemuDomainGetMonitor(vm)) < 0) {
+                ignore_value(qemuDomainObjExitMonitor(driver, vm));
+                goto event;
+            }
+
+            if (qemuDomainObjExitMonitor(driver, vm) < 0)
+                goto event;
+        }
+
+event:
         event = virDomainEventUpgradeNewFromObj(vm,
-            VIR_DOMAIN_EVENT_UPGRADE_STATUS_FAILED);
+                VIR_DOMAIN_EVENT_UPGRADE_STATUS_FAILED);
     }
 
     qemuDomainObjEndAsyncJob(driver, vm);
