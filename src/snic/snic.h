@@ -71,7 +71,7 @@ typedef int
 typedef char *
 (*virSnicGetXMLDescCB)(void);
 
-typedef virPCIDeviceAddressPtr
+typedef int
 (*virSnicAllocNetworkVFCB)(virDomainDefPtr def, virDomainNetDefPtr net);
 
 typedef bool
@@ -115,7 +115,7 @@ virSnicCleanup(void) G_GNUC_NO_INLINE;
 char*
 virSnicGetXMLDesc(void) G_GNUC_NO_INLINE;
 
-virPCIDeviceAddressPtr
+int
 virSnicAllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net);
 
 bool

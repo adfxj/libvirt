@@ -149,18 +149,17 @@ virSnicGetXMLDesc(void)
  *
  * Get an available network vf
  *
- * Returns a pointer to virPCIDeviceAddress object on success.
- *         NULL on error
+ * Returns 0 on success, -1 on error
  */
-virPCIDeviceAddressPtr
+int
 virSnicAllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net)
 {
     if (!virSnicProbe()) {
-        return NULL;
+        return -1;
     }
 
     if (!drv_plugged->allocNetworkVF) {
-        return NULL;
+        return -1;
     }
     return drv_plugged->allocNetworkVF(def, net);
 }
