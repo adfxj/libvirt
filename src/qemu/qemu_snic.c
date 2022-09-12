@@ -74,6 +74,7 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver G_GNUC_UNUSED,
     VIR_INFO(_("Allocate SNIC VF %s for port_uuid %s"), bdfstr, port_uuid);
     VIR_FREE(bdfstr);
     if (virSnicAttachUserNetwork(def, net) < 0) {
+        virSnicDeallocNetworkVF(def, net);
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        _("Failed to attach vf for port_uuid %s"), port_uuid);
         return -1;
