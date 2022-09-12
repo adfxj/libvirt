@@ -276,3 +276,11 @@ int qemuProcessPrepareDomainStorage(virQEMUDriverPtr driver,
                                     qemuDomainObjPrivatePtr priv,
                                     virQEMUDriverConfigPtr cfg,
                                     unsigned int flags);
+
+int qemuDomainHasHotpluggableStartupVcpus(virDomainDefPtr def);
+
+int qemuProcessValidateHotpluggableVcpus(virDomainDefPtr def);
+
+int qemuProcessSetupHotpluggableVcpus(virQEMUDriverPtr driver,
+                                      virDomainObjPtr vm,
+                                      qemuDomainAsyncJob asyncJob);

@@ -5984,7 +5984,7 @@ qemuProcessSetupIOThreads(virDomainObjPtr vm)
 }
 
 
-static int
+int
 qemuProcessValidateHotpluggableVcpus(virDomainDefPtr def)
 {
     virDomainVcpuDefPtr vcpu;
@@ -6054,7 +6054,7 @@ qemuProcessValidateHotpluggableVcpus(virDomainDefPtr def)
 }
 
 
-static int
+int
 qemuDomainHasHotpluggableStartupVcpus(virDomainDefPtr def)
 {
     size_t maxvcpus = virDomainDefGetVcpusMax(def);
@@ -6083,7 +6083,7 @@ qemuProcessVcpusSortOrder(const void *a,
 }
 
 
-static int
+int
 qemuProcessSetupHotpluggableVcpus(virQEMUDriverPtr driver,
                                   virDomainObjPtr vm,
                                   qemuDomainAsyncJob asyncJob)
