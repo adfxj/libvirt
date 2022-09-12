@@ -46,8 +46,7 @@ qemuSnicAllocatNetworkVF(virDomainDefPtr def,
 }
 
 static int
-qemuSnicAttachInterface(virQEMUDriverPtr driver G_GNUC_UNUSED,
-                        virDomainDefPtr def,
+qemuSnicAttachInterface(virDomainDefPtr def,
                         virDomainNetDefPtr net)
 {
     char port_uuid[VIR_UUID_STRING_BUFLEN];
@@ -104,14 +103,13 @@ qemuSnicDetachInterface(virDomainDefPtr def,
 
 
 int
-qemuSnicStartInterface(virQEMUDriverPtr driver,
-                       virDomainDefPtr def,
+qemuSnicStartInterface(virDomainDefPtr def,
                        virDomainNetDefPtr net)
 {
     int ret;
     g_autofree char *bdfstr = NULL;
 
-    if (qemuSnicAttachInterface(driver, def, net) < 0) {
+    if (qemuSnicAttachInterface(def, net) < 0) {
         return -1;
     }
     virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_PROVISIONED);
