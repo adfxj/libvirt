@@ -500,15 +500,8 @@ virSnicBF2DetachUserNetwork(virDomainDefPtr def G_GNUC_UNUSED,
 {
     char port_uuid[VIR_UUID_STRING_BUFLEN];
     char macaddr[VIR_MAC_STRING_BUFLEN];
-    virSnicDevObjPtr snetObj = NULL;
 
     virUUIDFormat(net->data.snic.uuid, port_uuid);
-    snetObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, port_uuid);
-    if (snetObj) {
-        virSnicDevObjListRemove(bf2State.snic_devs, snetObj);
-        virSnicDevObjEndAPI(&snetObj);
-    }
-
     virMacAddrFormat(&net->mac, macaddr);
     /*
      * FIXME: fix port_name
