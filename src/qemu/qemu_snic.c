@@ -82,6 +82,27 @@ qemuSnicAttachInterface(virQEMUDriverPtr driver G_GNUC_UNUSED,
     return 0;
 }
 
+
+static int
+qemuSnicDetachInterface(virDomainDefPtr def,
+                        virDomainNetDefPtr net)
+{
+    int ret = 0;
+    g_autofree char *bdfstr = NULL;
+    char port_uuid[VIR_UUID_STRING_BUFLEN];
+
+    bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
+    if (virSnicDetachUserNetwork(def, net) < 0) {
+        virUUIDFormat(net->data.snic.uuid, port_uuid);
+        VIR_WARN(_("Failed to detach vf %s for port_uuid %s"), bdfstr, port_uuid);
+        ret = -1;
+    }
+    virSnicDeallocNetworkVF(def, net);
+    virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_NONE);
+    return ret;
+}
+
+
 int
 qemuSnicStartInterface(virQEMUDriverPtr driver,
                        virDomainDefPtr def,
@@ -93,17 +114,12 @@ qemuSnicStartInterface(virQEMUDriverPtr driver,
     if (qemuSnicAttachInterface(driver, def, net) < 0) {
         return -1;
     }
-
     virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_PROVISIONED);
 
     bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
     ret = virSnicAddVdpaVf(net->data.snic.vhu->data.nix.path, bdfstr);
     if (ret < 0) {
-        char port_uuid[VIR_UUID_STRING_BUFLEN];
-        virUUIDFormat(net->data.snic.uuid, port_uuid);
-        if (virSnicDetachUserNetwork(def, net) < 0) {
-            VIR_WARN(_("Failed to detach vf %s for port_uuid %s"), bdfstr, port_uuid);
-        }
+        qemuSnicDetachInterface(def, net);
         return -1;
     }
 
@@ -127,11 +143,9 @@ qemuSnicDestroyInterface(virDomainDefPtr def,
 
     virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_PROVISIONED);
 
-    if (virSnicDetachUserNetwork(def, net) < 0) {
+    if (qemuSnicDetachInterface(def, net) < 0) {
         ret = -1;
     }
-
-    virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_ALLOCATED);
 
     return ret;
 }
