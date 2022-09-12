@@ -1622,6 +1622,7 @@ virSnicAddVdpaVf;
 virSnicAllocNetworkVF;
 virSnicAttachUserNetwork;
 virSnicCleanup;
+virSnicDeallocNetworkVF;
 virSnicDelVdpaVf;
 virSnicDetachUserNetwork;
 virSnicGetXMLDesc;

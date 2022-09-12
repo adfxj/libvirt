@@ -74,6 +74,9 @@ typedef char *
 typedef int
 (*virSnicAllocNetworkVFCB)(virDomainDefPtr def, virDomainNetDefPtr net);
 
+typedef int
+(*virSnicDeallocNetworkVFCB)(virDomainDefPtr def, virDomainNetDefPtr net);
+
 typedef bool
 (*virSnicVFExistCB)(virPCIDeviceAddressPtr pciAddr);
 
@@ -96,6 +99,7 @@ struct snicDriver {
     virSnicCleanupCB        cleanup;
     virSnicGetXMLDescCB      xmldesc;
     virSnicAllocNetworkVFCB  allocNetworkVF;
+    virSnicDeallocNetworkVFCB  deallocNetworkVF;
     virSnicVFExistCB            vfExist;
     virSnicAddVdpaVfCB       addvdpavf;
     virSnicDelVdpaVfCB       delvdpavf;
@@ -117,6 +121,9 @@ virSnicGetXMLDesc(void) G_GNUC_NO_INLINE;
 
 int
 virSnicAllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net);
+
+int
+virSnicDeallocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net);
 
 bool
 virSnicVFExist(virPCIDeviceAddressPtr pciAddr);

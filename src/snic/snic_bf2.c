@@ -371,6 +371,25 @@ virSnicBF2AllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net)
 }
 
 
+static int
+virSnicBF2DeallocNetworkVF(virDomainDefPtr def G_GNUC_UNUSED,
+                           virDomainNetDefPtr net)
+{
+    virSnicDevObjPtr snetObj = NULL;
+    char port_uuid[VIR_UUID_STRING_BUFLEN];
+
+    virUUIDFormat(net->data.snic.uuid, port_uuid);
+    snetObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, port_uuid);
+    if (snetObj) {
+        virSnicDevObjListRemove(bf2State.snic_devs, snetObj);
+        virSnicDevObjEndAPI(&snetObj);
+    }
+    virPCIDeviceAddressFree(net->data.snic.vf_addr);
+    net->data.snic.vf_addr = NULL;
+    return 0;
+}
+
+
 static bool
 virSnicBF2VFExist(virPCIDeviceAddressPtr addr)
 {
@@ -509,6 +528,7 @@ struct snicDriver snicDriverBF2 = {
     .cleanup    =  virSnicBF2Cleanup,
     .xmldesc    =  virSnicBF2GetXMLDesc,
     .allocNetworkVF = virSnicBF2AllocNetworkVF,
+    .deallocNetworkVF = virSnicBF2DeallocNetworkVF,
     .vfExist    =  virSnicBF2VFExist,
     .addvdpavf  =  virSnicBF2AddVdpaVf,
     .delvdpavf  =  virSnicBF2DelVdpaVf,

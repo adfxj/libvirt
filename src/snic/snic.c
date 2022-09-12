@@ -145,9 +145,9 @@ virSnicGetXMLDesc(void)
 }
 
 /**
- * virSnicGetAvailNetworkVF:
+ * virSnicAllocNetworkVF:
  *
- * Get an available network vf
+ * Allocate an available network vf
  *
  * Returns 0 on success, -1 on error
  */
@@ -162,6 +162,27 @@ virSnicAllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net)
         return -1;
     }
     return drv_plugged->allocNetworkVF(def, net);
+}
+
+
+/**
+ * virSnicDeallocNetworkVF:
+ *
+ * Deallocate a network vf
+ *
+ * Returns 0 on success, -1 on error
+ */
+int
+virSnicDeallocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net)
+{
+    if (!virSnicProbe()) {
+        return -1;
+    }
+
+    if (!drv_plugged->deallocNetworkVF) {
+        return -1;
+    }
+    return drv_plugged->deallocNetworkVF(def, net);
 }
 
 
