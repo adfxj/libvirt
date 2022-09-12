@@ -371,6 +371,13 @@ qemuDomainDoUpgrade(virQEMUDriverPtr driver,
     if (virCommandGetArgListRaw(cmd, &args, &nargs) < 0)
         goto endjob;
 
+    /* check if vm active again */
+    if (virDomainObjCheckActive(vm) < 0) {
+        virReportError(VIR_ERR_OPERATION_UNSUPPORTED, "%s",
+                       _("live update requires vm be running"));
+        goto endjob;
+    }
+
     VIR_INFO("Executing upgrading");
     if (qemuDomainObjEnterMonitorAsync(driver, vm,
                                        QEMU_ASYNC_JOB_UPGRADE) < 0)
