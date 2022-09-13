@@ -8168,11 +8168,6 @@ qemuInterfaceSnicvhuConnect(virQEMUDriverPtr driver,
                             char **chardev)
 {
     g_autoptr(virQEMUDriverConfig) cfg = virQEMUDriverGetConfig(driver);
-    int ret = -1;
-
-    if (qemuSnicStartInterface(def, net) < 0) {
-        return -1;
-    }
 
     switch ((virDomainChrType)net->data.snic.vhu->type) {
     case VIR_DOMAIN_CHR_TYPE_UNIX:
@@ -8180,7 +8175,7 @@ qemuInterfaceSnicvhuConnect(virQEMUDriverPtr driver,
                                                 cmd, cfg, def,
                                                 net->data.snic.vhu,
                                                 net->info.alias, qemuCaps, 0)))
-            goto cleanup;
+            return -1;
         break;
 
     case VIR_DOMAIN_CHR_TYPE_NULL:
@@ -8200,12 +8195,9 @@ qemuInterfaceSnicvhuConnect(virQEMUDriverPtr driver,
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        _("snic vhu type '%s' not supported"),
                        virDomainChrTypeToString(net->data.snic.vhu->type));
-        goto cleanup;
+        return -1;
     }
-    ret = 0;
-cleanup:
-    qemuSnicDestroyInterface(def, net);
-    return ret;
+    return 0;
 }
 
 static int
@@ -8328,6 +8320,11 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
     case VIR_DOMAIN_NET_TYPE_SNIC:
         requireNicdev = true;
 
+        if (qemuSnicStartInterface(def, net) < 0) {
+            goto cleanup;
+        }
+        snicvf_attached = true;
+
         if (qemuInterfaceSnicvhuConnect(driver, logManager, secManager,
                                         cmd, def, net, qemuCaps, &chardev) < 0)
             goto cleanup;
@@ -8335,9 +8332,6 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
         if (virNetDevOpenvswitchGetVhostuserIfname(net->data.snic.vhu->data.nix.path,
                                                    &net->ifname) < 0)
             goto cleanup;
-
-        snicvf_attached = true;
-
         break;
 
     case VIR_DOMAIN_NET_TYPE_USER:
