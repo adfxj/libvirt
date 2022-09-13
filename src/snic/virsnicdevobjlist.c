@@ -166,8 +166,8 @@ virSnicDevObjListAddLocked(virSnicDevObjListPtr list,
 
 
 virSnicDevObjPtr
-virSnicDevObjListAssinNetDef(virSnicDevObjListPtr list,
-                             virSNICNetDefPtr def)
+virSnicDevObjListAssignNetDef(virSnicDevObjListPtr list,
+                              virSNICNetDefPtr def)
 {
     virSnicDevObjPtr obj = NULL;
 

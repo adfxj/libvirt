@@ -354,7 +354,7 @@ virSnicBF2AllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net)
                                         pfData->virtual_functions[j]);
 
                 snetDef = virSNICCreateSNICNetDef(net);
-                sdevObj = virSnicDevObjListAssinNetDef(bf2State.snic_devs, snetDef);
+                sdevObj = virSnicDevObjListAssignNetDef(bf2State.snic_devs, snetDef);
                 if (!sdevObj) {
                     virPCIDeviceAddressFree(net->data.snic.vf_addr);
                     net->data.snic.vf_addr = NULL;

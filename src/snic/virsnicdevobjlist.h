@@ -50,8 +50,8 @@ virSnicDevObjPtr
 virSnicDevObjListLookupByUUID(virSnicDevObjListPtr nets,
                               const char *uuid);
 virSnicDevObjPtr
-virSnicDevObjListAssinNetDef(virSnicDevObjListPtr nets,
-                             virSNICNetDefPtr def);
+virSnicDevObjListAssignNetDef(virSnicDevObjListPtr nets,
+                              virSNICNetDefPtr def);
 virSnicDevObjPtr
 virSnicDevObjListUpdateNetDef(virSnicDevObjListPtr nets,
                               virSNICNetDefPtr def);
