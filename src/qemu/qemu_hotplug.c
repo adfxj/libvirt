@@ -34,6 +34,7 @@
 #include "qemu_process.h"
 #include "qemu_security.h"
 #include "qemu_block.h"
+#include "qemu_snic.h"
 #include "domain_audit.h"
 #include "netdev_bandwidth_conf.h"
 #include "domain_nwfilter.h"
@@ -1363,7 +1364,7 @@ qemuDomainAttachNetDevice(virQEMUDriverPtr driver,
                                                    &net->ifname) < 0)
             goto cleanup;
 
-        if (virSnicAddVdpaVf(net->data.snic.vhu->data.nix.path, "b3:00.3") < 0)
+        if (qemuSnicStartInterface(vm->def, net) < 0)
             goto cleanup;
         vdpavf_attached = true;
 
@@ -1553,7 +1554,7 @@ qemuDomainAttachNetDevice(virQEMUDriverPtr driver,
     }
 
     if (vdpavf_attached) {
-        virSnicDelVdpaVf(net->data.snic.vhu->data.nix.path, "b3:00.3");
+        qemuSnicDestroyInterface(vm->def, net);
     }
 
     for (i = 0; tapfd && i < tapfdSize; i++) {
