@@ -388,8 +388,6 @@ virSnicBF2AllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net)
     g_autoptr(virSnicData) snicData = NULL;
     virSnicPFDataPtr pfData = NULL;
     size_t i, j;
-    virSNICNetDefPtr snetDef = NULL;
-    virSnicDevObjPtr sdevObj = NULL;
 
     snicData = virSnicBF2GetStats();
     if (!snicData) {
@@ -406,17 +404,11 @@ virSnicBF2AllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net)
                 net->data.snic.vf_addr = g_new0(virPCIDeviceAddress, 1);
                 virPCIDeviceAddressCopy(net->data.snic.vf_addr,
                                         pfData->virtual_functions[j]);
-
-                snetDef = virSNICCreateSNICNetDef(net);
-                sdevObj = virSnicDevObjListAssignNetDef(bf2State.snic_devs, snetDef);
-                if (!sdevObj) {
+                if (virSnicBF2AssignNetDef(def, net, bf2State.snic_devs) < 0) {
                     virPCIDeviceAddressFree(net->data.snic.vf_addr);
                     net->data.snic.vf_addr = NULL;
-                    virSNICNetDefFree(snetDef);
                     return -1;
                 }
-                virUUIDFormat(def->uuid, sdevObj->domain_uuid);
-                virSnicDevObjEndAPI(&sdevObj);
                 return 0;
             }
         }
