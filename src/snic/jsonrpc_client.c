@@ -192,7 +192,7 @@ virJSONRPCClientSendRequest(virJSONRPCClientPtr client,
                                   AF_INET, &sock) < 0) {
         return -1;
     }
-
+    virNetSocketSetBlocking(sock, true);
     if (virJSONRPCClientSend(sock, message) < 0) {
         goto out;
     }
