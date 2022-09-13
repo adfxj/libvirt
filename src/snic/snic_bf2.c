@@ -30,6 +30,7 @@
 #include "virlog.h"
 #include "vircommand.h"
 #include "conf/node_device_conf.h"
+#include "virdomainobjlist.h"
 
 #define VIR_FROM_THIS VIR_FROM_SNIC
 #define BF2_DEV "/dev/mst/mt41686_pciconf0"
@@ -67,9 +68,60 @@ virSnicBF2Probe(struct snicDriver *drv)
 
 
 static int
+virSnicBF2AssignNetDef(virDomainDefPtr def,
+                       virDomainNetDefPtr net,
+                       virSnicDevObjListPtr list)
+{
+    virSNICNetDefPtr snetDef = NULL;
+    virSnicDevObjPtr sdevObj = NULL;
+
+    snetDef = virSNICCreateSNICNetDef(net);
+    sdevObj = virSnicDevObjListAssignNetDef(list, snetDef);
+    if (!sdevObj) {
+        virSNICNetDefFree(snetDef);
+        return -1;
+    }
+    virUUIDFormat(def->uuid, sdevObj->domain_uuid);
+    virSnicDevObjEndAPI(&sdevObj);
+    return 0;
+}
+
+
+static int
+virSnicBF2LoadSnicDevObj(virDomainObjPtr vm,
+                         void *opaque)
+{
+    virSnicDevObjListPtr list = opaque;
+    size_t i;
+    virDomainNetDefPtr net = NULL;
+    char sdev_uuid[VIR_UUID_STRING_BUFLEN];
+
+    virObjectLock(vm);
+    for (i = 0; i < vm->def->nnets; i++) {
+        net = vm->def->nets[i];
+        if (net->type != VIR_DOMAIN_NET_TYPE_SNIC) {
+            continue;
+        }
+
+        if (net->data.snic.vf_addr) {
+            if (virSnicBF2AssignNetDef(vm->def, net, list) < 0) {
+                virUUIDFormat(net->data.snic.uuid, sdev_uuid);
+                VIR_WARN("Failed to assign snic net def %s to virsnicdevobjlist",
+                          sdev_uuid);
+            }
+        }
+    }
+    virObjectUnlock(vm);
+    return 0;
+}
+
+
+static int
 virSnicBF2Initialize(virQEMUDriverPtr qemu_driver)
 {
     virSnicRPCServerInfoPtr rpcServer;
+
+    bf2State.qemu_driver = qemu_driver;
 
     if (virSnicConfigLoadFile() < 0) {
         return -1;
@@ -80,10 +132,12 @@ virSnicBF2Initialize(virQEMUDriverPtr qemu_driver)
         virSnicConfDispose();
         return -1;
     }
+    virDomainObjListForEach(bf2State.qemu_driver->domains, false,
+                            virSnicBF2LoadSnicDevObj,
+                            bf2State.snic_devs);
 
     rpcServer = virSnicGetRPCServerInfo();
     SnicAgentInit(rpcServer->ip, (uint16_t)rpcServer->port);
-    bf2State.qemu_driver = qemu_driver;
     return 0;
 }
 
