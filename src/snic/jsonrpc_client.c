@@ -133,12 +133,14 @@ virJSONRPCClientRecv(virNetSocketPtr sock)
         buffer_left = buffer_size - total_size_recv;
         size_recv = virNetSocketRead(sock, reply + total_size_recv,
                                      buffer_left - 1);
+        VIR_DEBUG("receive %zu bytes", size_recv);
         if (size_recv < 0) {
             virReportError(VIR_ERR_INTERNAL_ERROR,
                            "Failed to receive rpc reply");
             return NULL;
         }
 
+        VIR_DEBUG("jrpc reply: %s", reply);
         jreply = virJSONValueFromString(reply);
         if (jreply) {
             break;
@@ -151,6 +153,7 @@ virJSONRPCClientRecv(virNetSocketPtr sock)
         }
 
         total_size_recv += size_recv ;
+        VIR_DEBUG("receive total %zu bytes", total_size_recv);
 
         reply = g_realloc(reply, buffer_size + chunk_size);
         memset(reply + buffer_size, 0, chunk_size);
@@ -165,6 +168,7 @@ static int
 virJSONRPCClientSend(virNetSocketPtr sock,
                      const char *message)
 {
+    VIR_DEBUG("jrpc send: %s", message);
     if (virNetSocketWrite(sock, message, strlen(message)) <= 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        "Failed to send rpc request: %s",
