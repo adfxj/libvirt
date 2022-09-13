@@ -355,7 +355,7 @@ virSnicBF2GetStats(void)
         virSnicBF2UpdatePFStats(snicData->pfs[i],
                                 statslist,
                                 &num_queues);
-        total_used_queues++;
+        total_used_queues += num_queues;
     }
     snicData->queue_max = virSnicGetTotalQueues();
     snicData->queue_avail = snicData->queue_max - total_used_queues;
