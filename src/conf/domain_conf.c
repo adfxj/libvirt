@@ -27525,17 +27525,17 @@ virDomainNetDefFormat(virBufferPtr buf,
                 virUUIDFormat(def->data.snic.uuid, uuidstr);
                 virBufferAsprintf(buf, "<uuid>%s</uuid>\n", uuidstr);
                 if (def->data.snic.vf_addr) {
-                    virBufferAsprintf(buf, "<virtual_function state='%s'>",
+                    virBufferAsprintf(buf, "<virtual_function state='%s'>\n",
                         virSNICVirtualFuncitonStateTypeToString(virDomainNetGetSnicVFState(def)));
                     virBufferAdjustIndent(buf, 2);
                     virBufferAsprintf(buf, "<address type='pci' domain='0x%04x' bus='0x%02x' "
-                                           "slot='0x%02x' function='0x%d'/>",
+                                           "slot='0x%02x' function='0x%d'/>\n",
                                            def->data.snic.vf_addr->domain,
                                            def->data.snic.vf_addr->bus,
                                            def->data.snic.vf_addr->slot,
                                            def->data.snic.vf_addr->function);
                     virBufferAdjustIndent(buf, -2);
-                    virBufferAsprintf(buf, "</virtual_function>");
+                    virBufferAsprintf(buf, "</virtual_function>\n");
                 }
             }
             if (def->data.snic.vhu->type == VIR_DOMAIN_CHR_TYPE_UNIX) {
