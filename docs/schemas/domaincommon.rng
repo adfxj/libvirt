@@ -2204,6 +2204,9 @@
         <optional>
           <ref name="unixSocketSource"/>
         </optional>
+        <optional>
+          <ref name="virtualfunction"/>
+        </optional>
         <empty/>
       </interleave>
     </element>
@@ -3248,6 +3251,9 @@
             <element name="uuid">
               <ref name="UUID"/>
             </element>
+            <optional>
+              <ref name="virtualfunction"/>
+            </optional>
             <optional>
               <ref name="unixSocketSource"/>
             </optional>
@@ -7364,6 +7370,33 @@
           </element>
         </optional>
         -->
+      </interleave>
+    </element>
+  </define>
+  <!--
+      Virtual function info for snic interface or storage
+  -->
+  <define name="virtualfunction">
+    <element name="virtual_function">
+      <optional>
+        <attribute name="state">
+          <choice>
+            <value>none</value>
+            <value>allocated</value>
+            <value>provisioned</value>
+            <value>connected</value>
+          </choice>
+        </attribute>
+      </optional>
+      <interleave>
+        <optional>
+          <element name="address">
+            <attribute name="type">
+              <value>pci</value>
+            </attribute>
+            <ref name="pciaddress"/>
+          </element>
+        </optional>
       </interleave>
     </element>
   </define>
