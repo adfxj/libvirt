@@ -27527,12 +27527,14 @@ virDomainNetDefFormat(virBufferPtr buf,
                 if (def->data.snic.vf_addr) {
                     virBufferAsprintf(buf, "<virtual_function state='%s'>",
                         virSNICVirtualFuncitonStateTypeToString(virDomainNetGetSnicVFState(def)));
+                    virBufferAdjustIndent(buf, 2);
                     virBufferAsprintf(buf, "<address type='pci' domain='0x%04x' bus='0x%02x' "
                                            "slot='0x%02x' function='0x%d'/>",
                                            def->data.snic.vf_addr->domain,
                                            def->data.snic.vf_addr->bus,
                                            def->data.snic.vf_addr->slot,
                                            def->data.snic.vf_addr->function);
+                    virBufferAdjustIndent(buf, -2);
                     virBufferAsprintf(buf, "</virtual_function>");
                 }
             }

@@ -8523,13 +8523,13 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
     if (ret < 0) {
         virErrorPtr saved_err;
 
+        if (snicvf_attached) {
+            qemuSnicDestroyInterface(def, net);
+        }
+
         virErrorPreserveLast(&saved_err);
         virDomainConfNWFilterTeardown(net);
         virErrorRestore(&saved_err);
-    }
-
-    if (snicvf_attached) {
-        qemuSnicDestroyInterface(def, net);
     }
 
     for (i = 0; vhostfd && i < vhostfdSize; i++) {
