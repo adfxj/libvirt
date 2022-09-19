@@ -7961,6 +7961,40 @@ virDomainDeviceAliasIsUserAlias(const char *aliasStr)
 
 
 static int
+virDomainSincDeviceInfoParseXML(xmlNodePtr node,
+                                virDomainNetDefPtr def)
+{
+    xmlNodePtr cur;
+    xmlNodePtr address = NULL;
+    g_autofree char *snicvfstate = NULL;
+
+    cur = node->children;
+    while (cur != NULL) {
+        if (cur->type == XML_ELEMENT_NODE) {
+            if (address == NULL &&
+                virXMLNodeNameEqual(cur, "address")) {
+                address = cur;
+            }
+        }
+        cur = cur->next;
+    }
+
+    if (address) {
+        def->data.snic.vf_addr = g_new0(virPCIDeviceAddress, 1);
+        if (virPCIDeviceAddressParseXML(address, def->data.snic.vf_addr) < 0) {
+            virPCIDeviceAddressFree(def->data.snic.vf_addr);
+            def->data.snic.vf_addr = NULL;
+            return -1;
+        }
+        snicvfstate = virXMLPropString(node, "state");
+        def->data.snic.state = virSNICVirtualFuncitonStateTypeFromString(snicvfstate);
+    }
+
+    return 0;
+}
+
+
+static int
 virDomainDeviceInfoParseXML(virDomainXMLOptionPtr xmlopt,
                             xmlNodePtr node,
                             virDomainDeviceInfoPtr info,
@@ -12477,6 +12511,15 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
                                    uuid);
                     goto error;
                 }
+            } else if (def->type == VIR_DOMAIN_NET_TYPE_SNIC &&
+                       !def->data.snic.vf_addr &&
+                       virXMLNodeNameEqual(cur, "virtual_function")) {
+                if (virDomainSincDeviceInfoParseXML(cur, def) < 0) {
+                    virReportError(VIR_ERR_INTERNAL_ERROR,
+                                   _("Unable to parse snic device info"));
+                    goto error;
+                }
+
             }
         }
         cur = cur->next;
