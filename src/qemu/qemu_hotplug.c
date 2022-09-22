@@ -1452,6 +1452,13 @@ qemuDomainAttachNetDevice(virQEMUDriverPtr driver,
             goto cleanup;
         }
         charDevPlugged = true;
+    } else if (actualType == VIR_DOMAIN_NET_TYPE_SNIC) {
+        if (qemuMonitorAttachCharDev(priv->mon, charDevAlias, net->data.snic.vhu) < 0) {
+            ignore_value(qemuDomainObjExitMonitor(driver, vm));
+            virDomainAuditNet(vm, NULL, net, "attach", false);
+            goto cleanup;
+        }
+        charDevPlugged = true;
     }
 
     if (qemuMonitorAddNetdev(priv->mon, &netprops,
@@ -4689,7 +4696,8 @@ qemuDomainRemoveNetDevice(virQEMUDriverPtr driver,
         return -1;
     }
 
-    if (actualType == VIR_DOMAIN_NET_TYPE_VHOSTUSER) {
+    if (actualType == VIR_DOMAIN_NET_TYPE_VHOSTUSER ||
+        actualType == VIR_DOMAIN_NET_TYPE_SNIC) {
         /* vhostuser has a chardev too */
         if (qemuMonitorDetachCharDev(priv->mon, charDevAlias) < 0) {
             /* well, this is a messy situation. Guest visible PCI device has

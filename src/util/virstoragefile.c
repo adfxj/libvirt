@@ -2370,6 +2370,7 @@ virStorageSourceCopy(const virStorageSource *src,
     def->sslverify = src->sslverify;
     def->readahead = src->readahead;
     def->timeout = src->timeout;
+    def->vhu_listen = src->vhu_listen;
 
     /* storage driver metadata are not copied */
     def->drv = NULL;
@@ -2387,6 +2388,7 @@ virStorageSourceCopy(const virStorageSource *src,
     def->tlsAlias = g_strdup(src->tlsAlias);
     def->tlsCertdir = g_strdup(src->tlsCertdir);
     def->query = g_strdup(src->query);
+    def->vhu_path = g_strdup(src->vhu_path);
 
     if (src->sliceStorage)
         def->sliceStorage = virStorageSourceSliceCopy(src->sliceStorage);
@@ -2670,6 +2672,7 @@ virStorageSourceClear(virStorageSourcePtr def)
     virStorageSourceSeclabelsClear(def);
     virStoragePermsFree(def->perms);
     VIR_FREE(def->timestamps);
+    VIR_FREE(def->vhu_path);
 
     virStorageSourceSliceFree(def->sliceStorage);
 

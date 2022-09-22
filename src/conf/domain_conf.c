@@ -25837,12 +25837,12 @@ virDomainDiskSourceFormatNetwork(virBufferPtr attrBuf,
     if (src->timeout)
         virBufferAsprintf(childBuf, "<timeout seconds='%llu'/>\n", src->timeout);
 
-    virBufferAddLit(childBuf, "<source type='unix'");
-    virBufferEscapeString(childBuf, " path='%s'",
-                          src->vhu_path);
-    virBufferAsprintf(childBuf, " mode='%s'/>\n",
-                      src->vhu_listen ?
-                      "server" : "client");
+    if (src->vhu_path) {
+        virBufferAddLit(childBuf, "<source type='unix'");
+        virBufferEscapeString(childBuf, " path='%s'", src->vhu_path);
+        virBufferAsprintf(childBuf, " mode='%s'/>\n",
+                          src->vhu_listen ?  "server" : "client");
+    }
 
     return 0;
 }
@@ -27581,7 +27581,9 @@ virDomainNetDefFormat(virBufferPtr buf,
                     virBufferAsprintf(buf, "</virtual_function>\n");
                 }
             }
-            if (def->data.snic.vhu->type == VIR_DOMAIN_CHR_TYPE_UNIX) {
+            if (def->data.snic.vhu &&
+                def->data.snic.vhu->type == VIR_DOMAIN_CHR_TYPE_UNIX &&
+                def->data.snic.vhu->data.nix.path) {
                 virBufferAddLit(buf, "<source type='unix'");
                 virBufferEscapeString(buf, " path='%s'",
                                       def->data.snic.vhu->data.nix.path);
