@@ -235,7 +235,7 @@ virSnicDevObjListUpdateNetDef(virSnicDevObjListPtr list,
     obj = virSnicDevObjListLookupByUUIDLocked(list, def->port_uuid);
     if (!obj) {
         virReportError(VIR_ERR_OPERATION_FAILED,
-                       _("snic net object %s does't exists"),
+                       _("snic net object %s doesn't exists"),
                        def->port_uuid);
         goto cleanup;
     }

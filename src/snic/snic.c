@@ -241,7 +241,7 @@ virSnicAddVdpaVf(const char *path, const char *bdf)
 int
 virSnicDelVdpaVf(const char *path, const char *bdf)
 {
-    if (!path && !bdf) {
+    if (!path || !bdf) {
         return -1;
     }
 

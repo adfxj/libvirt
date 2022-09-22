@@ -131,7 +131,8 @@ SnicAgentAttachUserNetwork(virSNICNetDefPtr config)
                                  "a:features", &feature,
                                  NULL) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
-                       "Failed to create interface parameters");
+                       "Failed to create interface parameters for json-rpc method '%s'",
+                       method);
         return -1;
     }
     feature = NULL;
@@ -165,19 +166,30 @@ SnicAgentDetachUserNetwork(const char *port_uuid,
 {
     const char *method = "DetachSmartNICUserNetworkVirt";
     virJSONValuePtr params = NULL;
+    g_autoptr(virJSONValue) interface = NULL;
     g_autoptr(virJSONRPCResponse) resp = NULL;
 
-    if (virJSONValueObjectCreate(&params,
-                                 "s:action", method,
+    if (virJSONValueObjectCreate(&interface,
                                  "s:port_uuid", port_uuid,
                                  "s:port_name", port_name,
                                  "s:mac", mac,
+                                 NULL) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "Failed to create interface parameters for json-rpc method '%s'",
+                       method);
+        return -1;
+    }
+
+    if (virJSONValueObjectCreate(&params,
+                                 "s:action", method,
+                                 "a:interface", &interface,
                                  NULL) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        "Failed to create parameters for json-rpc method '%s'",
                        method);
         return -1;
     }
+    interface = NULL;
 
     if (SnicAgentRequest(method, params, &resp) < 0) {
         return -1;

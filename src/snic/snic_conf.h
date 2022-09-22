@@ -36,7 +36,7 @@ typedef enum {
     SNIC_DEVICE_TYPE_NET = 1 << 0,
     SNIC_DEVICE_TYPE_BLK = 1 << 1,
 
-    SNIC_DEVICE_TYPE_BLK_LAST = 1 << 2
+    SNIC_DEVICE_TYPE_LAST = 1 << 2
 } virSnicDeviceTyper;
 
 

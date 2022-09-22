@@ -1525,6 +1525,10 @@ qemuDomainAttachNetDevice(virQEMUDriverPtr driver,
         if (releaseaddr)
             qemuDomainReleaseDeviceAddress(vm, &net->info);
 
+        if (vdpavf_attached) {
+            qemuSnicDestroyInterface(vm->def, net);
+        }
+
         if (iface_connected) {
             virErrorPreserveLast(&originalError);
             virDomainConfNWFilterTeardown(net);
@@ -1551,10 +1555,6 @@ qemuDomainAttachNetDevice(virQEMUDriverPtr driver,
                 VIR_WARN("Unable to release network device '%s'", NULLSTR(net->ifname));
         }
         virErrorRestore(&save_err);
-    }
-
-    if (vdpavf_attached) {
-        qemuSnicDestroyInterface(vm->def, net);
     }
 
     for (i = 0; tapfd && i < tapfdSize; i++) {

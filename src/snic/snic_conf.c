@@ -74,7 +74,7 @@ virSnicDeviceTypePtr virSnicGetDeviceType(virSnicDeviceTyper type)
          ret = &snic_conf.blk;
         break;
 
-    case SNIC_DEVICE_TYPE_BLK_LAST:
+    case SNIC_DEVICE_TYPE_LAST:
     default:
         VIR_INFO("wrong type(%d) for snic, maybe %s is not prased.", type, SNIC_CONF_FILE);
         ret = NULL;
