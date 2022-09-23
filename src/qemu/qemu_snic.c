@@ -133,6 +133,10 @@ qemuSnicDestroyInterface(virDomainDefPtr def,
     g_autofree char *bdfstr = NULL;
     int ret = 0;
 
+    if (!net->data.snic.vf_addr) {
+        return ret;
+    }
+
     bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
     if (virSnicDelVdpaVf(net->data.snic.vhu->data.nix.path, bdfstr) < 0) {
         VIR_ERROR(_("Failed to delete vdpa vf %s"), bdfstr);
