@@ -27567,7 +27567,8 @@ virDomainNetDefFormat(virBufferPtr buf,
 
                 virUUIDFormat(def->data.snic.uuid, uuidstr);
                 virBufferAsprintf(buf, "<uuid>%s</uuid>\n", uuidstr);
-                if (def->data.snic.vf_addr) {
+                if (!(flags & VIR_DOMAIN_DEF_FORMAT_MIGRATABLE) &&
+                    def->data.snic.vf_addr) {
                     virBufferAsprintf(buf, "<virtual_function state='%s'>\n",
                         virSNICVirtualFuncitonStateTypeToString(virDomainNetGetSnicVFState(def)));
                     virBufferAdjustIndent(buf, 2);
