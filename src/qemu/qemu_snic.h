@@ -32,8 +32,3 @@ qemuSnicStartInterface(virDomainDefPtr def,
 int
 qemuSnicDestroyInterface(virDomainDefPtr def,
                          virDomainNetDefPtr net);
-
-int
-qemuSnicSaveVFState(virDomainObjPtr vm,
-                    virDomainXMLOptionPtr xmlopt,
-                    const char *configDir);

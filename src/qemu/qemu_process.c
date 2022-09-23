@@ -50,7 +50,6 @@
 #include "qemu_capabilities.h"
 #include "qemu_monitor.h"
 #include "qemu_command.h"
-#include "qemu_snic.h"
 #include "qemu_hostdev.h"
 #include "qemu_hotplug.h"
 #include "qemu_migration.h"
@@ -7271,9 +7270,6 @@ qemuProcessLaunch(virConnectPtr conn,
 
     VIR_DEBUG("Writing early domain status to disk");
     if (virDomainObjSave(vm, driver->xmlopt, cfg->stateDir) < 0)
-        goto cleanup;
-
-    if (qemuSnicSaveVFState(vm, driver->xmlopt, cfg->configDir) < 0)
         goto cleanup;
 
     VIR_DEBUG("Waiting for handshake from child");

@@ -147,38 +147,3 @@ qemuSnicDestroyInterface(virDomainDefPtr def,
 
     return ret;
 }
-
-int
-qemuSnicSaveVFState(virDomainObjPtr vm,
-                    virDomainXMLOptionPtr xmlopt,
-                    const char *configDir)
-{
-    size_t i;
-    bool need_save = false;
-    virDomainDefPtr def = vm->def;
-    virDomainDefPtr newDef = vm->newDef;
-
-    if (!def || !newDef || (def->nnets != newDef->nnets)) {
-        return -1;
-    }
-
-    for (i = 0; i < def->nnets; i++) {
-        virDomainNetDefPtr snet = def->nets[i];
-        virDomainNetDefPtr dnet = newDef->nets[i];
-
-        if (snet->type != VIR_DOMAIN_NET_TYPE_SNIC ||
-            snet->data.snic.vf_addr == NULL) {
-            continue;
-        }
-        dnet->data.snic.vf_addr = g_new0(virPCIDeviceAddress, 1);
-        virPCIDeviceAddressCopy(dnet->data.snic.vf_addr, snet->data.snic.vf_addr);
-        dnet->data.snic.state = snet->data.snic.state;
-        need_save = true;
-    }
-
-    if (need_save && virDomainDefSave(newDef, xmlopt, configDir) < 0) {
-        return -1;
-    }
-
-    return 0;
-}
