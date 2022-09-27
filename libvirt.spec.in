@@ -1991,24 +1991,3 @@ exit 0
 
 
 %changelog
-* Tue Aug 16 2022 <wangxiandong@chinatelecom.cn>
-- cpu_map: Add Phytium FT-2000+ and Tengyun-S2500
-
-* Mon Mar 14 2022 <dengpc12@chinatelecom.cn>
-- add cpu-qos feature
-
-* Tue Dec 7 2021 <yuanmh12@chinatelecom.cn>
-- bug fix qemu: Signal domain condition in qemuProcessStop a bit later(commit id: 8ec31838a9018bf98f8f286ec4ea155bb0292fe3)
-
-* Mon Dec 6 2021 Hyman Huang(黄勇) <huangy81@chinatelecom.cn>
-- migration estimation tool related code
-- add migration diagnostic log
-- add cpu credits feature
-- add domain crash-autostart feature
-
-* Wed Oct 13 2021 Wang Jiangyong <wangjy41@chinatelecom.cn>
-- merge upstream libvirt commitid 3affd45a46c72eaf32f9ea8b763c4e99089895f1
-
-* Mon Oct 11 2021 Wang Jiangyong <wangjy41@chinatelecom.cn>
-- merge upstream libvirt commitid 510f93089eb85fa124e1eeb3218f15b4ad6aa253
-
