@@ -1947,6 +1947,9 @@ exit 0
 
 
 %changelog
+* Tue Sep 22 2022 <tugy@chinatelecom.cn>
+- Support migrating block with qemu-2.12.0
+
 * Tue Aug 16 2022 <wangxiandong@chinatelecom.cn>
 - cpu_map: Add Phytium FT-2000+ and Tengyun-S2500
 
