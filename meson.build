@@ -248,7 +248,7 @@ cc_flags += [
   '-Wdangling-else',
   '-Wdate-time',
   '-Wdeclaration-after-statement',
-  '-Wdeprecated-declarations',
+  '-Wno-deprecated-declarations',
   '-Wdesignated-init',
   '-Wdiscarded-array-qualifiers',
   '-Wdiscarded-qualifiers',
