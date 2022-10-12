@@ -605,7 +605,7 @@ VIR_ENUM_IMPL(virQEMUCaps,
               "netdev.vhost-vdpa",
               "virtio-blk-pci.retry_timeout",
 
-              /* 609 new dev */
+              /* 385 */
               "blockdev-mirror",
     );
 
