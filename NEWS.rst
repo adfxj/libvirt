@@ -12,6 +12,20 @@ v6.9.1 (2022-03-14)
 
 * **New features**
 
+  * qemu: Support mode option for dirtyrate calculation
+
+    Introduce ``virDomainDirtyRateCalcFlags`` as parameter of
+    ``virDomainStartDirtyRateCalc``, which is used to specify the mode of
+    dirty page rate calculation.
+
+    Add ``--mode`` option to ``virsh domdirtyrate-calc``, which can be
+    either of the following 2 options:
+    ``dirty-bitmap, dirty-ring``.
+
+    Add ``calc_mode`` field for dirtyrate statistics retured by
+    ``virsh domstats --dirtyrate``, also add ``vCPU dirtyrate`` if
+    ``dirty-ring`` mode was used in last measurement.
+
   * qemu: Implement domain memory dirty rate calculation API
 
     New API ``virDomainStartDirtyRateCalc()`` and virsh command
