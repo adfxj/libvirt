@@ -884,6 +884,10 @@ typedef enum {
      */
     VIR_MIGRATE_PARALLEL          = (1 << 17),
 
+    /* Use dirty-limit capability to make migration convergent.
+     * Since: 5.0.0
+     */
+    VIR_MIGRATE_DIRTY_LIMIT        = (1 << 18),
 } virDomainMigrateFlags;
 
 
