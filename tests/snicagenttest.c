@@ -18,6 +18,7 @@
 
 
 #include <config.h>
+#include <glib.h>
 
 #include "testutils.h"
 #include "virerror.h"
@@ -67,10 +68,12 @@ static int
 mymain(void)
 {
     int ret = 0;
+    // GMainLoop *loop = NULL;	
 
+    // loop = g_main_loop_new(NULL, FALSE);
     virEventRegisterDefaultImpl();
 
-    SnicAgentInit("127.0.0.1", 32123);
+    SnicAgentInit("127.0.0.1", 32123, 1, 5, NULL);
 
 
     VIR_WARNINGS_NO_DECLARATION_AFTER_STATEMENT
@@ -82,6 +85,10 @@ mymain(void)
      * FIXME: Always succeed for the time being
      */
     ret = 0;
+
+    // g_main_loop_run(loop);
+    // g_main_context_unref(g_main_loop_get_context(loop));
+    // g_main_loop_unref(loop);
     SnicAgentDeinit();
     return ret == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -29,6 +29,8 @@ typedef virSnicRPCServerInfo *virSnicRPCServerInfoPtr;
 struct _virSnicRPCServerInfo {
     char*      ip;
     uint32_t   port;
+    uint32_t   interval;        // heartbeat interval(s)
+    uint32_t   countToDeath;    // heartbeat count to death
 };
 
 

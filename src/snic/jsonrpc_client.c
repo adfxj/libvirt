@@ -24,6 +24,7 @@
 #include "virlog.h"
 #include "viralloc.h"
 #include "rpc/virnetsocket.h"
+#include "virsocket.h"
 
 #define VIR_FROM_THIS VIR_FROM_JSONRPC
 VIR_LOG_INIT("snic.jsonrpc");
@@ -83,21 +84,41 @@ virJSONRPCResponseFree(virJSONRPCResponsePtr resp)
     VIR_FREE(resp);
 }
 
+static virClassPtr virJSONRPCClientClass;
+static void virJSONRPCClientDispose(void *obj);
 
-struct _virJSONRPCClient{
-    char *ip;
-    char *port;
-};
+static int 
+virJSONRPCClientOnceInit(void)
+{
+    if (!VIR_CLASS_NEW(virJSONRPCClient, virClassForObjectLockable()))
+        return -1;
 
+    return 0;
+}
+
+VIR_ONCE_GLOBAL_INIT(virJSONRPCClient);
+
+static void
+virJSONRPCClientDispose(void *obj)
+{
+    virJSONRPCClientPtr client = obj;
+    VIR_DEBUG("obj=%p", client);
+}
 
 virJSONRPCClientPtr
 virJSONRPCClientNew(const char *ip, uint16_t port)
 {
     virJSONRPCClientPtr val;
 
-    val = g_new0(virJSONRPCClient, 1);
+    if (virJSONRPCClientInitialize() < 0)
+        return NULL;
+
+    if (!(val = virObjectLockableNew(virJSONRPCClientClass)))
+        return NULL;
+
     val->ip = g_strdup(ip);
     val->port = g_strdup_printf("%u", port);
+    val->heartbeat = NULL;
     return val;
 }
 
@@ -111,7 +132,8 @@ virJSONRPCClientFree(virJSONRPCClientPtr client)
 
     VIR_FREE(client->ip);
     VIR_FREE(client->port);
-    VIR_FREE(client);
+    virObjectUnref(client->heartbeat);
+    virObjectUnref(client);
 }
 
 
@@ -179,7 +201,6 @@ virJSONRPCClientSend(virNetSocketPtr sock,
     return 0;
 }
 
-
 static int
 virJSONRPCClientSendRequest(virJSONRPCClientPtr client,
                             const char *message,
@@ -193,6 +214,9 @@ virJSONRPCClientSendRequest(virJSONRPCClientPtr client,
         return -1;
     }
     virNetSocketSetBlocking(sock, true);
+    virNetSocketSetSendTimeout(sock, 5);
+    virNetSocketSetRecvTimeout(sock, 5);
+    
     if (virJSONRPCClientSend(sock, message) < 0) {
         goto out;
     }
@@ -309,4 +333,3 @@ virJSONRPCClientCallMethodParamStr(virJSONRPCClientPtr client,
 
     return virJSONRPCClientCallMethod(client, method, jparam, resp);
 }
-

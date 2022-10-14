@@ -22,9 +22,18 @@
 #pragma once
 
 #include "virjson.h"
+#include "virobject.h"
+#include "snic_heartbeat.h"
 
 typedef struct _virJSONRPCClient virJSONRPCClient;
 typedef virJSONRPCClient *virJSONRPCClientPtr;
+struct _virJSONRPCClient{
+    virObjectLockable parent;
+
+    char *ip;
+    char *port;
+    virSnicHeartbeatPtr heartbeat;
+};
 
 
 typedef struct _virJSONRPCError virJSONRPCError;

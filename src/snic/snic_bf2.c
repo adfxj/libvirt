@@ -144,7 +144,9 @@ virSnicBF2Initialize(virQEMUDriverPtr qemu_driver)
                             bf2State.snic_devs);
 
     rpcServer = virSnicGetRPCServerInfo();
-    SnicAgentInit(rpcServer->ip, (uint16_t)rpcServer->port);
+    SnicAgentInit(rpcServer->ip, (uint16_t)rpcServer->port,
+                  rpcServer->interval, rpcServer->countToDeath,
+                  qemu_driver->domainEventState);
     return 0;
 }
 

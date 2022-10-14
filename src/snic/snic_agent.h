@@ -22,10 +22,16 @@
 #pragma once
 
 #include "snic_common.h"
+#include "object_event.h"
+#include "object_event_private.h"
 
 
 void
-SnicAgentInit(const char *ip, uint16_t port);
+SnicAgentInit(const char *ip, 
+              uint16_t port, 
+              uint32_t interval, 
+              uint32_t countToDeath, 
+              virObjectEventStatePtr eventState);
 
 void
 SnicAgentDeinit(void);

@@ -2,10 +2,12 @@
 snic_sources = [
   'snic.c',
   'snic_common.c',
+  'snic_conf.c',
+  'snic_heartbeat.c',
+  'snic_event.c',
   'snic_bf2.c',
   'jsonrpc_client.c',
   'snic_agent.c',
-  'snic_conf.c',
   'virsnicdevobjlist.c',
 ]
 

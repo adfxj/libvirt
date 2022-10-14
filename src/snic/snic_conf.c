@@ -147,6 +147,12 @@ int virSnicConfigLoadFile(void)
     if (virConfGetValueUInt(conf, "rpc_server_port", &snic_conf.rpc_server.port) < 0)
         return -1;
 
+    if (virConfGetValueUInt(conf, "rpc_server_heartbeat_interval", &snic_conf.rpc_server.interval) < 0)
+        return -1;
+
+    if (virConfGetValueUInt(conf, "rpc_server_heartbeat_count_to_death", &snic_conf.rpc_server.countToDeath) < 0)
+        return -1;
+
     /* virt-net */
     if (virConfGetValueStringList(conf, "virt_net_pf_bdfs", false, &snic_conf.net.pf_device_names) < 0)
         return -1;

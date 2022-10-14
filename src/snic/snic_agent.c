@@ -24,27 +24,20 @@
 #include "virlog.h"
 #include "virjson.h"
 #include "jsonrpc_client.h"
+#include "snic_heartbeat.h"
+#include "snic_event.h"
 
 #define VIR_FROM_THIS VIR_FROM_SNIC_AGENT
+#define METHOD_SNIC_AGENT_HEARTBEAT "HeartBeatVirt"
+
 VIR_LOG_INIT("snic.snic_agent");
 
 static virJSONRPCClientPtr rpcClient;
-
-
-void
-SnicAgentInit(const char *ip, uint16_t port)
-{
-    virJSONRPCClientFree(rpcClient);
-    rpcClient = virJSONRPCClientNew(ip, port);
-}
-
-
-void
-SnicAgentDeinit(void)
-{
-    virJSONRPCClientFree(rpcClient);
-}
-
+static virObjectEventStatePtr evState;
+static bool connected = false;
+static uint32_t hbInterval;
+static uint32_t hbCountToDeath;
+static char rpcServerUUID[1024];
 
 static int
 SnicAgentRequest(const char *method,
@@ -86,6 +79,138 @@ SnicAgentCheckError(const char *method, virJSONRPCResponsePtr resp)
     return 0;
 }
 
+static int
+SnicAgentHeartbeatStart(void)
+{
+    int ret = -1;
+
+    ret = virSnicHeartbeatStart(rpcClient->heartbeat);
+    if (ret < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR, "Snic agent {ip:%s, port:%s} heartbeat start failed", 
+                       rpcClient->ip,
+                       rpcClient->port);
+    }
+    return ret;
+}
+
+static int
+SnicAgentHeartbeatStop(virSnicHeartbeatPtr hb)
+{
+    if (!hb) {
+        return 0;
+    }
+
+    virSnicHeartbeatStop(hb);
+
+    virObjectLock(hb);
+    if (connected) {
+        virObjectEventPtr event = SnicAgentEventNew(VIR_SNIC_AGENT_TYPE_DISCONNECTED,
+                                                    rpcClient->ip,
+                                                    rpcClient->port);
+        if (event) {
+            // virObjectEventStateQueue(evState, event);
+            connected = false;
+            VIR_INFO("Snic agent {ip:%s, port:%s} disconnected event", rpcClient->ip, rpcClient->port);
+        } else {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           "Failed to create snic agent event");
+        }
+    }
+    virObjectUnlock(hb);
+    return 0;
+}
+
+static int
+SnicAgentHeartbeatSendCb(void *client, virJSONValuePtr params)
+{
+    virJSONRPCClientPtr jsonClient = (virJSONRPCClientPtr)client;
+    virSnicHeartbeatPtr hb = jsonClient->heartbeat;
+    g_autoptr(virJSONRPCResponse) resp = NULL;
+    const char *uuid = NULL;
+
+    VIR_DEBUG("Send heartbeat request to snic agent {ip:%s, port:%s}", jsonClient->ip, jsonClient->port);
+
+    if (SnicAgentRequest(METHOD_SNIC_AGENT_HEARTBEAT, params, &resp) < 0) {
+        return -1;
+    }
+
+    if (SnicAgentCheckError(METHOD_SNIC_AGENT_HEARTBEAT, resp) < 0) {
+        return -1;
+    }
+
+    uuid = virJSONValueObjectGetString(resp->u.result, "uuid");
+    if ((uuid != NULL) && (strcmp(rpcServerUUID, uuid) != 0)) {
+        VIR_INFO("Snic agent service restarted, uuid:{%s}, start to sync SNIC VF data", uuid);
+        // todo sync
+        strcpy(rpcServerUUID, uuid);
+    }
+
+    virObjectLock(hb);
+    hb->countToDeath = hb->count;
+    if (!connected) {
+        virObjectEventPtr event = SnicAgentEventNew(VIR_SNIC_AGENT_TYPE_CONNECTED,
+                                                    jsonClient->ip,
+                                                    jsonClient->port);
+        if (event) {
+            // virObjectEventStateQueue(evState, event);
+            connected = true;
+            VIR_INFO("Snic agent {ip:%s, port:%s} connected event", jsonClient->ip, jsonClient->port);
+        } else {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           "Failed to create snic agent event");
+        }
+    }
+    virObjectUnlock(hb);
+    return 0;
+}
+
+static void
+SnicAgentHeartbeatDeadCb(void *client)
+{
+    SnicAgentHeartbeatStop(((virJSONRPCClientPtr)client)->heartbeat);
+    return;
+}
+
+static int
+SnicAgentHeartbeatRegister(void)
+{
+    virSnicHeartbeatPtr hb = NULL;
+
+    if (!(hb = virSnicHeartbeatNew(hbInterval, hbCountToDeath, rpcClient, 
+                                   METHOD_SNIC_AGENT_HEARTBEAT,
+                                   SnicAgentHeartbeatSendCb, 
+                                   SnicAgentHeartbeatDeadCb, 
+                                   virObjectFreeCallback))) {
+        virReportError(VIR_ERR_INTERNAL_ERROR, "Register heartbeat failed for client:{%p}", rpcClient);
+        return -1;
+    }
+    virObjectRef(rpcClient);
+    rpcClient->heartbeat = hb;
+    return 0;
+}
+
+void
+SnicAgentInit(const char *ip, uint16_t port, uint32_t interval, uint32_t countToDeath, virObjectEventStatePtr eventState)
+{
+    if (rpcClient) {
+        SnicAgentDeinit();
+    }
+    rpcClient = virJSONRPCClientNew(ip, port);
+
+    evState = eventState;
+    hbInterval = interval;
+    hbCountToDeath = countToDeath;
+    SnicAgentHeartbeatRegister();
+    SnicAgentHeartbeatStart();
+}
+
+
+void
+SnicAgentDeinit(void)
+{
+    SnicAgentHeartbeatStop(rpcClient->heartbeat);
+    virJSONRPCClientFree(rpcClient);
+}
 
 int
 SnicAgentAttachUserNetwork(virSNICNetDefPtr config)

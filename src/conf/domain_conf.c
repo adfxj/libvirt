@@ -62,7 +62,6 @@
 #include "virdomainsnapshotobjlist.h"
 #include "virdomaincheckpointobjlist.h"
 #include "virutil.h"
-#include "snic/snic_agent.h"
 
 #define VIR_FROM_THIS VIR_FROM_DOMAIN
 

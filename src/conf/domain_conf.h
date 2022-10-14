@@ -57,7 +57,6 @@
 #include "virsavecookie.h"
 #include "virresctrl.h"
 #include "virenum.h"
-#include "snic/snic_agent.h"
 
 /* Flags for the 'type' field in virDomainDeviceDef */
 typedef enum {
