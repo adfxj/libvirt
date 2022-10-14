@@ -3183,7 +3183,6 @@ virStorageFileInitAs;
 virStorageFileIsClusterFS;
 virStorageFileParseBackingStoreStr;
 virStorageFileParseChainIndex;
-virStorageFileProbeFormat;
 virStorageFileRead;
 virStorageFileReportBrokenChain;
 virStorageFileResize;
@@ -3246,6 +3245,11 @@ virStorageTypeToString;
 
 # util/virstoragefilebackend.h
 virStorageFileBackendRegister;
+
+
+# util/virstoragefileprobe.h
+virStorageFileProbeFormat;
+virStorageFileProbeGetMetadata;
 
 
 # util/virstring.h
