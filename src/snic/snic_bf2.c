@@ -174,8 +174,9 @@ virSnicBF2FormatXML(virSnicDataPtr snic)
     virBufferAsprintf(&buf, "<snic type='%s'>\n", snicDriverBF2.name);
     virBufferAdjustIndent(&buf, 2);
 
-    virBufferAsprintf(&buf, "<queue maxCount='%u' availCount='%u' numa='%u'>\n",
-                       snic->queue_max, snic->queue_avail, snic->numa);
+    virBufferAsprintf(&buf, "<numa>'%u'</numa>\n", snic->numa);
+    virBufferAsprintf(&buf, "<queue maxCount='%u' availCount='%u'/>\n",
+                       snic->queue_max, snic->queue_avail);
     for (i = 0; snic->pfs && i < snic->num_pfs; i++) {
         virSnicPFDataPtr pfdata = (snic->pfs)[i];
         count = 0;
@@ -184,9 +185,9 @@ virSnicBF2FormatXML(virSnicDataPtr snic)
                 count++;
             }
         }
-        virBufferAsprintf(&buf, "<physical_function domain='0x%04x' "
-                          "bus='0x%02x' slot='0x%02x' function='0x%d' "
-                          "type='%s' vfCount='%zu' vfAvail='%zu'/>\n",
+        virBufferAsprintf(&buf, "<physical_function domain='0x%04x' "
+                          "bus='0x%02x' slot='0x%02x' function='0x%d' "
+                          "type='%s' vfCount='%zu' vfAvail='%zu'/>\n",
                            pfdata->domain, pfdata->bus, pfdata->slot, pfdata->function,
                            pfdata->type == SNIC_DEVICE_TYPE_NET ? "virt-net" : "virt-blk",
                            pfdata->num_virtual_functions, count);
