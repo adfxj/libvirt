@@ -585,6 +585,7 @@ struct _virDomainDiskDef {
     int detect_zeroes; /* enum virDomainDiskDetectZeroes */
     char *domain_name; /* backend domain name */
     unsigned int queues;
+    unsigned int queue_size;
     int model; /* enum virDomainDiskModel */
     virDomainVirtioOptionsPtr virtio;
 

@@ -10900,6 +10900,15 @@ virDomainDiskDefDriverParseXML(virDomainDiskDefPtr def,
                        tmp);
         return -1;
     }
+    VIR_FREE(tmp);
+
+    if ((tmp = virXMLPropString(cur, "queue_size")) &&
+        virStrToLong_uip(tmp, NULL, 10, &def->queue_size) < 0) {
+        virReportError(VIR_ERR_XML_ERROR,
+                       _("'queue_size' attribute must be positive number: %s"),
+                       tmp);
+        return -1;
+    }
 
     return 0;
 }
@@ -23760,6 +23769,13 @@ virDomainDiskDefCheckABIStability(virDomainDiskDefPtr src,
         return false;
     }
 
+    if (src->queue_size != dst->queue_size) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                       _("Target disk queue size %u does not match source %u"),
+                       dst->queue_size, src->queue_size);
+        return false;
+    }
+
     if (src->virtio && dst->virtio &&
         !virDomainVirtioOptionsCheckABIStability(src->virtio, dst->virtio))
         return false;
@@ -26503,6 +26519,9 @@ virDomainDiskDefFormatDriver(virBufferPtr buf,
 
     if (disk->queues)
         virBufferAsprintf(&driverBuf, " queues='%u'", disk->queues);
+
+    if (disk->queue_size)
+        virBufferAsprintf(&driverBuf, " queue_size='%u'", disk->queue_size);
 
     virDomainVirtioOptionsFormat(&driverBuf, disk->virtio);
 
