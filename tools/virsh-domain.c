@@ -10820,6 +10820,10 @@ static const vshCmdOptDef opts_migrate[] = {
      .type = VSH_OT_STRING,
      .help = N_("override the destination host name used for TLS verification")
     },
+    {.name = "dirty-limit",
+     .type = VSH_OT_BOOL,
+     .help = N_("dirty-limit migration")
+    },
     {.name = NULL}
 };
 
@@ -11090,6 +11094,9 @@ doMigrate(void *opaque)
 
     if (vshCommandOptBool(cmd, "auto-converge"))
         flags |= VIR_MIGRATE_AUTO_CONVERGE;
+
+    if (vshCommandOptBool(cmd, "dirty-limit"))
+        flags |= VIR_MIGRATE_DIRTY_LIMIT;
 
     if (vshCommandOptBool(cmd, "rdma-pin-all"))
         flags |= VIR_MIGRATE_RDMA_PIN_ALL;

@@ -3169,7 +3169,7 @@ migrate
       [--postcopy-bandwidth bandwidth]
       [--parallel [--parallel-connections connections]]
       [--bandwidth bandwidth] [--tls-destination hostname]
-      [--disks-uri URI]
+      [--disks-uri URI] [--dirty-limit]
 
 Migrate domain to another host.  Add *--live* for live migration; <--p2p>
 for peer-2-peer migration; *--direct* for direct migration; or *--tunnelled*
@@ -3208,6 +3208,8 @@ may be limited using *--bandwidth*.
 guest CPU throttling rate can be set with *auto-converge-initial*. If the
 initial throttling rate is not enough to ensure convergence, the rate is
 periodically increased by *auto-converge-increment*.
+
+*--dirty-limit* forces convergence use dirty-limit during live migration.
 
 *--rdma-pin-all* can be used with RDMA migration (i.e., when *migrateuri*
 starts with rdma://) to tell the hypervisor to pin all domain's memory at once
