@@ -95,10 +95,13 @@ virSnicBF2LoadSnicDevObj(virDomainObjPtr vm,
     size_t i;
     virDomainNetDefPtr net = NULL;
     char sdev_uuid[VIR_UUID_STRING_BUFLEN];
-    bool active;
 
     virObjectLock(vm);
-    active = virDomainObjIsActive(vm);
+    if (!virDomainObjIsActive(vm)) {
+        virObjectUnlock(vm);
+        return 0;
+    }
+
     for (i = 0; i < vm->def->nnets; i++) {
         net = vm->def->nets[i];
         if (net->type != VIR_DOMAIN_NET_TYPE_SNIC) {
@@ -111,11 +114,7 @@ virSnicBF2LoadSnicDevObj(virDomainObjPtr vm,
                 VIR_WARN("Failed to assign snic net def %s to virsnicdevobjlist",
                           sdev_uuid);
             }
-            if (active) {
-                virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_PROVISIONED);
-            } else {
-                virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_ALLOCATED);
-            }
+            virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_PROVISIONED);
         }
     }
     virObjectUnlock(vm);
