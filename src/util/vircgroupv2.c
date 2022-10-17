@@ -635,6 +635,7 @@ virCgroupV2SetBlkioWeight(virCgroupPtr group,
                           unsigned int weight)
 {
     g_autofree char *path = NULL;
+    g_autofree char *value = NULL;
     const char *format = "%u";
 
     if (virCgroupV2PathOfController(group, VIR_CGROUP_CONTROLLER_BLKIO,
@@ -658,15 +659,9 @@ virCgroupV2SetBlkioWeight(virCgroupPtr group,
         return -1;
     }
 
-    if (group->unitName) {
-        GVariant *value = g_variant_new("t", weight);
+    value = g_strdup_printf(format, weight);
 
-        return virCgroupSetValueDBus(group->unitName, "IOWeight", value);
-    } else {
-        g_autofree char *value = g_strdup_printf(format, weight);
-
-        return virCgroupSetValueRaw(path, value);
-    }
+    return virCgroupSetValueRaw(path, value);
 }
 
 
@@ -851,6 +846,13 @@ virCgroupV2SetBlkioDeviceWeight(virCgroupPtr group,
                                 unsigned int weight)
 {
     g_autofree char *path = NULL;
+    g_autofree char *str = NULL;
+    g_autofree char *blkstr = NULL;
+
+    if (!(blkstr = virCgroupGetBlockDevString(devPath)))
+        return -1;
+
+    str = g_strdup_printf("%s%d", blkstr, weight);
 
     if (virCgroupV2PathOfController(group, VIR_CGROUP_CONTROLLER_BLKIO,
                                     "io.weight", &path) < 0) {
@@ -863,23 +865,7 @@ virCgroupV2SetBlkioDeviceWeight(virCgroupPtr group,
         return -1;
     }
 
-    if (group->unitName) {
-        GVariant *value = NULL;
-
-        value = g_variant_new_parsed("[(%s, uint64 %u)]", path, weight);
-
-        return virCgroupSetValueDBus(group->unitName, "IODeviceWeight", value);
-    } else {
-        g_autofree char *str = NULL;
-        g_autofree char *blkstr = NULL;
-
-        if (!(blkstr = virCgroupGetBlockDevString(devPath)))
-            return -1;
-
-        str = g_strdup_printf("%s%d", blkstr, weight);
-
-        return virCgroupSetValueRaw(path, str);
-    }
+    return virCgroupSetValueRaw(path, str);
 }
 
 
