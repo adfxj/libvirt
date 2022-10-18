@@ -2558,7 +2558,9 @@ virCgroupSetCpuCfsQuota(virCgroupPtr group, long long cfs_quota)
 int
 virCgroupSetCpuCfsBurst(virCgroupPtr group, unsigned long long cfs_burst)
 {
-    VIR_CGROUP_BACKEND_CALL(group, VIR_CGROUP_CONTROLLER_CPU,
+    virCgroupPtr parent = virCgroupGetNested(group);
+
+    VIR_CGROUP_BACKEND_CALL(parent, VIR_CGROUP_CONTROLLER_CPU,
                             setCpuCfsBurst, -1, cfs_burst);
 }
 
@@ -2574,7 +2576,9 @@ virCgroupSetCpuCfsBurst(virCgroupPtr group, unsigned long long cfs_burst)
 int
 virCgroupGetCpuCfsBurst(virCgroupPtr group, unsigned long long *cfs_burst)
 {
-    VIR_CGROUP_BACKEND_CALL(group, VIR_CGROUP_CONTROLLER_CPU,
+    virCgroupPtr parent = virCgroupGetNested(group);
+
+    VIR_CGROUP_BACKEND_CALL(parent, VIR_CGROUP_CONTROLLER_CPU,
                             getCpuCfsBurst, -1, cfs_burst);
 }
 
@@ -2592,7 +2596,9 @@ int
 virCgroupSetCpuCfsRecharge(virCgroupPtr group,
                            unsigned long long cfs_recharge)
 {
-    VIR_CGROUP_BACKEND_CALL(group, VIR_CGROUP_CONTROLLER_CPU,
+    virCgroupPtr parent = virCgroupGetNested(group);
+
+    VIR_CGROUP_BACKEND_CALL(parent, VIR_CGROUP_CONTROLLER_CPU,
                             setCpuCfsRecharge, -1, cfs_recharge);
 }
 
@@ -2609,7 +2615,9 @@ int
 virCgroupGetCpuCfsRecharge(virCgroupPtr group,
                            unsigned long long *cfs_recharge)
 {
-    VIR_CGROUP_BACKEND_CALL(group, VIR_CGROUP_CONTROLLER_CPU,
+    virCgroupPtr parent = virCgroupGetNested(group);
+
+    VIR_CGROUP_BACKEND_CALL(parent, VIR_CGROUP_CONTROLLER_CPU,
                             getCpuCfsRecharge, -1, cfs_recharge);
 }
 
@@ -2626,7 +2634,9 @@ int
 virCgroupGetCpuCfsRemainTime(virCgroupPtr group,
                              unsigned long long *remain_time_us)
 {
-    VIR_CGROUP_BACKEND_CALL(group, VIR_CGROUP_CONTROLLER_CPU,
+    virCgroupPtr parent = virCgroupGetNested(group);
+
+    VIR_CGROUP_BACKEND_CALL(parent, VIR_CGROUP_CONTROLLER_CPU,
                             getCpuCfsRemainTime, -1, remain_time_us);
 }
 
