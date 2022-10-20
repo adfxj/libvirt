@@ -5194,4 +5194,7 @@ typedef enum {
 int virDomainStartDirtyRateCalc(virDomainPtr domain,
                                 int seconds,
                                 unsigned int flags);
+
+int virDomainUpgrade(virDomainPtr domain,
+                     unsigned int flags);
 #endif /* LIBVIRT_DOMAIN_H */

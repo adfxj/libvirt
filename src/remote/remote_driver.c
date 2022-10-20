@@ -8463,6 +8463,7 @@ static virHypervisorDriver hypervisor_driver = {
     .domainBackupBegin = remoteDomainBackupBegin, /* 6.0.0 */
     .domainBackupGetXMLDesc = remoteDomainBackupGetXMLDesc, /* 6.0.0 */
     .domainStartDirtyRateCalc = remoteDomainStartDirtyRateCalc, /* 6.9.0 */
+    .domainUpgrade = remoteDomainUpgrade, /* 6.9.1 */
 };
 
 static virNetworkDriver network_driver = {

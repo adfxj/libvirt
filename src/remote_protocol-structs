@@ -3169,6 +3169,10 @@ struct remote_domain_start_dirty_rate_calc_args {
         int                        seconds;
         u_int                      flags;
 };
+struct remote_domain_upgrade_args {
+        remote_nonnull_domain      dom;
+        u_int                      flags;
+};
 enum remote_procedure {
         REMOTE_PROC_CONNECT_OPEN = 1,
         REMOTE_PROC_CONNECT_CLOSE = 2,
@@ -3598,4 +3602,5 @@ enum remote_procedure {
         REMOTE_PROC_DOMAIN_GET_CPU_PRIORITY_FLAGS = 426,
         REMOTE_PROC_DOMAIN_SET_CPU_PRIORITY_FLAGS = 427,
         REMOTE_PROC_DOMAIN_START_DIRTY_RATE_CALC = 428,
+        REMOTE_PROC_DOMAIN_UPGRADE = 429,
 };
