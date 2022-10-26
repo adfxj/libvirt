@@ -1550,6 +1550,9 @@ qemuBuildDriveDevCacheStr(virDomainDiskDefPtr disk,
     if (disk->device == VIR_DOMAIN_DISK_DEVICE_LUN)
         return 0;
 
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC)
+        return 0;
+
     if (!virQEMUCapsGet(qemuCaps, QEMU_CAPS_DISK_WRITE_CACHE))
         return 0;
 

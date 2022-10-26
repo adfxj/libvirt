@@ -174,7 +174,7 @@ virSnicBF2FormatXML(virSnicDataPtr snic)
     virBufferAsprintf(&buf, "<snic type='%s'>\n", snicDriverBF2.name);
     virBufferAdjustIndent(&buf, 2);
 
-    virBufferAsprintf(&buf, "<numa>'%u'</numa>\n", snic->numa);
+    virBufferAsprintf(&buf, "<numa>%u</numa>\n", snic->numa);
     virBufferAsprintf(&buf, "<queue maxCount='%u' availCount='%u'/>\n",
                        snic->queue_max, snic->queue_avail);
     for (i = 0; snic->pfs && i < snic->num_pfs; i++) {
