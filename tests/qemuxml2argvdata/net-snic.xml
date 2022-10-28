@@ -19,7 +19,12 @@
     <controller type='pci' index='0' model='pci-root'/>
     <interface type='snic'>
       <mac address='52:54:00:ee:96:7b'/>
-      <uuid>180d38ff-330e-46f3-a335-f085de19eafb</uuid>
+      <source type='unix' path='/tmp/vhost0.sock' mode='server'/>
+      <model type='virtio'/>
+    </interface>
+    <interface type='vhostuser'>
+      <mac address='52:54:00:ee:96:7c'/>
+      <source type='unix' path='/tmp/vhost1.sock' mode='client'/>
       <model type='virtio'/>
     </interface>
     <input type='mouse' bus='ps2'/>

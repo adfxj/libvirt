@@ -2570,6 +2570,8 @@ virDomainNetDefFree(virDomainNetDefPtr def)
         def->data.snic.vhu = NULL;
         virPCIDeviceAddressFree(def->data.snic.vf_addr);
         def->data.snic.vf_addr = NULL;
+        g_free(def->data.snic.port_name);
+        def->data.snic.port_name = NULL;
         break;
 
     case VIR_DOMAIN_NET_TYPE_ETHERNET:
@@ -12522,7 +12524,7 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
     g_autofree char *vhost_path = NULL;
     g_autofree char *teamingType = NULL;
     g_autofree char *teamingPersistent = NULL;
-    g_autofree char *uuid = NULL;
+    const char *port_name = NULL;
     const char *prefix = xmlopt ? xmlopt->config.netPrefix : NULL;
 
     if (!(def = virDomainNetDefNew(xmlopt)))
@@ -12608,7 +12610,8 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
                     goto error;
                 }
             } else if (!vhostuser_path && !vhostuser_mode && !vhostuser_type
-                       && def->type == VIR_DOMAIN_NET_TYPE_VHOSTUSER
+                       && (def->type == VIR_DOMAIN_NET_TYPE_VHOSTUSER
+                       || def->type == VIR_DOMAIN_NET_TYPE_SNIC)
                        && virXMLNodeNameEqual(cur, "source")) {
                 vhostuser_type = virXMLPropString(cur, "type");
                 vhostuser_path = virXMLPropString(cur, "path");
@@ -12737,21 +12740,6 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
                        !teamingType && !teamingPersistent) {
                 teamingType = virXMLPropString(cur, "type");
                 teamingPersistent =  virXMLPropString(cur, "persistent");
-            } else if (!uuid &&
-                       def->type == VIR_DOMAIN_NET_TYPE_SNIC &&
-                       virXMLNodeNameEqual(cur, "uuid")) {
-                uuid = virXPathString("string(./uuid[1])", ctxt);
-                if (!uuid) {
-                    virReportError(VIR_ERR_INTERNAL_ERROR,
-                                   "%s", _("Failed to get snic interface UUID"));
-                    goto error;
-                }
-                if (virUUIDParse(uuid, def->data.snic.uuid) < 0) {
-                    virReportError(VIR_ERR_INTERNAL_ERROR,
-                                   _("Unable to parse snic interface uuid '%s'"),
-                                   uuid);
-                    goto error;
-                }
             } else if (def->type == VIR_DOMAIN_NET_TYPE_SNIC &&
                        !def->data.snic.vf_addr &&
                        virXMLNodeNameEqual(cur, "virtual_function")) {
@@ -12844,22 +12832,70 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
                              "snic requires the virtio-net* frontend"));
             goto error;
         }
-        if (!uuid) {
+
+        if (STRNEQ_NULLABLE(vhostuser_type, "unix")) {
+            if (vhostuser_type)
+                virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                               _("Type='%s' unsupported for"
+                                 " <interface type='snic'>"),
+                               vhostuser_type);
+            else
+                virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                               _("No <source> 'type' attribute "
+                                 "specified for <interface "
+                                 "type='snic'>"));
+            goto error;
+        }
+
+        if (vhostuser_path == NULL) {
             virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
-                           _("Missing uuid for snic interface"));
+                           _("No <source> 'path' attribute "
+                             "specified with <interface "
+                             "type='snic'/>"));
+            goto error;
+        }
+
+        if (vhostuser_mode == NULL) {
+            virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
+                           _("No <source> 'mode' attribute "
+                             "specified with <interface "
+                             "type='snic'/>"));
+            goto error;
+        }
+
+        if ((port_name = strrchr(vhostuser_path, '/')) == NULL ||
+            !port_name[1]) {
+            virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
+                           _("Malformed <source> 'path' attribute "
+                             "specified with <interface "
+                             "type='snic'/>"));
             goto error;
         }
 
         if (!(def->data.snic.vhu = virDomainChrSourceDefNew(xmlopt)))
             goto error;
 
-        {
-            char uuidstr[VIR_UUID_STRING_BUFLEN];
-            virUUIDFormat(def->data.snic.uuid, uuidstr);
-            def->data.snic.vhu->type = VIR_DOMAIN_CHR_TYPE_UNIX;
-            def->data.snic.vhu->data.nix.path = g_strdup_printf(SNIC_VHU_PRIFIX"%s.net",
-                                                                uuidstr);
+        def->data.snic.port_name = g_strdup(port_name);
+        def->data.snic.vhu->type = VIR_DOMAIN_CHR_TYPE_UNIX;
+        def->data.snic.vhu->data.nix.path = g_steal_pointer(&vhostuser_path);
+
+        if (STREQ(vhostuser_mode, "server")) {
             def->data.snic.vhu->data.nix.listen = true;
+            if (reconnect.enabled == VIR_TRISTATE_BOOL_YES) {
+                virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                               _("'reconnect' attribute  unsupported "
+                                 "'server' mode for <interface type='snic'>"));
+                goto error;
+           }
+        } else if (STREQ(vhostuser_mode, "client")) {
+            def->data.snic.vhu->data.nix.listen = false;
+            def->data.snic.vhu->data.nix.reconnect = reconnect;
+        } else {
+            virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                           _("Wrong <source> 'mode' attribute "
+                             "specified with <interface "
+                             "type='snic'/>"));
+            goto error;
         }
         break;
 
@@ -27835,26 +27871,6 @@ virDomainNetDefFormat(virBufferPtr buf,
             break;
 
         case VIR_DOMAIN_NET_TYPE_SNIC:
-            {
-                char uuidstr[VIR_UUID_STRING_BUFLEN];
-
-                virUUIDFormat(def->data.snic.uuid, uuidstr);
-                virBufferAsprintf(buf, "<uuid>%s</uuid>\n", uuidstr);
-                if (!(flags & VIR_DOMAIN_DEF_FORMAT_MIGRATABLE) &&
-                    def->data.snic.vf_addr) {
-                    virBufferAsprintf(buf, "<virtual_function state='%s'>\n",
-                        virSNICVirtualFuncitonStateTypeToString(virDomainNetGetSnicVFState(def)));
-                    virBufferAdjustIndent(buf, 2);
-                    virBufferAsprintf(buf, "<address type='pci' domain='0x%04x' bus='0x%02x' "
-                                           "slot='0x%02x' function='0x%d'/>\n",
-                                           def->data.snic.vf_addr->domain,
-                                           def->data.snic.vf_addr->bus,
-                                           def->data.snic.vf_addr->slot,
-                                           def->data.snic.vf_addr->function);
-                    virBufferAdjustIndent(buf, -2);
-                    virBufferAsprintf(buf, "</virtual_function>\n");
-                }
-            }
             if (def->data.snic.vhu &&
                 def->data.snic.vhu->type == VIR_DOMAIN_CHR_TYPE_UNIX &&
                 def->data.snic.vhu->data.nix.path) {
@@ -27873,6 +27889,20 @@ virDomainNetDefFormat(virBufferPtr buf,
                                                          &def->data.snic.vhu->data.nix.reconnect);
                     virBufferAdjustIndent(buf, -2);
                 }
+            }
+            if (!(flags & VIR_DOMAIN_DEF_FORMAT_MIGRATABLE) &&
+                def->data.snic.vf_addr) {
+                virBufferAsprintf(buf, "<virtual_function state='%s'>\n",
+                                  virSNICVirtualFuncitonStateTypeToString(virDomainNetGetSnicVFState(def)));
+                virBufferAdjustIndent(buf, 2);
+                virBufferAsprintf(buf, "<address type='pci' domain='0x%04x' bus='0x%02x' "
+                                       "slot='0x%02x' function='0x%d'/>\n",
+                                       def->data.snic.vf_addr->domain,
+                                       def->data.snic.vf_addr->bus,
+                                       def->data.snic.vf_addr->slot,
+                                       def->data.snic.vf_addr->function);
+                virBufferAdjustIndent(buf, -2);
+                virBufferAsprintf(buf, "</virtual_function>\n");
             }
             break;
 

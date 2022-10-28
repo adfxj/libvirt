@@ -3253,16 +3253,11 @@
             <value>snic</value>
           </attribute>
           <interleave>
-            <element name="uuid">
-              <ref name="UUID"/>
-            </element>
+            <ref name="unixSocketSource"/>
+            <ref name="interface-options"/>
             <optional>
               <ref name="virtualfunction"/>
             </optional>
-            <optional>
-              <ref name="unixSocketSource"/>
-            </optional>
-            <ref name="interface-options"/>
           </interleave>
         </group>
 

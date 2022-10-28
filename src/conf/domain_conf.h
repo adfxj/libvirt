@@ -1093,6 +1093,7 @@ struct _virDomainNetDef {
         } hostdev;
         struct {
             unsigned char uuid[VIR_UUID_BUFLEN];
+            char *port_name;
             virDomainChrSourceDefPtr vhu;
             virPCIDeviceAddressPtr vf_addr;
             virSNICVirtualFuncitonState state;
