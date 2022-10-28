@@ -381,6 +381,7 @@ virDomainDiskGeometryTransTypeToString;
 virDomainDiskGetDetectZeroesMode;
 virDomainDiskGetDriver;
 virDomainDiskGetFormat;
+virDomainDiskGetSnicVFState;
 virDomainDiskGetSource;
 virDomainDiskGetType;
 virDomainDiskIndexByAddress;
@@ -398,6 +399,7 @@ virDomainDiskRemoveByName;
 virDomainDiskSetBlockIOTune;
 virDomainDiskSetDriver;
 virDomainDiskSetFormat;
+virDomainDiskSetSnicVFState;
 virDomainDiskSetSource;
 virDomainDiskSetType;
 virDomainDiskSourceFormat;
@@ -1677,16 +1679,19 @@ virSecurityManagerVerify;
 
 # snic/snic.h
 virSnicAddVdpaVf;
+virSnicAllocDiskVF;
 virSnicAllocNetworkVF;
 virSnicAttachUserNetwork;
 virSnicCleanup;
+virSnicDeallocDiskVF;
 virSnicDeallocNetworkVF;
 virSnicDelVdpaVf;
 virSnicDetachUserNetwork;
+virSnicDiskVFExist;
 virSnicGetXMLDesc;
 virSnicInitialize;
+virSnicNetVFExist;
 virSnicProbe;
-virSnicVFExist;
 
 
 # snic/snic_common.h

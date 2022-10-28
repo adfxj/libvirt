@@ -7979,6 +7979,11 @@ void qemuProcessStop(virQEMUDriverPtr driver,
         dev.type = VIR_DOMAIN_DEVICE_DISK;
         dev.data.disk = disk;
         ignore_value(qemuRemoveSharedDevice(driver, &dev, vm->def->name));
+
+        if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
+            qemuSnicDestroyStorage(vm->def, disk);
+        }
+
     }
 
     /* Clear out dynamically assigned labels */

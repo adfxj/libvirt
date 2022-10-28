@@ -35,6 +35,7 @@ struct _virSnicDevObj {
     virSnicDeviceTyper dev_type;
     union {
         virSNICNetDefPtr def;
+        virSNICDiskDefPtr diskdef;
     } u;
 };
 
@@ -55,6 +56,12 @@ virSnicDevObjListAssignNetDef(virSnicDevObjListPtr nets,
 virSnicDevObjPtr
 virSnicDevObjListUpdateNetDef(virSnicDevObjListPtr nets,
                               virSNICNetDefPtr def);
+virSnicDevObjPtr
+virSnicDevObjListAssignDiskDef(virSnicDevObjListPtr disks,
+                               virSNICDiskDefPtr def);
+virSnicDevObjPtr
+virSnicDevObjListUpdateDiskDef(virSnicDevObjListPtr disks,
+                               virSNICDiskDefPtr def);
 void
 virSnicDevObjListRemove(virSnicDevObjListPtr nets,
                         virSnicDevObjPtr obj);

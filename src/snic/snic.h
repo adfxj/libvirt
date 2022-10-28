@@ -78,7 +78,16 @@ typedef int
 (*virSnicDeallocNetworkVFCB)(virDomainDefPtr def, virDomainNetDefPtr net);
 
 typedef bool
-(*virSnicVFExistCB)(virPCIDeviceAddressPtr pciAddr);
+(*virSnicNetVFExistCB)(virPCIDeviceAddressPtr pciAddr);
+
+typedef int
+(*virSnicAllocDiskVFCB)(const virDomainDef *def, virDomainDiskDefPtr disk);
+
+typedef int
+(*virSnicDeallocDiskVFCB)(const virDomainDef *def, virDomainDiskDefPtr disk);
+
+typedef bool
+(*virSnicDiskVFExistCB)(virPCIDeviceAddressPtr pciAddr);
 
 typedef int
 (*virSnicAddVdpaVfCB)(struct snicDriver *drv, const char *path, const char *bdf);
@@ -94,15 +103,18 @@ typedef int
 
 struct snicDriver {
     const char *name;
-    virSnicProbeCB           probe;
-    virSnicInitializeCB     initialize;
-    virSnicCleanupCB        cleanup;
-    virSnicGetXMLDescCB      xmldesc;
-    virSnicAllocNetworkVFCB  allocNetworkVF;
+    virSnicProbeCB             probe;
+    virSnicInitializeCB        initialize;
+    virSnicCleanupCB           cleanup;
+    virSnicGetXMLDescCB        xmldesc;
+    virSnicAllocNetworkVFCB    allocNetworkVF;
     virSnicDeallocNetworkVFCB  deallocNetworkVF;
-    virSnicVFExistCB            vfExist;
-    virSnicAddVdpaVfCB       addvdpavf;
-    virSnicDelVdpaVfCB       delvdpavf;
+    virSnicNetVFExistCB        netVFExist;
+    virSnicAllocDiskVFCB       allocDiskVF;
+    virSnicDeallocDiskVFCB     deallocDiskVF;
+    virSnicDiskVFExistCB       diskVFExist;
+    virSnicAddVdpaVfCB         addvdpavf;
+    virSnicDelVdpaVfCB         delvdpavf;
     virSnicAttachUserNetworkCB attachUserNetwork;
     virSnicDetachUserNetworkCB detachUserNetwork;
 };
@@ -126,7 +138,16 @@ int
 virSnicDeallocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net);
 
 bool
-virSnicVFExist(virPCIDeviceAddressPtr pciAddr);
+virSnicNetVFExist(virPCIDeviceAddressPtr pciAddr);
+
+int
+virSnicAllocDiskVF(const virDomainDef *def, virDomainDiskDefPtr disk);
+
+int
+virSnicDeallocDiskVF(const virDomainDef *def, virDomainDiskDefPtr disk);
+
+bool
+virSnicDiskVFExist(virPCIDeviceAddressPtr pciAddr);
 
 int
 virSnicAddVdpaVf(const char *path, const char *bdf) G_GNUC_NO_INLINE;

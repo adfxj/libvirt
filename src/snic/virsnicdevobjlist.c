@@ -164,7 +164,6 @@ virSnicDevObjListAddLocked(virSnicDevObjListPtr list,
 }
 
 
-
 virSnicDevObjPtr
 virSnicDevObjListAssignNetDef(virSnicDevObjListPtr list,
                               virSNICNetDefPtr def)
@@ -189,6 +188,36 @@ virSnicDevObjListAssignNetDef(virSnicDevObjListPtr list,
     }
     obj->u.def = def;
     obj->dev_type = SNIC_DEVICE_TYPE_NET;
+cleanup:
+    virObjectRWUnlock(list);
+    return obj;
+}
+
+
+virSnicDevObjPtr
+virSnicDevObjListAssignDiskDef(virSnicDevObjListPtr list,
+                               virSNICDiskDefPtr def)
+{
+    virSnicDevObjPtr obj = NULL;
+
+    virObjectRWLockWrite(list);
+    if (virHashLookup(list->objs, def->port_uuid) != NULL) {
+        virReportError(VIR_ERR_OPERATION_FAILED,
+                       _("snic blk object %s already exists"),
+                       def->port_uuid);
+        goto cleanup;
+    }
+
+    if (!(obj = virSnicDetObjNew())) {
+        goto cleanup;
+    }
+
+    if (virSnicDevObjListAddLocked(list, def->port_uuid, obj) < 0) {
+        virSnicDevObjEndAPI(&obj);
+        goto cleanup;
+    }
+    obj->u.diskdef = def;
+    obj->dev_type = SNIC_DEVICE_TYPE_BLK;
 cleanup:
     virObjectRWUnlock(list);
     return obj;

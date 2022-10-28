@@ -88,12 +88,33 @@ virSnicBF2AssignNetDef(virDomainDefPtr def,
 
 
 static int
+virSnicBF2AssignDiskDef(const virDomainDef *def,
+                        virDomainDiskDefPtr disk,
+                        virSnicDevObjListPtr list)
+{
+    virSNICDiskDefPtr sblkDef = NULL;
+    virSnicDevObjPtr sdevObj = NULL;
+
+    sblkDef = virSNICCreateSNICDiskDef(disk);
+    sdevObj = virSnicDevObjListAssignDiskDef(list, sblkDef);
+    if (!sdevObj) {
+        virSNICDiskDefFree(sblkDef);
+        return -1;
+    }
+    virUUIDFormat(def->uuid, sdevObj->domain_uuid);
+    virSnicDevObjEndAPI(&sdevObj);
+    return 0;
+}
+
+
+static int
 virSnicBF2LoadSnicDevObj(virDomainObjPtr vm,
                          void *opaque)
 {
     virSnicDevObjListPtr list = opaque;
     size_t i;
     virDomainNetDefPtr net = NULL;
+    virDomainDiskDefPtr disk = NULL;
     char sdev_uuid[VIR_UUID_STRING_BUFLEN];
 
     virObjectLock(vm);
@@ -115,6 +136,21 @@ virSnicBF2LoadSnicDevObj(virDomainObjPtr vm,
                           sdev_uuid);
             }
             virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_PROVISIONED);
+        }
+    }
+    for (i = 0; i < vm->def->ndisks; i++) {
+        disk = vm->def->disks[i];
+        if (disk->src->type != VIR_STORAGE_TYPE_SNIC) {
+            continue;
+        }
+
+        if (disk->src->vf_addr) {
+            if (virSnicBF2AssignDiskDef(vm->def, disk, list) < 0) {
+                virUUIDFormat(disk->attachmentid, sdev_uuid);
+                VIR_WARN("Failed to assign snic disk def %s to virsnicdevobjlist",
+                          sdev_uuid);
+            }
+            virDomainDiskSetSnicVFState(disk, VIR_SNIC_VF_STATE_PROVISIONED);
         }
     }
     virObjectUnlock(vm);
@@ -446,7 +482,7 @@ virSnicBF2DeallocNetworkVF(virDomainDefPtr def G_GNUC_UNUSED,
 
 
 static bool
-virSnicBF2VFExist(virPCIDeviceAddressPtr addr)
+virSnicBF2NetVFExist(virPCIDeviceAddressPtr addr)
 {
     g_autoptr(virSnicData) snicData = NULL;
     virSnicPFDataPtr pfData = NULL;
@@ -459,6 +495,90 @@ virSnicBF2VFExist(virPCIDeviceAddressPtr addr)
 
     for (i = 0; i < snicData->num_pfs; i++) {
         pfData = snicData->pfs[i];
+        if (pfData->type != SNIC_DEVICE_TYPE_NET) {
+            continue;
+        }
+        for (j = 0; j < pfData->num_virtual_functions; j++) {
+            if (virPCIDeviceAddressEqual(addr,
+                                         pfData->virtual_functions[j])) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static int
+virSnicBF2AllocDiskVF(const virDomainDef *def, virDomainDiskDefPtr disk)
+{
+    g_autoptr(virSnicData) snicData = NULL;
+    virSnicPFDataPtr pfData = NULL;
+    size_t i, j;
+
+    snicData = virSnicBF2GetStats();
+    if (!snicData) {
+        return -1;
+    }
+
+    for (i = 0; i < snicData->num_pfs; i++) {
+        pfData = snicData->pfs[i];
+        if (pfData->type != SNIC_DEVICE_TYPE_BLK) {
+            continue;
+        }
+        for (j = 0; j < pfData->num_virtual_functions; j++) {
+            if (!pfData->virtual_functions_used[j]) {
+                disk->src->vf_addr = g_new0(virPCIDeviceAddress, 1);
+                virPCIDeviceAddressCopy(disk->src->vf_addr,
+                                        pfData->virtual_functions[j]);
+                if (virSnicBF2AssignDiskDef(def, disk, bf2State.snic_devs) < 0) {
+                    virPCIDeviceAddressFree(disk->src->vf_addr);
+                    disk->src->vf_addr = NULL;
+                    return -1;
+                }
+                return 0;
+            }
+        }
+    }
+    return -1;
+}
+
+
+static int
+virSnicBF2DeallocDiskVF(const virDomainDef *def G_GNUC_UNUSED,
+                        virDomainDiskDefPtr disk)
+{
+    virSnicDevObjPtr sblkObj = NULL;
+    char attach_uuid[VIR_UUID_STRING_BUFLEN];
+
+    virUUIDFormat(disk->attachmentid, attach_uuid);
+    sblkObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, attach_uuid);
+    if (sblkObj) {
+        virSnicDevObjListRemove(bf2State.snic_devs, sblkObj);
+        virSnicDevObjEndAPI(&sblkObj);
+    }
+    virPCIDeviceAddressFree(disk->src->vf_addr);
+    disk->src->vf_addr = NULL;
+    return 0;
+}
+
+
+static bool
+virSnicBF2DiskVFExist(virPCIDeviceAddressPtr addr)
+{
+    g_autoptr(virSnicData) snicData = NULL;
+    virSnicPFDataPtr pfData = NULL;
+    size_t i, j;
+
+    snicData = virSnicBF2GetStats();
+    if (!snicData) {
+        return false;
+    }
+
+    for (i = 0; i < snicData->num_pfs; i++) {
+        pfData = snicData->pfs[i];
+        if (pfData->type != SNIC_DEVICE_TYPE_BLK) {
+            continue;
+        }
         for (j = 0; j < pfData->num_virtual_functions; j++) {
             if (virPCIDeviceAddressEqual(addr,
                                          pfData->virtual_functions[j])) {
@@ -571,15 +691,18 @@ virSnicBF2DetachUserNetwork(virDomainDefPtr def G_GNUC_UNUSED,
 
 struct snicDriver snicDriverBF2 = {
     .name = "BF2",
-    .probe      =  virSnicBF2Probe,
-    .initialize =  virSnicBF2Initialize,
-    .cleanup    =  virSnicBF2Cleanup,
-    .xmldesc    =  virSnicBF2GetXMLDesc,
-    .allocNetworkVF = virSnicBF2AllocNetworkVF,
-    .deallocNetworkVF = virSnicBF2DeallocNetworkVF,
-    .vfExist    =  virSnicBF2VFExist,
-    .addvdpavf  =  virSnicBF2AddVdpaVf,
-    .delvdpavf  =  virSnicBF2DelVdpaVf,
+    .probe             = virSnicBF2Probe,
+    .initialize        = virSnicBF2Initialize,
+    .cleanup           = virSnicBF2Cleanup,
+    .xmldesc           = virSnicBF2GetXMLDesc,
+    .allocNetworkVF    = virSnicBF2AllocNetworkVF,
+    .deallocNetworkVF  = virSnicBF2DeallocNetworkVF,
+    .netVFExist        = virSnicBF2NetVFExist,
+    .allocDiskVF       = virSnicBF2AllocDiskVF,
+    .deallocDiskVF     = virSnicBF2DeallocDiskVF,
+    .diskVFExist       = virSnicBF2DiskVFExist,
+    .addvdpavf         = virSnicBF2AddVdpaVf,
+    .delvdpavf         = virSnicBF2DelVdpaVf,
     .attachUserNetwork = virSnicBF2AttachUserNetwork,
     .detachUserNetwork = virSnicBF2DetachUserNetwork,
 };

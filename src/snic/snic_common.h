@@ -33,8 +33,18 @@ struct _virSNICNetDefList {
     virPCIDeviceAddressPtr *addrs;
 };
 
+typedef struct _virSNICDiskDefList virSNICDiskDefList;
+typedef virSNICDiskDefList *virSNICDiskDefListPtr;
+struct _virSNICDiskDefList {
+    size_t naddrs;
+    virPCIDeviceAddressPtr *addrs;
+};
+
 void
 virSNICNetDefListFree(virSNICNetDefListPtr list);
+
+void
+virSNICDiskDefListFree(virSNICDiskDefListPtr list);
 
 
 typedef struct _virSNICNetDef virSNICNetDef;
@@ -58,11 +68,35 @@ struct _virSNICNetDef {
 };
 
 
+typedef struct _virSNICDiskDef virSNICDiskDef;
+typedef virSNICDiskDef *virSNICDiskDefPtr;
+struct _virSNICDiskDef {
+    char port_uuid[VIR_UUID_STRING_BUFLEN];
+    char *port_name;
+
+    uint32_t queue_num;
+    uint32_t queue_size;
+    virPCIDeviceAddress vf_addr;
+
+    size_t num_enabled_features;
+    char *enabled_features[64];
+
+    size_t num_disabled_features;
+    char *disabled_features[64];
+};
+
+
 void
 virSNICNetDefFree(virSNICNetDefPtr def);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICNetDef,
                               virSNICNetDefFree);
+
+void
+virSNICDiskDefFree(virSNICDiskDefPtr def);
+
+G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICDiskDef,
+                              virSNICDiskDefFree);
 
 
 typedef struct _virSNICDevStats virSNICDevStats;
@@ -86,6 +120,8 @@ virSNICDevStatsListFree(virSNICDevStatsListPtr statslist);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICDevStatsList,
                               virSNICDevStatsListFree);
 
-
 virSNICNetDefPtr
 virSNICCreateSNICNetDef(virDomainNetDefPtr net);
+
+virSNICDiskDefPtr
+virSNICCreateSNICDiskDef(virDomainDiskDefPtr disk);

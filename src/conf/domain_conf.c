@@ -2329,6 +2329,21 @@ virDomainDiskSetFormat(virDomainDiskDefPtr def, int format)
 }
 
 
+void
+virDomainDiskSetSnicVFState(virDomainDiskDefPtr def,
+                            virSNICVirtualFuncitonState state)
+{
+    def->src->state = state;
+}
+
+
+virSNICVirtualFuncitonState
+virDomainDiskGetSnicVFState(virDomainDiskDefPtr def)
+{
+    return def->src->state;
+}
+
+
 virDomainControllerDefPtr
 virDomainControllerDefNew(virDomainControllerType type)
 {

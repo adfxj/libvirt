@@ -1809,6 +1809,11 @@ qemuBuildDiskDeviceStr(const virDomainDef *def,
     if (qemuBuildDriveDevCacheStr(disk, &opt, qemuCaps) < 0)
         return NULL;
 
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC &&
+        qemuSnicStartStorage(def, disk) < 0) {
+        return NULL;
+    }
+
     qemuBuildDiskFrontendAttributes(disk, &opt);
 
     if (virQEMUCapsGet(qemuCaps, QEMU_CAPS_STORAGE_WERROR))

@@ -127,6 +127,7 @@ virSnicCleanup(void)
     return drv_plugged->cleanup();
 }
 
+
 /**
  * virSnicGetXMLDesc:
  *
@@ -143,6 +144,7 @@ virSnicGetXMLDesc(void)
 
     return drv_plugged->xmldesc();
 }
+
 
 /**
  * virSnicAllocNetworkVF:
@@ -189,21 +191,84 @@ virSnicDeallocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net)
 /**
  * virSnicVFExist:
  *
- * Check if Virtual Function exist.
+ * Check if network Virtual Function exist.
  *
  * Returns true if exist
  */
 bool
-virSnicVFExist(virPCIDeviceAddressPtr pciAddr)
+virSnicNetVFExist(virPCIDeviceAddressPtr pciAddr)
 {
     if (!virSnicProbe()) {
         return false;
     }
 
-    if (!drv_plugged->vfExist) {
+    if (!drv_plugged->netVFExist) {
         return false;
     }
-    return drv_plugged->vfExist(pciAddr);
+    return drv_plugged->netVFExist(pciAddr);
+}
+
+
+/**
+ * virSnicAllocDiskVF:
+ *
+ * Allocate an available disk vf
+ *
+ * Returns 0 on success, -1 on error
+ */
+int
+virSnicAllocDiskVF(const virDomainDef *def, virDomainDiskDefPtr disk)
+{
+    if (!virSnicProbe()) {
+        return -1;
+    }
+
+    if (!drv_plugged->allocDiskVF) {
+        return -1;
+    }
+    return drv_plugged->allocDiskVF(def, disk);
+}
+
+
+/**
+ * virSnicDeallocDiskVF:
+ *
+ * Deallocate a disk vf
+ *
+ * Returns 0 on success, -1 on error
+ */
+int
+virSnicDeallocDiskVF(const virDomainDef *def, virDomainDiskDefPtr disk)
+{
+    if (!virSnicProbe()) {
+        return -1;
+    }
+
+    if (!drv_plugged->deallocDiskVF) {
+        return -1;
+    }
+    return drv_plugged->deallocDiskVF(def, disk);
+}
+
+
+/**
+ * virSnicDiskVFExist:
+ *
+ * Check if disk Virtual Function exist.
+ *
+ * Returns true if exist
+ */
+bool
+virSnicDiskVFExist(virPCIDeviceAddressPtr pciAddr)
+{
+    if (!virSnicProbe()) {
+        return false;
+    }
+
+    if (!drv_plugged->diskVFExist) {
+        return false;
+    }
+    return drv_plugged->diskVFExist(pciAddr);
 }
 
 

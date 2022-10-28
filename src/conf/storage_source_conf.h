@@ -253,6 +253,18 @@ struct _virStorageSourceSlice {
     char *nodename;
 };
 
+/* snic virtual_funciton status */
+typedef enum {
+    VIR_SNIC_VF_STATE_NONE = 0,    /* Default virtual_funciton state */
+    VIR_SNIC_VF_STATE_ALLOCATED,   /* vf is allocated by libvirt */
+    VIR_SNIC_VF_STATE_PROVISIONED, /* vf is provisioned in dpu side */
+    VIR_SNIC_VF_STATE_CONNECTED,   /* vf is connected to dpu side */
+
+    VIR_SNIC_VF_STATE_LAST
+} virSNICVirtualFuncitonState;
+
+VIR_ENUM_DECL(virSNICVirtualFuncitonState);
+
 
 typedef struct _virStorageSource virStorageSource;
 typedef virStorageSource *virStorageSourcePtr;
@@ -290,6 +302,8 @@ struct _virStorageSource {
     virStorageSourceNVMeDefPtr nvme; /* type == VIR_STORAGE_TYPE_NVME */
 
     virDomainChrSourceDefPtr vhostuser; /* type == VIR_STORAGE_TYPE_VHOST_USER */
+    virPCIDeviceAddressPtr vf_addr;
+    virSNICVirtualFuncitonState state;
 
     virStorageSourceInitiatorDef initiator;
 

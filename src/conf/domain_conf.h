@@ -564,7 +564,7 @@ struct _virDomainDiskDef {
     char *wwn;
     char *vendor;
     char *product;
-    unsigned char attachmentid[VIR_UUID_STRING_BUFLEN]; /* attachment id for snic volume */
+    unsigned char attachmentid[VIR_UUID_BUFLEN]; /* attachment id for snic volume */
     int cachemode; /* enum virDomainDiskCache */
     int error_policy;  /* enum virDomainDiskErrorPolicy */
     int rerror_policy; /* enum virDomainDiskErrorPolicy */
@@ -994,17 +994,6 @@ struct _virDomainActualNetDef {
     unsigned int class_id; /* class ID for bandwidth 'floor' */
 };
 
-/* snic virtual_funciton status */
-typedef enum {
-    VIR_SNIC_VF_STATE_NONE = 0,    /* Default virtual_funciton state */
-    VIR_SNIC_VF_STATE_ALLOCATED,   /* vf is allocated by libvirt */
-    VIR_SNIC_VF_STATE_PROVISIONED, /* vf is provisioned in dpu side */
-    VIR_SNIC_VF_STATE_CONNECTED,   /* vf is connected to dpu side */
-
-    VIR_SNIC_VF_STATE_LAST
-} virSNICVirtualFuncitonState;
-
-VIR_ENUM_DECL(virSNICVirtualFuncitonState);
 
 /* Stores the virtual network interface configuration */
 struct _virDomainNetDef {
@@ -3096,6 +3085,11 @@ int virDomainDiskSetDriver(virDomainDiskDefPtr def, const char *name)
     G_GNUC_WARN_UNUSED_RESULT;
 int virDomainDiskGetFormat(virDomainDiskDefPtr def);
 void virDomainDiskSetFormat(virDomainDiskDefPtr def, int format);
+void virDomainDiskSetSnicVFState(virDomainDiskDefPtr def,
+                                 virSNICVirtualFuncitonState state);
+virSNICVirtualFuncitonState
+virDomainDiskGetSnicVFState(virDomainDiskDefPtr def);
+
 virDomainControllerDefPtr
 virDomainDeviceFindSCSIController(const virDomainDef *def,
                                   const virDomainDeviceDriveAddress *addr);

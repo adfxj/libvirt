@@ -50,9 +50,48 @@ virSNICNetDefFree(virSNICNetDefPtr def)
     VIR_FREE(def);
 }
 
+void
+virSNICDiskDefFree(virSNICDiskDefPtr def)
+{
+    int i = 0;
+
+    if (!def) {
+        return;
+    }
+
+    VIR_FREE(def->port_name);
+
+    for (i = 0; i < def->num_enabled_features; i++) {
+        VIR_FREE(def->enabled_features[i]);
+    }
+
+    for (i = 0; i < def->num_disabled_features; i++) {
+        VIR_FREE(def->disabled_features[i]);
+    }
+    VIR_FREE(def);
+}
+
 
 void
 virSNICNetDefListFree(virSNICNetDefListPtr list)
+{
+    size_t i;
+
+    if (!list) {
+        return;
+    }
+
+    for (i = 0; i < list->naddrs; i++) {
+        virPCIDeviceAddressFree(list->addrs[i]);
+    }
+
+    VIR_FREE(list->addrs);
+    VIR_FREE(list);
+}
+
+
+void
+virSNICDiskDefListFree(virSNICDiskDefListPtr list)
 {
     size_t i;
 
@@ -149,4 +188,26 @@ virSNICCreateSNICNetDef(virDomainNetDefPtr net)
     virSNICSetNetFeature(snicnet, "guest_ecn", net->driver.virtio.guest.ecn);
     virSNICSetNetFeature(snicnet, "guest_ufo", net->driver.virtio.guest.ufo);
     return snicnet;
+}
+
+virSNICDiskDefPtr
+virSNICCreateSNICDiskDef(virDomainDiskDefPtr disk)
+{
+    virSNICDiskDefPtr snicblk = NULL;
+
+    snicblk = g_new0(virSNICDiskDef, 1);
+    virUUIDFormat(disk->attachmentid, snicblk->port_uuid);
+
+    /*
+     * FIXME: Generate port name. Note that for the same domain blk def,
+     * we must generate the same port
+     */
+    snicblk->port_name = g_strdup(snicblk->port_uuid);
+
+    snicblk->queue_num = disk->queues;
+    snicblk->queue_size = disk->queue_size;
+
+    virPCIDeviceAddressCopy(&(snicblk->vf_addr), disk->src->vf_addr);
+
+    return snicblk;
 }

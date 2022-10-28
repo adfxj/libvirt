@@ -32,3 +32,13 @@ qemuSnicStartInterface(virDomainDefPtr def,
 int
 qemuSnicDestroyInterface(virDomainDefPtr def,
                          virDomainNetDefPtr net);
+
+
+int
+qemuSnicStartStorage(const virDomainDef *def,
+                     virDomainDiskDefPtr disk);
+
+
+int
+qemuSnicDestroyStorage(virDomainDefPtr def,
+                       virDomainDiskDefPtr disk);
