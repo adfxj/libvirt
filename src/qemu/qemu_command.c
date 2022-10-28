@@ -10975,6 +10975,10 @@ qemuBuildStorageSourceAttachPrepareChardev(virDomainDiskDefPtr disk)
     virBufferAddLit(&chardev, ",path=");
     virQEMUBuildBufferEscapeComma(&chardev, disk->src->vhostuser->data.nix.path);
 
+    if (disk->src->vhostuser->data.nix.listen) {
+        virBufferAddLit(&chardev, ",server");
+    }
+
     qemuBuildChrChardevReconnectStr(&chardev,
                                     &disk->src->vhostuser->data.nix.reconnect);
 
