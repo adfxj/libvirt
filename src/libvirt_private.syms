@@ -1682,6 +1682,7 @@ virSnicAddVdpaVf;
 virSnicAllocDiskVF;
 virSnicAllocNetworkVF;
 virSnicAttachUserNetwork;
+virSnicAttachVolume;
 virSnicCleanup;
 virSnicDeallocDiskVF;
 virSnicDeallocNetworkVF;
@@ -1692,6 +1693,7 @@ virSnicGetXMLDesc;
 virSnicInitialize;
 virSnicNetVFExist;
 virSnicProbe;
+
 
 
 # snic/snic_common.h

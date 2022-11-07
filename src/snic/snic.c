@@ -358,3 +358,24 @@ virSnicDetachUserNetwork(virDomainDefPtr def, virDomainNetDefPtr net)
     }
     return drv_plugged->detachUserNetwork(def, net);
 }
+
+
+/**
+ * virSnicAttachVolume
+ *
+ * Attach a volume
+ *
+ * Returns 0 on success. -1 on error
+ */
+int
+virSnicAttachVolume(const virDomainDefPtr def, virDomainDiskDefPtr disk)
+{
+    if (!virSnicProbe()) {
+        return -1;
+    }
+
+    if (!drv_plugged->attachVolume) {
+        return -1;
+    }
+    return drv_plugged->attachVolume(def, disk);
+}
