@@ -62,6 +62,9 @@ virSnicDevObjListAssignDiskDef(virSnicDevObjListPtr disks,
 virSnicDevObjPtr
 virSnicDevObjListUpdateDiskDef(virSnicDevObjListPtr disks,
                                virSNICDiskDefPtr def);
+virSnicDevObjPtr
+virSnicDevObjListUpdateDiskDef(virSnicDevObjListPtr list,
+                               virSNICDiskDefPtr def);
 void
 virSnicDevObjListRemove(virSnicDevObjListPtr nets,
                         virSnicDevObjPtr obj);

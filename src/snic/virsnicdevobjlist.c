@@ -277,6 +277,29 @@ cleanup:
 }
 
 
+virSnicDevObjPtr
+virSnicDevObjListUpdateDiskDef(virSnicDevObjListPtr list,
+                               virSNICDiskDefPtr def)
+{
+    virSnicDevObjPtr obj = NULL;
+
+    virObjectRWLockWrite(list);
+    obj = virSnicDevObjListLookupByUUIDLocked(list, def->attachmentid);
+    if (!obj) {
+        virReportError(VIR_ERR_OPERATION_FAILED,
+                       _("snic disk object %s doesn't exists"),
+                       def->attachmentid);
+        goto cleanup;
+    }
+
+    virSNICDiskDefFree(obj->u.diskdef);
+    obj->u.diskdef = def;
+cleanup:
+    virObjectRWUnlock(list);
+    return obj;
+}
+
+
 void
 virSnicDevObjListRemove(virSnicDevObjListPtr list,
                         virSnicDevObjPtr obj)

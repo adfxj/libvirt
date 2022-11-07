@@ -689,6 +689,26 @@ virSnicBF2DetachUserNetwork(virDomainDefPtr def G_GNUC_UNUSED,
     return 0;
 }
 
+
+static int
+virSnicBF2AttachVolume(const virDomainDefPtr def,
+                       virDomainDiskDefPtr disk)
+{
+    virSNICDiskDefPtr sdiskDef = NULL;
+    virSnicDevObjPtr sdevObj = NULL;
+
+    sdiskDef = virSNICCreateSNICDiskDef(disk);
+    sdevObj = virSnicDevObjListUpdateDiskDef(bf2State.snic_devs, sdiskDef);
+    if (!sdevObj) {
+        virSNICDiskDefFree(sdiskDef);
+        return -1;
+    }
+    virUUIDFormat(def->uuid, sdevObj->domain_uuid);
+    virSnicDevObjEndAPI(&sdevObj);
+
+    return SnicAgentAttachVolume(sdiskDef);
+}
+
 struct snicDriver snicDriverBF2 = {
     .name = "BF2",
     .probe             = virSnicBF2Probe,
@@ -705,4 +725,5 @@ struct snicDriver snicDriverBF2 = {
     .delvdpavf         = virSnicBF2DelVdpaVf,
     .attachUserNetwork = virSnicBF2AttachUserNetwork,
     .detachUserNetwork = virSnicBF2DetachUserNetwork,
+    .attachVolume      = virSnicBF2AttachVolume,
 };
