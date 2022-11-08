@@ -196,9 +196,10 @@ virSNICDiskDefPtr
 virSNICCreateSNICDiskDef(virDomainDiskDefPtr disk)
 {
     virSNICDiskDefPtr snicblk = NULL;
+    virStorageSourceSNICDefPtr snic = disk->src->snic;
 
     snicblk = g_new0(virSNICDiskDef, 1);
-    virUUIDFormat(disk->attachmentid, snicblk->attachmentid);
+    virUUIDFormat(snic->attachmentid, snicblk->attachmentid);
 
     /*
      * FIXME: Fill the other fields
@@ -207,7 +208,7 @@ virSNICCreateSNICDiskDef(virDomainDiskDefPtr disk)
     snicblk->queue_num = disk->queues;
     snicblk->queue_size = disk->queue_size;
 
-    virPCIDeviceAddressCopy(&(snicblk->vf_addr), disk->src->vf_addr);
+    virPCIDeviceAddressCopy(&(snicblk->vf_addr), snic->vf_addr);
 
     return snicblk;
 }

@@ -2333,14 +2333,14 @@ void
 virDomainDiskSetSnicVFState(virDomainDiskDefPtr def,
                             virSNICVirtualFuncitonState state)
 {
-    def->src->state = state;
+    def->src->snic->state = state;
 }
 
 
 virSNICVirtualFuncitonState
 virDomainDiskGetSnicVFState(virDomainDiskDefPtr def)
 {
-    return def->src->state;
+    return def->src->snic->state;
 }
 
 
@@ -8160,7 +8160,8 @@ virDomainDeviceAliasIsUserAlias(const char *aliasStr)
 
 static int
 virDomainSincDeviceInfoParseXML(xmlNodePtr node,
-                                virDomainNetDefPtr def)
+                                virPCIDeviceAddressPtr *addr,
+                                virSNICVirtualFuncitonState *state)
 {
     xmlNodePtr cur;
     xmlNodePtr address = NULL;
@@ -8177,15 +8178,17 @@ virDomainSincDeviceInfoParseXML(xmlNodePtr node,
         cur = cur->next;
     }
 
-    if (address) {
-        def->data.snic.vf_addr = g_new0(virPCIDeviceAddress, 1);
-        if (virPCIDeviceAddressParseXML(address, def->data.snic.vf_addr) < 0) {
-            virPCIDeviceAddressFree(def->data.snic.vf_addr);
-            def->data.snic.vf_addr = NULL;
+    if (address && addr) {
+        *addr = g_new0(virPCIDeviceAddress, 1);
+        if (virPCIDeviceAddressParseXML(address, *addr) < 0) {
+            virPCIDeviceAddressFree(*addr);
+            *addr = NULL;
             return -1;
         }
         snicvfstate = virXMLPropString(node, "state");
-        def->data.snic.state = virSNICVirtualFuncitonStateTypeFromString(snicvfstate);
+        if (snicvfstate && state) {
+            *state = virSNICVirtualFuncitonStateTypeFromString(snicvfstate);
+        }
     }
 
     return 0;
@@ -9994,95 +9997,137 @@ virDomainDiskSourceNetworkParse(xmlNodePtr node,
 }
 
 
+static virStorageSourceSNICDefPtr
+virDomainDiskSourceSnicBackendParse(xmlNodePtr node,
+                                    xmlXPathContextPtr ctxt,
+                                    unsigned int flags G_GNUC_UNUSED)
+{
+    VIR_XPATH_NODE_AUTORESTORE(ctxt)
+    g_autofree char *type = virXMLPropString(node, "type");
+    g_autofree char *attach = NULL;
+    g_autoptr(virStorageSourceSNICDef) snic = NULL;
+
+    ctxt->node = node;
+
+    if (!type) {
+        virReportError(VIR_ERR_XML_ERROR, "%s",
+                       _("missing 'type' attribute for snic disk source backend"));
+        return NULL;
+    }
+
+    if (STRNEQ(type, "rbd")) {
+        virReportError(VIR_ERR_XML_ERROR, "%s",
+                       _("unsupported 'type' attribute for snic disk source backend"));
+        return NULL;
+    }
+
+    snic = g_new0(virStorageSourceSNICDef, 1);
+
+    attach = virXPathString("string(./attachment)", ctxt);
+    if (!attach) {
+        virReportError(VIR_ERR_XML_ERROR, "%s",
+                       _("missing 'attachment' element for snic disk source backend"));
+        return NULL;
+    }
+
+    if (virUUIDParse(attach, snic->attachmentid) < 0) {
+        virReportError(VIR_ERR_XML_ERROR, "%s",
+                       _("malformed 'attachment' element for snic disk source backend"));
+        return NULL;
+    }
+
+    if (!(snic->volume = virXPathString("string(./volume)", ctxt))) {
+        virReportError(VIR_ERR_XML_ERROR, "%s",
+                       _("missing 'volume' element for snic disk source backend"));
+        return NULL;
+    }
+
+    if (!(snic->pool = virXPathString("string(./pool)", ctxt))) {
+        virReportError(VIR_ERR_XML_ERROR, "%s",
+                       _("missing 'pool' element for snic disk source backend"));
+        return NULL;
+    }
+
+    return g_steal_pointer(&snic);
+}
+
+
 static int
 virDomainDiskSourceSnicParse(xmlNodePtr node,
                              xmlXPathContextPtr ctxt,
                              virStorageSourcePtr src,
+                             virDomainXMLOptionPtr xmlopt,
                              unsigned int flags)
 {
-    int tlsCfgVal;
-    g_autofree char *protocol = NULL;
-    g_autofree char *haveTLS = NULL;
-    g_autofree char *tlsCfg = NULL;
-    g_autofree char *sslverifystr = NULL;
-    g_autofree char *path = NULL;
+    g_autofree char *type = virXMLPropString(node, "type");
+    g_autofree char *path = virXMLPropString(node, "path");
+    g_autofree char *mode = virXMLPropString(node, "mode");
+    char attachidstr[VIR_UUID_STRING_BUFLEN];
+    virDomainChrSourceDefPtr vhu = NULL;
+    xmlNodePtr tmp = NULL;
 
-    if (!(protocol = virXMLPropString(node, "protocol"))) {
+    if (!type) {
         virReportError(VIR_ERR_XML_ERROR, "%s",
-                       _("missing snic source protocol type"));
+                       _("missing 'type' attribute for snic disk source"));
         return -1;
     }
 
-    if ((src->protocol = virStorageNetProtocolTypeFromString(protocol)) <= 0) {
-        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
-                       _("unknown protocol type '%s'"), protocol);
+    if (STRNEQ(type, "unix")) {
+        virReportError(VIR_ERR_XML_ERROR, "%s",
+                       _("invalid 'type' attribute for snic disk source"));
         return -1;
     }
 
-    if (src->protocol != VIR_STORAGE_NET_PROTOCOL_RBD) {
-        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
-                       _("unsupported protocol type '%s' for snic type"),
-                       protocol);
+    if (!(vhu = virDomainChrSourceDefNew(xmlopt)))
+        return -1;
+
+    src->vhostuser = vhu;
+    vhu->type = virDomainChrTypeFromString(type);
+
+    if (virDomainChrSourceReconnectDefParseXML(&vhu->data.nix.reconnect,
+                                               node, ctxt) < 0) {
         return -1;
     }
 
-    if ((haveTLS = virXMLPropString(node, "tls")) &&
-        (src->haveTLS = virTristateBoolTypeFromString(haveTLS)) <= 0) {
-        virReportError(VIR_ERR_XML_ERROR,
-                   _("unknown disk source 'tls' setting '%s'"), haveTLS);
-            return -1;
-    }
-
-    if ((flags & VIR_DOMAIN_DEF_PARSE_STATUS) &&
-        (tlsCfg = virXMLPropString(node, "tlsFromConfig"))) {
-        if (virStrToLong_i(tlsCfg, NULL, 10, &tlsCfgVal) < 0) {
-            virReportError(VIR_ERR_XML_ERROR,
-                           _("Invalid tlsFromConfig value: %s"),
-                           tlsCfg);
+    if (STREQ(mode, "server")) {
+        vhu->data.nix.listen = true;
+        if (vhu->data.nix.reconnect.enabled == VIR_TRISTATE_BOOL_YES) {
+            virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                           _("'reconnect' attribute  unsupported "
+                             "'server' mode for <disk type='snic'>"));
             return -1;
         }
-        src->tlsFromConfig = !!tlsCfgVal;
+        vhu->data.nix.listen = false;
+    } else if (!STREQ(mode, "client")) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("Wrong <source> 'mode' attribute "
+                         "specified with <disk "
+                         "type='snic'/>"));
+        return -1;
     }
 
-    path = virXMLPropString(node, "name");
-
-    src->path = virXPathString("string(./volume/@id)", ctxt);
-    src->volume = virXPathString("string(./pool/@name)", ctxt);
-
-    /* for historical reasons we store the volume and image name in one XML
-     * element although it complicates thing when attempting to access them. */
-    if (!src->path || !src->volume) {
-        if (path) {
-            char *tmp;
-            if (!(tmp = strchr(src->path, '/')) ||
-                tmp == src->path) {
-                virReportError(VIR_ERR_XML_ERROR,
-                               _("can't split path '%s' into pool name and image "
-                                 "name"), src->path);
-                return -1;
-            }
-
-            src->volume = src->path;
-
-            src->path = g_strdup(tmp + 1);
-
-            tmp[0] = '\0';
-        } else {
-            virReportError(VIR_ERR_XML_ERROR, "%s",
-                           _("missing snic volume or pool label"));
-            return -1;
-        }
+    if (!(tmp = virXPathNode("./backend", ctxt))) {
+        virReportError(VIR_ERR_XML_ERROR, "%s",
+                       _("missing 'backend' element for snic disk source"));
+        return -1;
     }
 
-    /* snapshot currently works only for remote disks */
-    src->snapshot = virXPathString("string(./snapshot/@name)", ctxt);
+    if (!(src->snic = virDomainDiskSourceSnicBackendParse(tmp, ctxt, flags))) {
+        return -1;
+    }
 
-    /* config file currently only works with remote disks */
-    src->configFile = virXPathString("string(./config/@file)", ctxt);
+    if ((tmp = virXPathNode("./virtual_function", ctxt)) &&
+        virDomainSincDeviceInfoParseXML(tmp, &src->snic->vf_addr, &src->snic->state) < 0) {
+        return -1;
+    }
 
-    virStorageSourceNetworkAssignDefaultPorts(src);
-
-    virStorageSourceInitiatorParseXML(ctxt, &src->initiator);
+    if (path) {
+        vhu->data.nix.path = g_steal_pointer(&path);
+    } else {
+        virUUIDFormat(src->snic->attachmentid, attachidstr);
+        vhu->data.nix.path = g_strdup_printf(SNIC_VHU_PRIFIX"%s.blk",
+                                             attachidstr);
+    }
 
     return 0;
 }
@@ -10345,7 +10390,7 @@ virDomainStorageSourceParse(xmlNodePtr node,
             return -1;
         break;
     case VIR_STORAGE_TYPE_SNIC:
-        if (virDomainDiskSourceSnicParse(node, ctxt, src, flags) < 0)
+        if (virDomainDiskSourceSnicParse(node, ctxt, src, xmlopt, flags) < 0)
             return -1;
         break;
     case VIR_STORAGE_TYPE_VHOST_USER:
@@ -10983,7 +11028,6 @@ virDomainDiskDefParseXML(virDomainXMLOptionPtr xmlopt,
     g_autofree char *wwn = NULL;
     g_autofree char *vendor = NULL;
     g_autofree char *product = NULL;
-    g_autofree char *attachmentid = NULL;
     g_autofree char *domain_name = NULL;
 
     if (!(def = virDomainDiskDefNew(xmlopt)))
@@ -11167,39 +11211,7 @@ virDomainDiskDefParseXML(virDomainXMLOptionPtr xmlopt,
 
             def->diskElementAuth = !!secretAuth;
             def->diskElementEnc = !!secretEnc;
-        } else if (!attachmentid &&
-                   virXMLNodeNameEqual(cur, "attachment") &&
-                   def->src->type == VIR_STORAGE_TYPE_SNIC) {
-            if (!(attachmentid = virXMLPropString(cur, "id")))
-                goto error;
-
-            if (virUUIDParse(attachmentid, def->attachmentid) < 0) {
-                virReportError(VIR_ERR_INTERNAL_ERROR,
-                               _("Unable to parse attachment id '%s'"), attachmentid);
-                goto error;
-            }
         }
-    }
-
-    if (def->src->type == VIR_STORAGE_TYPE_SNIC) {
-        char attachidstr[VIR_UUID_STRING_BUFLEN];
-        if (!attachmentid) {
-            virReportError(VIR_ERR_INTERNAL_ERROR,
-                           _("Missing attachment id for snic disk"));
-            goto error;
-        }
-
-        if (!(def->src->vhostuser = virDomainChrSourceDefNew(xmlopt))) {
-            virReportError(VIR_ERR_INTERNAL_ERROR,
-                           _("Missing attachment id for snic disk"));
-            goto error;
-        }
-
-        virUUIDFormat(def->attachmentid, attachidstr);
-        def->src->vhostuser->type = VIR_DOMAIN_CHR_TYPE_UNIX;
-        def->src->vhostuser->data.nix.path = g_strdup_printf(SNIC_VHU_PRIFIX"%s.blk",
-                                                             attachidstr);
-        def->src->vhostuser->data.nix.listen = true;
     }
 
     /* Reset def->src->type in case when 'source' was not present */
@@ -12758,7 +12770,8 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
             } else if (def->type == VIR_DOMAIN_NET_TYPE_SNIC &&
                        !def->data.snic.vf_addr &&
                        virXMLNodeNameEqual(cur, "virtual_function")) {
-                if (virDomainSincDeviceInfoParseXML(cur, def) < 0) {
+                if (virDomainSincDeviceInfoParseXML(cur, &def->data.snic.vf_addr,
+                                                    &def->data.snic.state) < 0) {
                     virReportError(VIR_ERR_INTERNAL_ERROR,
                                    _("Unable to parse snic device info"));
                     goto error;
@@ -26170,58 +26183,46 @@ virDomainDiskSourceFormatSnic(virBufferPtr attrBuf,
                               virStorageSourcePtr src,
                               unsigned int flags)
 {
-    size_t n;
     g_autofree char *path = NULL;
+    char attachidstr[VIR_UUID_STRING_BUFLEN];
+    virDomainChrSourceDefPtr vhostuser = src->vhostuser;
+    virStorageSourceSNICDefPtr snic = src->snic;
 
-    virBufferAsprintf(attrBuf, " protocol='%s'",
-                      virStorageNetProtocolTypeToString(src->protocol));
-
-    path = g_strdup_printf("%s/%s", src->volume, src->path);
-    virBufferEscapeString(attrBuf, " name='%s'", path);
-    virBufferEscapeString(attrBuf, " query='%s'", src->query);
-
-    if (src->haveTLS != VIR_TRISTATE_BOOL_ABSENT &&
-        !(flags & VIR_DOMAIN_DEF_FORMAT_MIGRATABLE &&
-          src->tlsFromConfig))
-        virBufferAsprintf(attrBuf, " tls='%s'",
-                          virTristateBoolTypeToString(src->haveTLS));
-    if (flags & VIR_DOMAIN_DEF_FORMAT_STATUS)
-        virBufferAsprintf(attrBuf, " tlsFromConfig='%d'", src->tlsFromConfig);
-
-    for (n = 0; n < src->nhosts; n++) {
-        virBufferAddLit(childBuf, "<host");
-        virBufferEscapeString(childBuf, " name='%s'", src->hosts[n].name);
-
-        if (src->hosts[n].port)
-            virBufferAsprintf(childBuf, " port='%u'", src->hosts[n].port);
-
-        if (src->hosts[n].transport)
-            virBufferAsprintf(childBuf, " transport='%s'",
-                              virStorageNetHostTransportTypeToString(src->hosts[n].transport));
-
-        virBufferEscapeString(childBuf, " socket='%s'", src->hosts[n].socket);
-        virBufferAddLit(childBuf, "/>\n");
+    if (!snic || !vhostuser) {
+        return -1;
     }
 
-    virBufferEscapeString(childBuf, "<volume id='%s'/>\n", src->path);
-    virBufferEscapeString(childBuf, "<pool name='%s'/>\n", src->volume);
-    virBufferEscapeString(childBuf, "<snapshot name='%s'/>\n", src->snapshot);
-    virBufferEscapeString(childBuf, "<config file='%s'/>\n", src->configFile);
-
-    virStorageSourceInitiatorFormatXML(&src->initiator, childBuf);
-
-    if (src->sslverify != VIR_TRISTATE_BOOL_ABSENT) {
-        virBufferAsprintf(childBuf, "<ssl verify='%s'/>\n",
-                          virTristateBoolTypeToString(src->sslverify));
+    virBufferAddLit(attrBuf, " type='unix'");
+    virBufferAsprintf(attrBuf, " path='%s'", vhostuser->data.nix.path);
+    virBufferAsprintf(attrBuf, " mode='%s'",
+                      vhostuser->data.nix.listen ? "server" : "client");
+    if (!vhostuser->data.nix.listen) {
+        virDomainChrSourceReconnectDefFormat(childBuf, &vhostuser->data.nix.reconnect);
     }
 
-    virDomainDiskSourceFormatNetworkCookies(childBuf, src, flags);
+    virBufferAddLit(childBuf, "<backend type='rbd'>\n");
+    virBufferAdjustIndent(childBuf, 2);
+    virUUIDFormat(snic->attachmentid, attachidstr);
+    virBufferEscapeString(childBuf, "<attachment>%s</attachment>\n", attachidstr);
+    virBufferEscapeString(childBuf, "<volume>%s</volume>\n", snic->volume);
+    virBufferEscapeString(childBuf, "<pool>%s</pool>\n", snic->pool);
+    virBufferAdjustIndent(childBuf, -2);
+    virBufferAddLit(childBuf, "</backend>\n");
 
-    if (src->readahead)
-        virBufferAsprintf(childBuf, "<readahead size='%llu'/>\n", src->readahead);
-
-    if (src->timeout)
-        virBufferAsprintf(childBuf, "<timeout seconds='%llu'/>\n", src->timeout);
+    if (!(flags & VIR_DOMAIN_DEF_FORMAT_MIGRATABLE) &&
+        snic->vf_addr) {
+        virBufferAsprintf(childBuf, "<virtual_function state='%s'>\n",
+                                    virSNICVirtualFuncitonStateTypeToString(snic->state));
+        virBufferAdjustIndent(childBuf, 2);
+        virBufferAsprintf(childBuf, "<address type='pci' domain='0x%04x' bus='0x%02x' "
+                                    "slot='0x%02x' function='0x%d'/>\n",
+                                    snic->vf_addr->domain,
+                                    snic->vf_addr->bus,
+                                    snic->vf_addr->slot,
+                                    snic->vf_addr->function);
+        virBufferAdjustIndent(childBuf, -2);
+        virBufferAsprintf(childBuf, "</virtual_function>\n");
+    }
 
     return 0;
 }
@@ -26709,12 +26710,6 @@ virDomainDiskDefFormat(virBufferPtr buf,
                           virDomainSnapshotLocationTypeToString(def->snapshot));
     virBufferAddLit(buf, ">\n");
     virBufferAdjustIndent(buf, 2);
-
-    if (def->src->type == VIR_STORAGE_TYPE_SNIC) {
-        char uuidstr[VIR_UUID_STRING_BUFLEN];
-        virUUIDFormat(def->attachmentid, uuidstr);
-        virBufferAsprintf(buf, "<attachment id='%s'/>\n", uuidstr);
-    }
 
     if (virDomainDiskDefFormatDriver(buf, def) < 0)
         return -1;

@@ -1112,6 +1112,8 @@ virStorageSourcePoolModeTypeFromString;
 virStorageSourcePoolModeTypeToString;
 virStorageSourcePrivateDataFormatRelPath;
 virStorageSourcePrivateDataParseRelPath;
+virStorageSourceSNICDefCopy;
+virStorageSourceSNICDefFree;
 virStorageTypeFromString;
 virStorageTypeToString;
 

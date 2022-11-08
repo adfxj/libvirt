@@ -115,6 +115,7 @@ virSnicBF2LoadSnicDevObj(virDomainObjPtr vm,
     size_t i;
     virDomainNetDefPtr net = NULL;
     virDomainDiskDefPtr disk = NULL;
+    virStorageSourceSNICDefPtr snic = NULL;
     char sdev_uuid[VIR_UUID_STRING_BUFLEN];
 
     virObjectLock(vm);
@@ -140,13 +141,14 @@ virSnicBF2LoadSnicDevObj(virDomainObjPtr vm,
     }
     for (i = 0; i < vm->def->ndisks; i++) {
         disk = vm->def->disks[i];
+        snic = disk->src->snic;
         if (disk->src->type != VIR_STORAGE_TYPE_SNIC) {
             continue;
         }
 
-        if (disk->src->vf_addr) {
+        if (snic->vf_addr) {
             if (virSnicBF2AssignDiskDef(vm->def, disk, list) < 0) {
-                virUUIDFormat(disk->attachmentid, sdev_uuid);
+                virUUIDFormat(snic->attachmentid, sdev_uuid);
                 VIR_WARN("Failed to assign snic disk def %s to virsnicdevobjlist",
                           sdev_uuid);
             }
@@ -512,6 +514,7 @@ static int
 virSnicBF2AllocDiskVF(const virDomainDef *def, virDomainDiskDefPtr disk)
 {
     g_autoptr(virSnicData) snicData = NULL;
+    virStorageSourceSNICDefPtr snic = disk->src->snic;
     virSnicPFDataPtr pfData = NULL;
     size_t i, j;
 
@@ -527,12 +530,12 @@ virSnicBF2AllocDiskVF(const virDomainDef *def, virDomainDiskDefPtr disk)
         }
         for (j = 0; j < pfData->num_virtual_functions; j++) {
             if (!pfData->virtual_functions_used[j]) {
-                disk->src->vf_addr = g_new0(virPCIDeviceAddress, 1);
-                virPCIDeviceAddressCopy(disk->src->vf_addr,
+                snic->vf_addr = g_new0(virPCIDeviceAddress, 1);
+                virPCIDeviceAddressCopy(snic->vf_addr,
                                         pfData->virtual_functions[j]);
                 if (virSnicBF2AssignDiskDef(def, disk, bf2State.snic_devs) < 0) {
-                    virPCIDeviceAddressFree(disk->src->vf_addr);
-                    disk->src->vf_addr = NULL;
+                    virPCIDeviceAddressFree(snic->vf_addr);
+                    snic->vf_addr = NULL;
                     return -1;
                 }
                 return 0;
@@ -548,16 +551,17 @@ virSnicBF2DeallocDiskVF(const virDomainDef *def G_GNUC_UNUSED,
                         virDomainDiskDefPtr disk)
 {
     virSnicDevObjPtr sblkObj = NULL;
+    virStorageSourceSNICDefPtr snic = disk->src->snic;
     char attach_uuid[VIR_UUID_STRING_BUFLEN];
 
-    virUUIDFormat(disk->attachmentid, attach_uuid);
+    virUUIDFormat(snic->attachmentid, attach_uuid);
     sblkObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, attach_uuid);
     if (sblkObj) {
         virSnicDevObjListRemove(bf2State.snic_devs, sblkObj);
         virSnicDevObjEndAPI(&sblkObj);
     }
-    virPCIDeviceAddressFree(disk->src->vf_addr);
-    disk->src->vf_addr = NULL;
+    virPCIDeviceAddressFree(snic->vf_addr);
+    snic->vf_addr = NULL;
     return 0;
 }
 
@@ -715,13 +719,14 @@ virSnicBF2DetachVolume(const virDomainDefPtr def G_GNUC_UNUSED,
                        virDomainDiskDefPtr disk)
 {
     virSnicDevObjPtr sdevObj = NULL;
-    int ret;
+    virStorageSourceSNICDefPtr snic = disk->src->snic;
     char uuid[VIR_UUID_STRING_BUFLEN];
+    int ret;
 
-    virUUIDFormat(disk->attachmentid, uuid);
+    virUUIDFormat(snic->attachmentid, uuid);
     sdevObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, uuid);
     if (!sdevObj) {
-        VIR_WARN(_("No snicdevobj exist for disk %s"), disk->attachmentid);
+        VIR_WARN(_("No snicdevobj exist for disk %s"), uuid);
         return 0;
     }
 
@@ -737,13 +742,14 @@ virSnicBF2ResizeVolume(const virDomainDefPtr def G_GNUC_UNUSED,
                        unsigned long long new_size)
 {
     virSnicDevObjPtr sdevObj = NULL;
-    int ret;
+    virStorageSourceSNICDefPtr snic = disk->src->snic;
     char uuid[VIR_UUID_STRING_BUFLEN];
+    int ret;
 
-    virUUIDFormat(disk->attachmentid, uuid);
+    virUUIDFormat(snic->attachmentid, uuid);
     sdevObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, uuid);
     if (!sdevObj) {
-        VIR_WARN(_("No snicdevobj exist for disk %s"), disk->attachmentid);
+        VIR_WARN(_("No snicdevobj exist for disk %s"), uuid);
         return 0;
     }
 

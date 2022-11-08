@@ -303,6 +303,39 @@ virStorageAuthDefFormat(virBufferPtr buf,
 
 
 void
+virStorageSourceSNICDefFree(virStorageSourceSNICDefPtr snic)
+{
+    if (!snic)
+        return;
+
+    VIR_FREE(snic->pool);
+    VIR_FREE(snic->volume);
+    virPCIDeviceAddressFree(snic->vf_addr);
+    VIR_FREE(snic);
+}
+
+
+virStorageSourceSNICDefPtr
+virStorageSourceSNICDefCopy(const virStorageSourceSNICDef *src)
+{
+    g_autoptr(virStorageSourceSNICDef) snic = NULL;
+
+    snic = g_new0(virStorageSourceSNICDef, 1);
+
+    memcpy(snic->attachmentid, src->attachmentid, VIR_UUID_BUFLEN);
+    snic->volume = g_strdup(src->volume);
+    snic->pool = g_strdup(src->pool);
+    snic->state = src->state;
+
+    if (src->vf_addr) {
+        virPCIDeviceAddressCopy(snic->vf_addr, src->vf_addr);
+    }
+
+    return g_steal_pointer(&snic);
+}
+
+
+void
 virStoragePRDefFree(virStoragePRDefPtr prd)
 {
     if (!prd)

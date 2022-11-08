@@ -244,15 +244,6 @@ struct _virStorageSourceNVMeDef {
     /* Don't forget to update virStorageSourceNVMeDefCopy */
 };
 
-
-typedef struct _virStorageSourceSlice virStorageSourceSlice;
-typedef virStorageSourceSlice *virStorageSourceSlicePtr;
-struct _virStorageSourceSlice {
-    unsigned long long offset;
-    unsigned long long size;
-    char *nodename;
-};
-
 /* snic virtual_funciton status */
 typedef enum {
     VIR_SNIC_VF_STATE_NONE = 0,    /* Default virtual_funciton state */
@@ -264,6 +255,27 @@ typedef enum {
 } virSNICVirtualFuncitonState;
 
 VIR_ENUM_DECL(virSNICVirtualFuncitonState);
+
+typedef struct _virStorageSourceSNICDef virStorageSourceSNICDef;
+typedef virStorageSourceSNICDef *virStorageSourceSNICDefPtr;
+struct _virStorageSourceSNICDef {
+    virPCIDeviceAddressPtr vf_addr;
+    virSNICVirtualFuncitonState state;
+    unsigned char attachmentid[VIR_UUID_BUFLEN]; /* attachment id for snic volume */
+    char *pool;
+    char *volume;
+
+    /* Don't forget to update virStorageSourceSNICDefCopy */
+};
+
+
+typedef struct _virStorageSourceSlice virStorageSourceSlice;
+typedef virStorageSourceSlice *virStorageSourceSlicePtr;
+struct _virStorageSourceSlice {
+    unsigned long long offset;
+    unsigned long long size;
+    char *nodename;
+};
 
 
 typedef struct _virStorageSource virStorageSource;
@@ -300,10 +312,8 @@ struct _virStorageSource {
     unsigned long long timeout; /* connection timeout in seconds */
 
     virStorageSourceNVMeDefPtr nvme; /* type == VIR_STORAGE_TYPE_NVME */
-
+    virStorageSourceSNICDefPtr snic; /* type == VIR_STORAGE_TYPE_SNIC */
     virDomainChrSourceDefPtr vhostuser; /* type == VIR_STORAGE_TYPE_VHOST_USER */
-    virPCIDeviceAddressPtr vf_addr;
-    virSNICVirtualFuncitonState state;
 
     virStorageSourceInitiatorDef initiator;
 
@@ -413,6 +423,10 @@ virStorageSourceChainHasManagedPR(virStorageSourcePtr src);
 
 void virStorageSourceNVMeDefFree(virStorageSourceNVMeDefPtr def);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(virStorageSourceNVMeDef, virStorageSourceNVMeDefFree);
+
+virStorageSourceSNICDefPtr virStorageSourceSNICDefCopy(const virStorageSourceSNICDef *src);
+void virStorageSourceSNICDefFree(virStorageSourceSNICDefPtr def);
+G_DEFINE_AUTOPTR_CLEANUP_FUNC(virStorageSourceSNICDef, virStorageSourceSNICDefFree);
 
 bool virStorageSourceChainHasNVMe(const virStorageSource *src);
 
