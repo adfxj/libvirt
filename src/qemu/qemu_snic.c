@@ -143,14 +143,12 @@ qemuSnicAttachStorage(const virDomainDef *def,
     VIR_INFO(_("Allocate SNIC VF %s for attachmentid %s"), bdfstr, attach_uuid);
     VIR_FREE(bdfstr);
 
-#if 0
-    if (virSnicAttachVolume(def, disk) < 0) {
+    if (virSnicAttachVolume((const virDomainDefPtr)def, disk) < 0) {
         virSnicDeallocDiskVF(def, disk);
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        _("Failed to attach vf for attachmentid %s"), attach_uuid);
         return -1;
     }
-#endif
     return 0;
 }
 
