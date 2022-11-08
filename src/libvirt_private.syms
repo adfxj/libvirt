@@ -1694,7 +1694,7 @@ virSnicGetXMLDesc;
 virSnicInitialize;
 virSnicNetVFExist;
 virSnicProbe;
-
+virSnicResizeVolume;
 
 
 # snic/snic_common.h
