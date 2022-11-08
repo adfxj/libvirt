@@ -159,16 +159,15 @@ qemuSnicDetachStorage(const virDomainDef *def,
 {
     int ret = 0;
     g_autofree char *bdfstr = NULL;
-    //char attach_uuid[VIR_UUID_STRING_BUFLEN];
+    char attach_uuid[VIR_UUID_STRING_BUFLEN];
 
     bdfstr = virPCIDeviceAddressAsString(disk->src->vf_addr);
-#if 0
-    if (virSnicDetachUserNetwork(def, disk) < 0) {
+
+    if (virSnicDetachVolume((const virDomainDefPtr)def, disk) < 0) {
         virUUIDFormat(disk->attachmentid, attach_uuid);
         VIR_WARN(_("Failed to detach vf %s for attachmentid %s"), bdfstr, attach_uuid);
         ret = -1;
     }
-#endif
     virSnicDeallocDiskVF(def, disk);
     virDomainDiskSetSnicVFState(disk, VIR_SNIC_VF_STATE_NONE);
     return ret;
