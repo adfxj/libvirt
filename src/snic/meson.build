@@ -8,6 +8,7 @@ snic_sources = [
   'snic_bf2.c',
   'jsonrpc_client.c',
   'snic_agent.c',
+  'snic_vdpa.c',
   'virsnicdevobjlist.c',
 ]
 

@@ -36,7 +36,8 @@
 #define BF2_DEV "/dev/mst/mt41686_pciconf0"
 #define BF2_VID "15b3"
 #define BF2_PID "a2d6"
-#define VHOSTMGMT "/usr/bin/vhostmgmt.py"
+#define VDPA_RPC_ADDR "127.0.0.1"
+#define VDPA_RPC_PORT 12190
 
 VIR_LOG_INIT("snic.snic_bf2");
 
@@ -184,6 +185,9 @@ virSnicBF2Initialize(virQEMUDriverPtr qemu_driver)
     SnicAgentInit(rpcServer->ip, (uint16_t)rpcServer->port,
                   rpcServer->interval, rpcServer->countToDeath,
                   qemu_driver->domainEventState);
+    SnicVdpaInit(VDPA_RPC_ADDR, VDPA_RPC_PORT,
+                 rpcServer->interval, rpcServer->countToDeath,
+                 qemu_driver->domainEventState);
     return 0;
 }
 
@@ -193,6 +197,7 @@ virSnicBF2Cleanup(void)
 {
     virSnicConfDispose();
     virSnicDevObjListFree(bf2State.snic_devs);
+    SnicVdpaDeinit();
     SnicAgentDeinit();
     return 0;
 }
@@ -595,28 +600,13 @@ virSnicBF2DiskVFExist(virPCIDeviceAddressPtr addr)
 
 
 static int
-virSnicBF2AddVdpaVf(struct snicDriver *drv, const char *path, const char *bdf)
+virSnicBF2AddVdpaVf(struct snicDriver *drv G_GNUC_UNUSED,
+                    const char *path, const char *bdf)
 {
-    g_autoptr(virCommand) cmd = NULL;
-    int status = 0;
-
-    (void)drv;
-
-    cmd = virCommandNew(VHOSTMGMT);
-    virCommandAddArg(cmd, "vf");
-    virCommandAddArg(cmd, "-a");
-    virCommandAddArg(cmd, bdf);
-    virCommandAddArg(cmd, "-v");
-    virCommandAddArg(cmd, path);
-
-    if (virCommandRun(cmd, &status) < 0) {
-        return -1;
-    }
-
-    if (status != 0) {
+    if (SnicVdpaAddVF(path, bdf) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
-                       _("Failed to run %s vf -a with status %d"),
-                       VHOSTMGMT, status);
+                       _("Failed to add vf %s socket %s to vdpa"),
+                       bdf, path);
         return -1;
     }
 
@@ -625,27 +615,13 @@ virSnicBF2AddVdpaVf(struct snicDriver *drv, const char *path, const char *bdf)
 
 
 static int
-virSnicBF2DelVdpaVf(struct snicDriver *drv, const char *path, const char *bdf)
+virSnicBF2DelVdpaVf(struct snicDriver *drv G_GNUC_UNUSED,
+                    const char *path, const char *bdf)
 {
-    g_autoptr(virCommand) cmd = NULL;
-    int status = 0;
-
-    (void)drv;
-    (void)path;
-
-    cmd = virCommandNew(VHOSTMGMT);
-    virCommandAddArg(cmd, "vf");
-    virCommandAddArg(cmd, "-r");
-    virCommandAddArg(cmd, bdf);
-
-    if (virCommandRun(cmd, &status) < 0) {
-        return -1;
-    }
-
-    if (status != 0) {
+    if (SnicVdpaDelVF(bdf) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
-                       _("Failed to run %s vf -r with status %d"),
-                       VHOSTMGMT, status);
+                       _("Failed to remove vf %s socket %s from vdpa"),
+                       bdf, path);
         return -1;
     }
 

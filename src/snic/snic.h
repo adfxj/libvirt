@@ -25,6 +25,7 @@
 #include "node_device_conf.h"
 #include "qemu/qemu_conf.h"
 #include "snic_agent.h"
+#include "snic_vdpa.h"
 #include "snic_common.h"
 
 typedef struct _virSnicPFData virSnicPFData;

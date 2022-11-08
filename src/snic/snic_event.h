@@ -60,6 +60,16 @@ struct _virSnicAgentEvent {
 typedef struct _virSnicAgentEvent virSnicAgentEvent;
 typedef virSnicAgentEvent *virSnicAgentEventPtr;
 
+struct _virSnicVdpaEvent {
+    virSnicEvent parent;
+
+    int type;
+    char *ip;
+    char *port;
+};
+typedef struct _virSnicVdpaEvent virSnicVdpaEvent;
+typedef virSnicVdpaEvent *virSnicVdpaEventPtr;
+
 typedef void (*SnicEventGenericCallback)(int type);
 typedef void (*SnicAgentEventGenericCallback)(int type, const char *ip, const char *port);
 
@@ -71,3 +81,4 @@ void SnicEventDispatchDefaultFunc(virConnectPtr conn G_GNUC_UNUSED,
                                   void *cbopaque);
 
 virObjectEventPtr SnicAgentEventNew(int type, char *ip, char *port);
+virObjectEventPtr SnicVdpaEventNew(int type, char *ip, char *port);
