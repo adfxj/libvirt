@@ -78,6 +78,7 @@ qemuSnicAttachInterface(virDomainDefPtr def,
             VIR_FREE(bdfstr);
             virPCIDeviceAddressFree(net->data.snic.vf_addr);
             net->data.snic.vf_addr = NULL;
+            return -1;
         }
     }
 
@@ -136,6 +137,7 @@ qemuSnicAttachStorage(const virDomainDef *def,
             VIR_FREE(bdfstr);
             virPCIDeviceAddressFree(snic->vf_addr);
             snic->vf_addr = NULL;
+            return -1;
         }
     }
 
