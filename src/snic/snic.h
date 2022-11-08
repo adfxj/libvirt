@@ -104,6 +104,9 @@ typedef int
 typedef int
 (*virSnicAttachVolumeCB)(const virDomainDefPtr def, virDomainDiskDefPtr disk);
 
+typedef int
+(*virSnicDetachVolumeCB)(const virDomainDefPtr def, virDomainDiskDefPtr disk);
+
 struct snicDriver {
     const char *name;
     virSnicProbeCB             probe;
@@ -121,6 +124,7 @@ struct snicDriver {
     virSnicAttachUserNetworkCB attachUserNetwork;
     virSnicDetachUserNetworkCB detachUserNetwork;
     virSnicAttachVolumeCB      attachVolume;
+    virSnicDetachVolumeCB      detachVolume;
 };
 
 const char*
@@ -167,3 +171,6 @@ virSnicDetachUserNetwork(virDomainDefPtr def, virDomainNetDefPtr net) G_GNUC_NO_
 
 int
 virSnicAttachVolume(const virDomainDefPtr def, virDomainDiskDefPtr disk) G_GNUC_NO_INLINE;
+
+int
+virSnicDetachVolume(const virDomainDefPtr def, virDomainDiskDefPtr disk) G_GNUC_NO_INLINE;

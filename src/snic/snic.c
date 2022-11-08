@@ -379,3 +379,24 @@ virSnicAttachVolume(const virDomainDefPtr def, virDomainDiskDefPtr disk)
     }
     return drv_plugged->attachVolume(def, disk);
 }
+
+
+/**
+ * virSnicDetachVolume
+ *
+ * detach a volume
+ *
+ * Returns 0 on success. -1 on error
+ */
+int
+virSnicDetachVolume(const virDomainDefPtr def, virDomainDiskDefPtr disk)
+{
+    if (!virSnicProbe()) {
+        return -1;
+    }
+
+    if (!drv_plugged->detachVolume) {
+        return -1;
+    }
+    return drv_plugged->detachVolume(def, disk);
+}

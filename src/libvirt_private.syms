@@ -1688,6 +1688,7 @@ virSnicDeallocDiskVF;
 virSnicDeallocNetworkVF;
 virSnicDelVdpaVf;
 virSnicDetachUserNetwork;
+virSnicDetachVolume;
 virSnicDiskVFExist;
 virSnicGetXMLDesc;
 virSnicInitialize;
