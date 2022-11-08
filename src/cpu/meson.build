@@ -7,6 +7,7 @@ cpu_sources = [
   'cpu_x86.c',
   'cpu_mips64.c',
   'cpu_loongarch.c',
+  'cpu_sw64.c'
 ]
 
 cpu_lib = static_library(

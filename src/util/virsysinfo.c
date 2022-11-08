@@ -1259,7 +1259,6 @@ virSysinfoReadDMI(void)
     return g_steal_pointer(&ret);
 }
 
-
 /**
  * virSysinfoRead:
  *
@@ -1281,7 +1280,8 @@ virSysinfoRead(void)
 #elif !defined(WIN32) && \
     (defined(__x86_64__) || \
      defined(__i386__) || \
-     defined(__amd64__))
+     defined(__amd64__) || \
+     defined(__sw_64__))
     return virSysinfoReadDMI();
 #else /* WIN32 || not supported arch */
     /*

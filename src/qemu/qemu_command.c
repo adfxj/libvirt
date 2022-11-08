@@ -10228,7 +10228,7 @@ qemuBuildCommandLineValidate(virQEMUDriverPtr driver,
     return 0;
 }
 
-
+#if !defined(__sw_64__)
 static int
 qemuBuildSeccompSandboxCommandLine(virCommandPtr cmd,
                                    const virDomainDef *def,
@@ -10267,7 +10267,7 @@ qemuBuildSeccompSandboxCommandLine(virCommandPtr cmd,
     return 0;
 
 }
-
+#endif
 
 char *
 qemuBuildVsockDevStr(virDomainDefPtr def,
@@ -10592,9 +10592,12 @@ qemuBuildCommandLine(virQEMUDriverPtr driver,
             virCommandAddEnvPair(cmd, qemuxmlns->env_name[i],
                                  NULLSTR_EMPTY(qemuxmlns->env_value[i]));
     }
-
+#if defined(__sw_64__)
+    VIR_DEBUG("for sw_64 we don't want -sandbox");
+#else
     if (qemuBuildSeccompSandboxCommandLine(cmd, def, cfg, qemuCaps) < 0)
         return NULL;
+#endif
 
     if (qemuBuildPanicCommandLine(cmd, def) < 0)
         return NULL;

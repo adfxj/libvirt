@@ -19,9 +19,9 @@
     %define _vpath_builddir %{_target_platform}
 %endif
 
-%define arches_qemu_kvm         %{ix86} x86_64 %{power64} %{arm} aarch64 s390x
+%define arches_qemu_kvm         %{ix86} x86_64 %{power64} %{arm} aarch64 s390x sw_64
 %if 0%{?rhel}
-    %define arches_qemu_kvm     x86_64 %{power64} aarch64 s390x
+    %define arches_qemu_kvm     x86_64 %{power64} aarch64 s390x sw_64
 %endif
 
 %define arches_64bit            x86_64 %{power64} aarch64 s390x riscv64
@@ -33,8 +33,8 @@
 %define arches_vbox             %{arches_x86}
 %define arches_ceph             %{arches_64bit}
 %define arches_zfs              %{arches_x86} %{power64} %{arm}
-%define arches_numactl          %{arches_x86} %{power64} aarch64
-%define arches_numad            %{arches_x86} %{power64} aarch64
+%define arches_numactl          %{arches_x86} %{power64} aarch64 sw_64
+%define arches_numad            %{arches_x86} %{power64} aarch64 sw_64
 
 # The hypervisor drivers that run in libvirtd
 %define with_qemu          0%{!?_without_qemu:1}
@@ -1194,7 +1194,11 @@ export SOURCE_DATE_EPOCH=$(stat --printf='%Y' %{_specdir}/%{name}.spec)
            -Dexpensive_tests=enabled \
            -Dinit_script=systemd \
            -Ddocs=enabled \
+%ifarch sw_64
+           -Dtests=disabled \
+%else
            -Dtests=enabled \
+%endif
            -Drpath=disabled \
            %{?arg_login_shell}
 
@@ -1949,6 +1953,9 @@ exit 0
 * Thu Mar 09 2023 Bingsong Si <sibs@chinatelecom.cn> - 6.9.1.6-2.1
 - add vhost user blk support
 - add qemu caps accel
+
+* Wed Feb 08 2023 lifeng <lif121@chinatelecom.cn>
+- add sw64 support
 
 * Thu Jan 12 2023 dengpengcheng <dengpc12@chinatelecom.cn>
 - add vnc support copy paste

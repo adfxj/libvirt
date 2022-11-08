@@ -24,13 +24,20 @@ function build_rpm {
     [ -d $BUILDDIR ] && rm -rf $BUILDDIR
 
     mkdir $BUILDDIR
-    meson setup $BUILDDIR
-    pushd $BUILDDIR
 
     echo "build rpm"
 
     # generate tar.gz
-    meson dist --no-tests
+    local meson_version=$(meson --version)
+    if [[ $meson_version < "0.54.2" ]]; then
+	    meson setup $BUILDDIR -Dtests=disabled
+	    pushd $BUILDDIR
+	    meson dist
+    else
+	    meson setup $BUILDDIR 
+	    pushd $BUILDDIR
+	    meson dist --no-tests
+    fi
 
     [ $? -ne 0 ] && echo "failed to make dist" && exit 1
 

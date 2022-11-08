@@ -16,6 +16,7 @@
 # License along with this library.  If not, see
 # <http://www.gnu.org/licenses/>.
 
+import platform
 import re
 import subprocess
 import sys
@@ -61,7 +62,12 @@ for elflib in elflibs:
 
     for line in nm:
         line = line.decode("utf-8")
-        symmatch = re.search(r'''^\S+\s(?:[TBD])\s(\S+)\s*$''', line)
+
+        arch = platform.machine()
+        if arch == 'sw_64':
+            symmatch = re.search(r'''^\S+\s(?:[TBDSG])\s(\S+)\s*$''', line)
+        else:
+            symmatch = re.search(r'''^\S+\s(?:[TBD])\s(\S+)\s*$''', line)
         if symmatch is None:
             continue
 

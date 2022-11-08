@@ -31,6 +31,7 @@
 #include "cpu_arm.h"
 #include "cpu_mips64.h"
 #include "cpu_loongarch.h"
+#include "cpu_sw64.h"
 #include "capabilities.h"
 #include "virstring.h"
 
@@ -46,6 +47,7 @@ static struct cpuArchDriver *drivers[] = {
     &cpuDriverArm,
     &cpuDriverMIPS64,
     &cpuDriverLoongArch,
+    &cpuDriverSW64,
 };
 
 
