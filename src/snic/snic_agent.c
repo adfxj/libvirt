@@ -413,3 +413,49 @@ SnicAgentAttachVolume(virSNICDiskDefPtr config)
 
     return 0;
 }
+
+int
+SnicAgentDetachVolume(virSNICDiskDefPtr config)
+{
+    const char *method = "DetachSmartNICVolumeVirt";
+    g_autoptr(virJSONValue) volume = NULL;
+    virJSONValuePtr params = NULL;
+    g_autoptr(virJSONRPCResponse) resp = NULL;
+
+    if (virJSONValueObjectCreate(&volume,
+                                 "s:volume_uuid", config->attachmentid,
+                                 "s:attachment_id", config->attachmentid,
+                                 "s:pool_name", config->pool_name,
+                                 "s:rbd_image_id", config->rbd_name,
+                                 "b:encrypted", config->encrypted,
+                                 "s:driver_volume_type", config->driver_volume_type,
+                                 "s:secret_uuid", config->secret_uuid,
+                                 "b:bootable", config->bootable,
+                                 NULL) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "Failed to create volume parameters for json-rpc method '%s'",
+                       method);
+        return -1;
+    }
+
+    if (virJSONValueObjectCreate(&params,
+            "s:action", method,
+            "a:volume", &volume,
+            NULL) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                "Failed to create parameters for json-rpc method '%s'",
+                method);
+        return -1;
+    }
+    volume = NULL;
+
+    if (SnicAgentRequest(method, params, &resp) < 0) {
+        return -1;
+    }
+
+    if (SnicAgentCheckError(method, resp) < 0) {
+        return -1;
+    }
+
+    return 0;
+}

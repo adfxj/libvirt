@@ -45,3 +45,5 @@ SnicAgentDetachUserNetwork(const char *port_uuid,
 
 int
 SnicAgentAttachVolume(virSNICDiskDefPtr config);
+int
+SnicAgentDetachVolume(virSNICDiskDefPtr config);
