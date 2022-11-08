@@ -709,6 +709,28 @@ virSnicBF2AttachVolume(const virDomainDefPtr def,
     return SnicAgentAttachVolume(sdiskDef);
 }
 
+
+static int
+virSnicBF2DetachVolume(const virDomainDefPtr def G_GNUC_UNUSED,
+                       virDomainDiskDefPtr disk)
+{
+    virSnicDevObjPtr sdevObj = NULL;
+    int ret;
+    char uuid[VIR_UUID_STRING_BUFLEN];
+
+    virUUIDFormat(disk->attachmentid, uuid);
+    sdevObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, uuid);
+    if (!sdevObj) {
+        VIR_WARN(_("No snicdevobj exist for disk %s"), disk->attachmentid);
+        return 0;
+    }
+
+    ret = SnicAgentDetachVolume(sdevObj->u.diskdef);
+    virSnicDevObjEndAPI(&sdevObj);
+    return ret;
+}
+
+
 struct snicDriver snicDriverBF2 = {
     .name = "BF2",
     .probe             = virSnicBF2Probe,
@@ -726,4 +748,5 @@ struct snicDriver snicDriverBF2 = {
     .attachUserNetwork = virSnicBF2AttachUserNetwork,
     .detachUserNetwork = virSnicBF2DetachUserNetwork,
     .attachVolume      = virSnicBF2AttachVolume,
+    .detachVolume      = virSnicBF2DetachVolume,
 };
