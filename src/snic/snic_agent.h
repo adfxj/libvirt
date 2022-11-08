@@ -47,3 +47,5 @@ int
 SnicAgentAttachVolume(virSNICDiskDefPtr config);
 int
 SnicAgentDetachVolume(virSNICDiskDefPtr config);
+int
+SnicAgentResizeVolume(virSNICDiskDefPtr config, unsigned long long new_size);
