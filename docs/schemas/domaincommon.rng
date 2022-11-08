@@ -1467,13 +1467,6 @@
           </data>
         </element>
       </optional>
-      <optional>
-        <element name="attachment">
-          <attribute name="id">
-            <ref name="UUID"/>
-          </attribute>
-        </element>
-      </optional>
     </interleave>
   </define>
   <define name="snapshot">
@@ -2158,57 +2151,54 @@
       <value>snic</value>
     </attribute>
     <element name="source">
-      <interleave>
-        <attribute name="protocol">
-          <value>rbd</value>
+      <attribute name="type">
+        <value>unix</value>
+      </attribute>
+      <optional>
+        <attribute name="path">
+          <ref name="absFilePath"/>
         </attribute>
-        <ref name="diskSourceCommon"/>
-        <optional>
-          <attribute name="name"/>
-        </optional>
-        <zeroOrMore>
-          <ref name="diskSourceNetworkHost"/>
-        </zeroOrMore>
-        <optional>
-          <element name="snapshot">
-            <attribute name="name">
-              <ref name="genericName"/>
-            </attribute>
-            <empty/>
-          </element>
-        </optional>
-        <optional>
-          <element name="config">
-            <attribute name="file">
-              <ref name="absFilePath"/>
-            </attribute>
-            <empty/>
-          </element>
-        </optional>
-        <optional>
-          <element name="volume">
-            <attribute name="id"/>
-          </element>
-        </optional>
-        <optional>
-          <element name="pool">
-            <attribute name="name"/>
-          </element>
-        </optional>
-        <optional>
-          <ref name="diskAuth"/>
-        </optional>
-        <optional>
-          <ref name="encryption"/>
-        </optional>
-        <optional>
-          <ref name="unixSocketSource"/>
-        </optional>
-        <optional>
-          <ref name="virtualfunction"/>
-        </optional>
-        <empty/>
-      </interleave>
+      </optional>
+      <attribute name="mode">
+        <choice>
+          <value>server</value>
+          <value>client</value>
+        </choice>
+      </attribute>
+      <optional>
+        <ref name="reconnect"/>
+      </optional>
+      <element name="backend">
+        <attribute name="type">
+          <choice>
+            <value>rbd</value>
+          </choice>
+        </attribute>
+        <interleave>
+          <optional>
+            <element name="attachment">
+              <ref name="UUID"/>
+            </element>
+          </optional>
+          <optional>
+            <element name="volume">
+              <text/>
+            </element>
+          </optional>
+          <optional>
+            <element name="pool">
+              <text/>
+            </element>
+          </optional>
+        </interleave>
+      </element>
+      <optional>
+        <ref name="diskAuth"/>
+      </optional>
+      <optional>
+        <ref name="virtualfunction"/>
+      </optional>
+      <empty/>
     </element>
   </define>
 
