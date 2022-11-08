@@ -71,8 +71,13 @@ struct _virSNICNetDef {
 typedef struct _virSNICDiskDef virSNICDiskDef;
 typedef virSNICDiskDef *virSNICDiskDefPtr;
 struct _virSNICDiskDef {
-    char port_uuid[VIR_UUID_STRING_BUFLEN];
-    char *port_name;
+    char attachmentid[VIR_UUID_STRING_BUFLEN];
+    char *pool_name;
+    char *rbd_name;
+    bool encrypted;
+    char *driver_volume_type;
+    char secret_uuid[VIR_UUID_STRING_BUFLEN];
+    bool bootable;
 
     uint32_t queue_num;
     uint32_t queue_size;

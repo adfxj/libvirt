@@ -201,10 +201,10 @@ virSnicDevObjListAssignDiskDef(virSnicDevObjListPtr list,
     virSnicDevObjPtr obj = NULL;
 
     virObjectRWLockWrite(list);
-    if (virHashLookup(list->objs, def->port_uuid) != NULL) {
+    if (virHashLookup(list->objs, def->attachmentid) != NULL) {
         virReportError(VIR_ERR_OPERATION_FAILED,
                        _("snic blk object %s already exists"),
-                       def->port_uuid);
+                       def->attachmentid);
         goto cleanup;
     }
 
@@ -212,7 +212,7 @@ virSnicDevObjListAssignDiskDef(virSnicDevObjListPtr list,
         goto cleanup;
     }
 
-    if (virSnicDevObjListAddLocked(list, def->port_uuid, obj) < 0) {
+    if (virSnicDevObjListAddLocked(list, def->attachmentid, obj) < 0) {
         virSnicDevObjEndAPI(&obj);
         goto cleanup;
     }

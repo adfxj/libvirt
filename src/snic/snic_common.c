@@ -59,7 +59,9 @@ virSNICDiskDefFree(virSNICDiskDefPtr def)
         return;
     }
 
-    VIR_FREE(def->port_name);
+    VIR_FREE(def->pool_name);
+    VIR_FREE(def->rbd_name);
+    VIR_FREE(def->driver_volume_type);
 
     for (i = 0; i < def->num_enabled_features; i++) {
         VIR_FREE(def->enabled_features[i]);
@@ -196,13 +198,11 @@ virSNICCreateSNICDiskDef(virDomainDiskDefPtr disk)
     virSNICDiskDefPtr snicblk = NULL;
 
     snicblk = g_new0(virSNICDiskDef, 1);
-    virUUIDFormat(disk->attachmentid, snicblk->port_uuid);
+    virUUIDFormat(disk->attachmentid, snicblk->attachmentid);
 
     /*
-     * FIXME: Generate port name. Note that for the same domain blk def,
-     * we must generate the same port
+     * FIXME: Fill the other fields
      */
-    snicblk->port_name = g_strdup(snicblk->port_uuid);
 
     snicblk->queue_num = disk->queues;
     snicblk->queue_size = disk->queue_size;
