@@ -37,6 +37,7 @@
 #include "viralloc.h"
 #include "virxml.h"
 #include "viruuid.h"
+#include "vircrypto.h"
 #include "virbuffer.h"
 #include "virlog.h"
 #include "nwfilter_conf.h"
@@ -12551,6 +12552,7 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
     g_autofree char *vhost_path = NULL;
     g_autofree char *teamingType = NULL;
     g_autofree char *teamingPersistent = NULL;
+    g_autofree char *uuid = NULL;
     const char *port_name = NULL;
     const char *prefix = xmlopt ? xmlopt->config.netPrefix : NULL;
 
@@ -12776,7 +12778,21 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
                                    _("Unable to parse snic device info"));
                     goto error;
                 }
-
+            } else if (!uuid &&
+                       def->type == VIR_DOMAIN_NET_TYPE_SNIC &&
+                       virXMLNodeNameEqual(cur, "uuid")) {
+                uuid = virXPathString("string(./uuid[1])", ctxt);
+                if (!uuid) {
+                    virReportError(VIR_ERR_INTERNAL_ERROR,
+                                   "%s", _("Failed to get snic interface UUID"));
+                    goto error;
+                }
+                if (virUUIDParse(uuid, def->data.snic.uuid) < 0) {
+                    virReportError(VIR_ERR_INTERNAL_ERROR,
+                                   _("Unable to parse snic interface uuid '%s'"),
+                                   uuid);
+                    goto error;
+                }
             }
         }
         cur = cur->next;
@@ -12902,6 +12918,15 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
 
         if (!(def->data.snic.vhu = virDomainChrSourceDefNew(xmlopt)))
             goto error;
+
+        if (!uuid && virCryptoHashBuf(VIR_CRYPTO_HASH_MD5,
+                                      vhostuser_path,
+                                      def->data.snic.uuid) < 0) {
+            virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
+                           _("Failed to hash vhostuser path for uuid"
+                             "with <interface type='snic'/>"));
+            goto error;
+        }
 
         def->data.snic.port_name = g_strdup(port_name);
         def->data.snic.vhu->type = VIR_DOMAIN_CHR_TYPE_UNIX;
@@ -27930,19 +27955,25 @@ virDomainNetDefFormat(virBufferPtr buf,
             virBufferAddLit(buf, "</source>\n");
 
         if (def->type == VIR_DOMAIN_NET_TYPE_SNIC &&
-            !(flags & VIR_DOMAIN_DEF_FORMAT_MIGRATABLE) &&
-            def->data.snic.vf_addr) {
-            virBufferAsprintf(buf, "<virtual_function state='%s'>\n",
-                              virSNICVirtualFuncitonStateTypeToString(virDomainNetGetSnicVFState(def)));
-            virBufferAdjustIndent(buf, 2);
-            virBufferAsprintf(buf, "<address type='pci' domain='0x%04x' bus='0x%02x' "
-                                   "slot='0x%02x' function='0x%d'/>\n",
-                                   def->data.snic.vf_addr->domain,
-                                   def->data.snic.vf_addr->bus,
-                                   def->data.snic.vf_addr->slot,
-                                   def->data.snic.vf_addr->function);
-            virBufferAdjustIndent(buf, -2);
-            virBufferAsprintf(buf, "</virtual_function>\n");
+            !(flags & VIR_DOMAIN_DEF_FORMAT_MIGRATABLE)) {
+            char uuidstr[VIR_UUID_STRING_BUFLEN];
+
+            if (def->data.snic.vf_addr) {
+                virBufferAsprintf(buf, "<virtual_function state='%s'>\n",
+                                  virSNICVirtualFuncitonStateTypeToString(virDomainNetGetSnicVFState(def)));
+                virBufferAdjustIndent(buf, 2);
+                virBufferAsprintf(buf, "<address type='pci' domain='0x%04x' bus='0x%02x' "
+                                       "slot='0x%02x' function='0x%d'/>\n",
+                                       def->data.snic.vf_addr->domain,
+                                       def->data.snic.vf_addr->bus,
+                                       def->data.snic.vf_addr->slot,
+                                       def->data.snic.vf_addr->function);
+                virBufferAdjustIndent(buf, -2);
+                virBufferAsprintf(buf, "</virtual_function>\n");
+            }
+
+            virUUIDFormat(def->data.snic.uuid, uuidstr);
+            virBufferAsprintf(buf, "<uuid>%s</uuid>\n", uuidstr);
         }
         if (virNetDevVlanFormat(&def->vlan, buf) < 0)
             return -1;
