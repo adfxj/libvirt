@@ -30,20 +30,6 @@ VIR_LOG_INIT("qemu.qemu_snic");
 
 
 static int
-qemuSnicAllocatDiskVF(const virDomainDef *def,
-                      virDomainDiskDefPtr disk)
-{
-    if (!virDomainDiskGetSnicVFState(disk)) {
-        if (virSnicAllocDiskVF(def, disk) < 0) {
-            return -1;
-        }
-        virDomainDiskSetSnicVFState(disk, VIR_SNIC_VF_STATE_ALLOCATED);
-    }
-
-    return 0;
-}
-
-static int
 qemuSnicAttachInterface(virDomainDefPtr def,
                         virDomainNetDefPtr net)
 {
@@ -101,30 +87,22 @@ qemuSnicAttachStorage(const virDomainDef *def,
 {
     virStorageSourceSNICDefPtr snic = disk->src->snic;
     char attach_uuid[VIR_UUID_STRING_BUFLEN];
-    char *bdfstr = NULL;
+    g_autofree char *bdfstr = NULL;
 
-    if (qemuSnicAllocatDiskVF(def, disk) < 0) {
+    virUUIDFormat(snic->attachmentid, attach_uuid);
+    if (virDomainDiskGetSnicVFState(disk)) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
-                       _("No available SNIC BLK VF found"));
+                               _("Snic block device '%s' is already attached"), attach_uuid);
         return -1;
     }
 
-    if (snic->vf_addr) {
-        if (!virSnicDiskVFExist(snic->vf_addr)) {
-            bdfstr = virPCIDeviceAddressAsString(snic->vf_addr);
-            VIR_WARN(_("SNIC BLK VF '%s' not found"), bdfstr);
-            VIR_FREE(bdfstr);
-            virPCIDeviceAddressFree(snic->vf_addr);
-            snic->vf_addr = NULL;
-            return -1;
-        }
+    if (virSnicAllocDiskVF(def, disk) < 0) {
+        return -1;
     }
+    virDomainDiskSetSnicVFState(disk, VIR_SNIC_VF_STATE_ALLOCATED);
 
-    virUUIDFormat(snic->attachmentid, attach_uuid);
     bdfstr = virPCIDeviceAddressAsString(snic->vf_addr);
     VIR_INFO(_("Allocate SNIC VF %s for attachmentid %s"), bdfstr, attach_uuid);
-    VIR_FREE(bdfstr);
-
     if (virSnicAttachVolume((const virDomainDefPtr)def, disk) < 0) {
         virSnicDeallocDiskVF(def, disk);
         virReportError(VIR_ERR_INTERNAL_ERROR,
