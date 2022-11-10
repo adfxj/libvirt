@@ -29,21 +29,6 @@
 VIR_LOG_INIT("qemu.qemu_snic");
 
 
-
-static int
-qemuSnicAllocatNetworkVF(virDomainDefPtr def,
-                         virDomainNetDefPtr net)
-{
-    if (!virDomainNetGetSnicVFState(net)) {
-        if (virSnicAllocNetworkVF(def, net) < 0) {
-            return -1;
-        }
-        virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_ALLOCATED);
-    }
-
-    return 0;
-}
-
 static int
 qemuSnicAllocatDiskVF(const virDomainDef *def,
                       virDomainDiskDefPtr disk)
@@ -63,29 +48,23 @@ qemuSnicAttachInterface(virDomainDefPtr def,
                         virDomainNetDefPtr net)
 {
     char port_uuid[VIR_UUID_STRING_BUFLEN];
-    char *bdfstr = NULL;
+    g_autofree char *bdfstr = NULL;
 
-    if (qemuSnicAllocatNetworkVF(def, net) < 0) {
+    virUUIDFormat(net->data.snic.uuid, port_uuid);
+    if (virDomainNetGetSnicVFState(net)) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
-                       _("No available SNIC NET VF found"));
+                       _("Snic interface '%s' is already attached"), port_uuid);
         return -1;
     }
 
-    if (net->data.snic.vf_addr) {
-        if (!virSnicNetVFExist(net->data.snic.vf_addr)) {
-            bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
-            VIR_WARN(_("SNIC NET VF '%s' not found"), bdfstr);
-            VIR_FREE(bdfstr);
-            virPCIDeviceAddressFree(net->data.snic.vf_addr);
-            net->data.snic.vf_addr = NULL;
-            return -1;
-        }
+    if (virSnicAllocNetworkVF(def, net) < 0) {
+        return -1;
     }
+    virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_ALLOCATED);
 
-    virUUIDFormat(net->data.snic.uuid, port_uuid);
+
     bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
     VIR_INFO(_("Allocate SNIC VF %s for port_uuid %s"), bdfstr, port_uuid);
-    VIR_FREE(bdfstr);
     if (virSnicAttachUserNetwork(def, net) < 0) {
         virSnicDeallocNetworkVF(def, net);
         virReportError(VIR_ERR_INTERNAL_ERROR,
