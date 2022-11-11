@@ -156,13 +156,9 @@ virSNICCreateSNICNetDef(virDomainNetDefPtr net)
     virSNICNetDefPtr snicnet = NULL;
 
     snicnet = g_new0(virSNICNetDef, 1);
-    virUUIDFormat(net->data.snic.uuid, snicnet->port_uuid);
 
-    /*
-     * FIXME: Generate port name. Note that for the same domain net def,
-     * we must generate the same port
-     */
-    snicnet->port_name = g_strdup(snicnet->port_uuid);
+    virUUIDFormat(net->data.snic.uuid, snicnet->port_uuid);
+    snicnet->port_name = g_strdup(net->data.snic.port_name);
     virMacAddrFormat(&net->mac, snicnet->macaddr);
 
     snicnet->queue_num = net->driver.virtio.queues;
