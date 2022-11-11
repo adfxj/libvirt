@@ -595,16 +595,29 @@ virSnicBF2AllocDiskVF(const virDomainDef *def, virDomainDiskDefPtr disk)
 {
     virStorageSourceSNICDefPtr snic = disk->src->snic;
     int ret = -1;
+    bool alloc = false;
 
     virMutexLock(&bf2State.lock);
-    snic->vf_addr = virSnicBF2GetAvailVF(SNIC_DEVICE_TYPE_BLK);
-    if (!snic->vf_addr) {
-        goto cleanup;
+    /* Try to allocate the specified vf */
+    if (snic->vf_addr) {
+        if (!virSnicBF2IsVFAvail(snic->vf_addr, SNIC_DEVICE_TYPE_BLK)) {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           _("The supplied snic blk vf is not available"));
+            goto cleanup;
+        }
+    } else {
+        snic->vf_addr = virSnicBF2GetAvailVF(SNIC_DEVICE_TYPE_BLK);
+        if (!snic->vf_addr) {
+            goto cleanup;
+        }
+        alloc = true;
     }
 
     if (virSnicBF2AssignDiskDef(def, disk, bf2State.snic_devs) < 0) {
-        virPCIDeviceAddressFree(snic->vf_addr);
-        snic->vf_addr = NULL;
+        if (alloc) {
+            virPCIDeviceAddressFree(snic->vf_addr);
+            snic->vf_addr = NULL;
+        }
         goto cleanup;
     }
     ret = 0;
