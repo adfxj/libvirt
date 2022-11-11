@@ -434,6 +434,36 @@ virSnicBF2GetXMLDesc(void)
 }
 
 
+static bool virSnicBF2SnicVFExist(virPCIDeviceAddressPtr addr,
+                                  virSnicDeviceTyper type)
+{
+    g_autoptr(virSnicData) snicData = NULL;
+    virSnicPFDataPtr pfData = NULL;
+    size_t i, j;
+    int ret;
+
+    snicData = g_new0(virSnicData, 1);
+    ret = virSnicBF2GetPFDevicesInfo(snicData);
+    if (ret) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       _("Failed to get snic pf device info"));
+        return false;
+    }
+    for (i = 0; i < snicData->num_pfs; i++) {
+        pfData = snicData->pfs[i];
+        if (pfData->type != type) {
+            continue;
+        }
+        for (j = 0; j < pfData->num_virtual_functions; j++) {
+            if (virPCIDeviceAddressEqual(addr, pfData->virtual_functions[j])) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+
 static virPCIDeviceAddressPtr
 virSnicBF2GetAvailVF(virSnicDeviceTyper type)
 {
@@ -504,28 +534,7 @@ virSnicBF2DeallocNetworkVF(virDomainDefPtr def G_GNUC_UNUSED,
 static bool
 virSnicBF2NetVFExist(virPCIDeviceAddressPtr addr)
 {
-    g_autoptr(virSnicData) snicData = NULL;
-    virSnicPFDataPtr pfData = NULL;
-    size_t i, j;
-
-    snicData = virSnicBF2GetStats();
-    if (!snicData) {
-        return false;
-    }
-
-    for (i = 0; i < snicData->num_pfs; i++) {
-        pfData = snicData->pfs[i];
-        if (pfData->type != SNIC_DEVICE_TYPE_NET) {
-            continue;
-        }
-        for (j = 0; j < pfData->num_virtual_functions; j++) {
-            if (virPCIDeviceAddressEqual(addr,
-                                         pfData->virtual_functions[j])) {
-                return true;
-            }
-        }
-    }
-    return false;
+    return virSnicBF2SnicVFExist(addr, SNIC_DEVICE_TYPE_NET);
 }
 
 static int
@@ -570,28 +579,7 @@ virSnicBF2DeallocDiskVF(const virDomainDef *def G_GNUC_UNUSED,
 static bool
 virSnicBF2DiskVFExist(virPCIDeviceAddressPtr addr)
 {
-    g_autoptr(virSnicData) snicData = NULL;
-    virSnicPFDataPtr pfData = NULL;
-    size_t i, j;
-
-    snicData = virSnicBF2GetStats();
-    if (!snicData) {
-        return false;
-    }
-
-    for (i = 0; i < snicData->num_pfs; i++) {
-        pfData = snicData->pfs[i];
-        if (pfData->type != SNIC_DEVICE_TYPE_BLK) {
-            continue;
-        }
-        for (j = 0; j < pfData->num_virtual_functions; j++) {
-            if (virPCIDeviceAddressEqual(addr,
-                                         pfData->virtual_functions[j])) {
-                return true;
-            }
-        }
-    }
-    return false;
+    return virSnicBF2SnicVFExist(addr, SNIC_DEVICE_TYPE_BLK);
 }
 
 
