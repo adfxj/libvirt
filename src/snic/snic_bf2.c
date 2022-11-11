@@ -43,6 +43,7 @@ VIR_LOG_INIT("snic.snic_bf2");
 
 
 struct SnicBF2State {
+    virMutex lock;
     virQEMUDriverPtr qemu_driver;
     virSnicDevObjListPtr snic_devs;
 } bf2State;
@@ -168,6 +169,12 @@ virSnicBF2Initialize(virQEMUDriverPtr qemu_driver)
 
     bf2State.qemu_driver = qemu_driver;
 
+    if (virMutexInit(&bf2State.lock) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
+                       _("cannot initialize mutex"));
+        return VIR_DRV_STATE_INIT_ERROR;
+    }
+
     if (virSnicConfigLoadFile() < 0) {
         return -1;
     }
@@ -199,6 +206,7 @@ virSnicBF2Cleanup(void)
     virSnicDevObjListFree(bf2State.snic_devs);
     SnicVdpaDeinit();
     SnicAgentDeinit();
+    virMutexDestroy(&bf2State.lock);
     return 0;
 }
 
@@ -497,18 +505,24 @@ virSnicBF2GetAvailVF(virSnicDeviceTyper type)
 static int
 virSnicBF2AllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net)
 {
+    int ret = -1;
+
+    virMutexLock(&bf2State.lock);
     net->data.snic.vf_addr = virSnicBF2GetAvailVF(SNIC_DEVICE_TYPE_NET);
     if (!net->data.snic.vf_addr) {
-        return -1;
+        goto cleanup;
     }
 
     if (virSnicBF2AssignNetDef(def, net, bf2State.snic_devs) < 0) {
         virPCIDeviceAddressFree(net->data.snic.vf_addr);
         net->data.snic.vf_addr = NULL;
-        return -1;
+        goto cleanup;
     }
 
-    return 0;
+    ret = 0;
+cleanup:
+    virMutexUnlock(&bf2State.lock);
+    return ret;
 }
 
 
@@ -541,18 +555,23 @@ static int
 virSnicBF2AllocDiskVF(const virDomainDef *def, virDomainDiskDefPtr disk)
 {
     virStorageSourceSNICDefPtr snic = disk->src->snic;
+    int ret = -1;
 
+    virMutexLock(&bf2State.lock);
     snic->vf_addr = virSnicBF2GetAvailVF(SNIC_DEVICE_TYPE_BLK);
     if (!snic->vf_addr) {
-        return -1;
+        goto cleanup;
     }
 
     if (virSnicBF2AssignDiskDef(def, disk, bf2State.snic_devs) < 0) {
         virPCIDeviceAddressFree(snic->vf_addr);
         snic->vf_addr = NULL;
-        return -1;
+        goto cleanup;
     }
-    return 0;
+    ret = 0;
+cleanup:
+    virMutexUnlock(&bf2State.lock);
+    return ret;
 }
 
 
