@@ -434,38 +434,51 @@ virSnicBF2GetXMLDesc(void)
 }
 
 
-static int
-virSnicBF2AllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net)
+static virPCIDeviceAddressPtr
+virSnicBF2GetAvailVF(virSnicDeviceTyper type)
 {
     g_autoptr(virSnicData) snicData = NULL;
     virSnicPFDataPtr pfData = NULL;
     size_t i, j;
+    virPCIDeviceAddressPtr vf_addr = NULL;
 
     snicData = virSnicBF2GetStats();
     if (!snicData) {
-        return -1;
+        return NULL;
     }
 
     for (i = 0; i < snicData->num_pfs; i++) {
         pfData = snicData->pfs[i];
-        if (pfData->type != SNIC_DEVICE_TYPE_NET) {
+        if (pfData->type != type) {
             continue;
         }
         for (j = 0; j < pfData->num_virtual_functions; j++) {
             if (!pfData->virtual_functions_used[j]) {
-                net->data.snic.vf_addr = g_new0(virPCIDeviceAddress, 1);
-                virPCIDeviceAddressCopy(net->data.snic.vf_addr,
-                                        pfData->virtual_functions[j]);
-                if (virSnicBF2AssignNetDef(def, net, bf2State.snic_devs) < 0) {
-                    virPCIDeviceAddressFree(net->data.snic.vf_addr);
-                    net->data.snic.vf_addr = NULL;
-                    return -1;
-                }
-                return 0;
+                vf_addr = g_new0(virPCIDeviceAddress, 1);
+                virPCIDeviceAddressCopy(vf_addr, pfData->virtual_functions[j]);
+                return vf_addr;
             }
         }
     }
-    return -1;
+    return NULL;
+}
+
+
+static int
+virSnicBF2AllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net)
+{
+    net->data.snic.vf_addr = virSnicBF2GetAvailVF(SNIC_DEVICE_TYPE_NET);
+    if (!net->data.snic.vf_addr) {
+        return -1;
+    }
+
+    if (virSnicBF2AssignNetDef(def, net, bf2State.snic_devs) < 0) {
+        virPCIDeviceAddressFree(net->data.snic.vf_addr);
+        net->data.snic.vf_addr = NULL;
+        return -1;
+    }
+
+    return 0;
 }
 
 
@@ -518,36 +531,19 @@ virSnicBF2NetVFExist(virPCIDeviceAddressPtr addr)
 static int
 virSnicBF2AllocDiskVF(const virDomainDef *def, virDomainDiskDefPtr disk)
 {
-    g_autoptr(virSnicData) snicData = NULL;
     virStorageSourceSNICDefPtr snic = disk->src->snic;
-    virSnicPFDataPtr pfData = NULL;
-    size_t i, j;
 
-    snicData = virSnicBF2GetStats();
-    if (!snicData) {
+    snic->vf_addr = virSnicBF2GetAvailVF(SNIC_DEVICE_TYPE_BLK);
+    if (!snic->vf_addr) {
         return -1;
     }
 
-    for (i = 0; i < snicData->num_pfs; i++) {
-        pfData = snicData->pfs[i];
-        if (pfData->type != SNIC_DEVICE_TYPE_BLK) {
-            continue;
-        }
-        for (j = 0; j < pfData->num_virtual_functions; j++) {
-            if (!pfData->virtual_functions_used[j]) {
-                snic->vf_addr = g_new0(virPCIDeviceAddress, 1);
-                virPCIDeviceAddressCopy(snic->vf_addr,
-                                        pfData->virtual_functions[j]);
-                if (virSnicBF2AssignDiskDef(def, disk, bf2State.snic_devs) < 0) {
-                    virPCIDeviceAddressFree(snic->vf_addr);
-                    snic->vf_addr = NULL;
-                    return -1;
-                }
-                return 0;
-            }
-        }
+    if (virSnicBF2AssignDiskDef(def, disk, bf2State.snic_devs) < 0) {
+        virPCIDeviceAddressFree(snic->vf_addr);
+        snic->vf_addr = NULL;
+        return -1;
     }
-    return -1;
+    return 0;
 }
 
 
