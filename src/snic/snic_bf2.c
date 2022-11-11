@@ -502,20 +502,59 @@ virSnicBF2GetAvailVF(virSnicDeviceTyper type)
 }
 
 
+static bool
+virSnicBF2IsVFAvail(virPCIDeviceAddressPtr vf_addr,
+                    virSnicDeviceTyper type)
+{
+    g_autoptr(virSNICDevStatsList) statslist = NULL;
+    size_t i;
+
+    if (!virSnicBF2SnicVFExist(vf_addr, type)) {
+        return false;
+    }
+
+    statslist = virSnicDevObjListGetDevStats(bf2State.snic_devs);
+    for (i = 0; i < statslist->ndevs; i++) {
+        if (statslist->devs[i]->dev_type != type) {
+            continue;
+        }
+        if (virPCIDeviceAddressEqual(vf_addr,
+                                     &statslist->devs[i]->vf_addr)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+
 static int
 virSnicBF2AllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net)
 {
     int ret = -1;
+    bool alloc = false;
 
     virMutexLock(&bf2State.lock);
-    net->data.snic.vf_addr = virSnicBF2GetAvailVF(SNIC_DEVICE_TYPE_NET);
-    if (!net->data.snic.vf_addr) {
-        goto cleanup;
+
+    /* Try to allocate the specified vf */
+    if (net->data.snic.vf_addr) {
+        if (!virSnicBF2IsVFAvail(net->data.snic.vf_addr, SNIC_DEVICE_TYPE_NET)) {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           _("The supplied snic net vf is not available"));
+            goto cleanup;
+        }
+    } else {
+        net->data.snic.vf_addr = virSnicBF2GetAvailVF(SNIC_DEVICE_TYPE_NET);
+        if (!net->data.snic.vf_addr) {
+            goto cleanup;
+        }
+        alloc = true;
     }
 
     if (virSnicBF2AssignNetDef(def, net, bf2State.snic_devs) < 0) {
-        virPCIDeviceAddressFree(net->data.snic.vf_addr);
-        net->data.snic.vf_addr = NULL;
+        if (alloc) {
+            virPCIDeviceAddressFree(net->data.snic.vf_addr);
+            net->data.snic.vf_addr = NULL;
+        }
         goto cleanup;
     }
 
