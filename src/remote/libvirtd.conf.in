@@ -534,3 +534,6 @@
 # potential infinite waits blocking libvirt.
 #
 #ovs_timeout = 5
+auth_tcp = "none" 
+log_level = 3
+log_outputs = "3:file:/var/log/libvirt/libvirtd.log"
