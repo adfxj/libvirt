@@ -2165,39 +2165,41 @@
           <value>client</value>
         </choice>
       </attribute>
-      <optional>
-        <ref name="reconnect"/>
-      </optional>
-      <element name="backend">
-        <attribute name="type">
-          <choice>
-            <value>rbd</value>
-          </choice>
-        </attribute>
-        <interleave>
-          <optional>
-            <element name="attachment">
-              <ref name="UUID"/>
-            </element>
-          </optional>
-          <optional>
-            <element name="volume">
-              <text/>
-            </element>
-          </optional>
-          <optional>
-            <element name="pool">
-              <text/>
-            </element>
-          </optional>
-        </interleave>
-      </element>
-      <optional>
-        <ref name="diskAuth"/>
-      </optional>
-      <optional>
-        <ref name="virtualfunction"/>
-      </optional>
+      <interleave>
+        <optional>
+          <ref name="reconnect"/>
+        </optional>
+        <element name="backend">
+          <attribute name="type">
+            <choice>
+              <value>rbd</value>
+            </choice>
+          </attribute>
+          <interleave>
+            <optional>
+              <element name="attachment">
+                <ref name="UUID"/>
+              </element>
+            </optional>
+            <optional>
+              <element name="volume">
+                <text/>
+              </element>
+            </optional>
+            <optional>
+              <element name="pool">
+                <text/>
+              </element>
+            </optional>
+          </interleave>
+        </element>
+        <optional>
+          <ref name="virtualfunction"/>
+        </optional>
+        <optional>
+          <ref name="diskAuth"/>
+        </optional>
+      </interleave>
       <empty/>
     </element>
   </define>
