@@ -28,6 +28,7 @@
 
 typedef enum {
     VIR_EVENT_ID_SNIC_AGENT = 0,    /* SnicAgentEventGenericCallback */
+    VIR_EVENT_ID_SNIC_VDPA,         /* SnicVdpaEventGenericCallback */
 
 # ifdef VIR_ENUM_SENTINELS
     VIR_EVENT_ID_SNIC_LAST
@@ -40,6 +41,14 @@ typedef enum {
 
     VIR_SNIC_AGENT_TYPE_LAST
 } virSnicAgentEventType;
+
+typedef enum {
+    VIR_SNIC_VDPA_TYPE_CONNECTED = 0,
+    VIR_SNIC_VDPA_TYPE_DISCONNECTED,
+    VIR_SNIC_VDPA_TYPE_RESTARTED,
+
+    VIR_SNIC_VDPA_TYPE_LAST
+} virSnicVdpaEventType;
 
 struct _virSnicEvent {
     virObjectEvent parent;
@@ -72,6 +81,7 @@ typedef virSnicVdpaEvent *virSnicVdpaEventPtr;
 
 typedef void (*SnicEventGenericCallback)(int type);
 typedef void (*SnicAgentEventGenericCallback)(int type, const char *ip, const char *port);
+typedef void (*SnicVdpaEventGenericCallback)(int type, const char *ip, const char *port);
 
 # define VIR_SNIC_EVENT_CALLBACK(cb) ((SnicEventGenericCallback)(cb))
 

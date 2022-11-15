@@ -27,8 +27,8 @@
 #include "snic_heartbeat.h"
 #include "snic_event.h"
 
-#define VIR_FROM_THIS VIR_FROM_SNIC_AGENT
-#define METHOD_SNIC_AGENT_HEARTBEAT "HeartBeatVirt"
+#define VIR_FROM_THIS VIR_FROM_SNIC
+#define METHOD_SNIC_VDPA_HEARTBEAT "HeartBeatVirt"
 
 VIR_LOG_INIT("snic.snic_vdpa");
 
@@ -57,22 +57,20 @@ SnicVdpaRequest(const char *method,
 static int
 SnicVdpaCheckError(const char *method, virJSONRPCResponsePtr resp)
 {
-    const char *status;
+    const char *error;
 
     if (resp->code) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
-                       "vdpa rpc method '%s' failed: json rpc internal error: %s",
-                       method, resp->u.error->message);
+                       "vdpa rpc method '%s' response %d: json rpc internal error: %s",
+                       method, resp->code, resp->u.error->message);
         return -1;
     }
 
-    status = virJSONValueObjectGetString(resp->u.result, "status");
-    if (STRNEQ_NULLABLE(status, "OK")) {
-        const char *message = virJSONValueObjectGetString(resp->u.result,
-                                                          "message");
+    error = virJSONValueObjectGetString(resp->u.result, "Error");
+    if (error) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        "vdpa rpc method '%s' failed: %s",
-                       method, message ? message : "Unknown error");
+                       method, error);
         return -1;
     }
 
@@ -104,7 +102,7 @@ SnicVdpaHeartbeatStop(virSnicHeartbeatPtr hb)
 
     virObjectLock(hb);
     if (connected) {
-        virObjectEventPtr event = SnicVdpaEventNew(VIR_SNIC_AGENT_TYPE_DISCONNECTED,
+        virObjectEventPtr event = SnicVdpaEventNew(VIR_SNIC_VDPA_TYPE_DISCONNECTED,
                                                    rpcClient->ip,
                                                    rpcClient->port);
         if (event) {
@@ -130,11 +128,11 @@ SnicVdpaHeartbeatSendCb(void *client, virJSONValuePtr params)
 
     VIR_DEBUG("Send heartbeat request to snic vdpa {ip:%s, port:%s}", jsonClient->ip, jsonClient->port);
 
-    if (SnicVdpaRequest(METHOD_SNIC_AGENT_HEARTBEAT, params, &resp) < 0) {
+    if (SnicVdpaRequest(METHOD_SNIC_VDPA_HEARTBEAT, params, &resp) < 0) {
         return -1;
     }
 
-    if (SnicVdpaCheckError(METHOD_SNIC_AGENT_HEARTBEAT, resp) < 0) {
+    if (SnicVdpaCheckError(METHOD_SNIC_VDPA_HEARTBEAT, resp) < 0) {
         return -1;
     }
 
@@ -148,7 +146,7 @@ SnicVdpaHeartbeatSendCb(void *client, virJSONValuePtr params)
     virObjectLock(hb);
     hb->countToDeath = hb->count;
     if (!connected) {
-        virObjectEventPtr event = SnicVdpaEventNew(VIR_SNIC_AGENT_TYPE_CONNECTED,
+        virObjectEventPtr event = SnicVdpaEventNew(VIR_SNIC_VDPA_TYPE_CONNECTED,
                                                     jsonClient->ip,
                                                     jsonClient->port);
         if (event) {
@@ -177,7 +175,7 @@ SnicVdpaHeartbeatRegister(void)
     virSnicHeartbeatPtr hb = NULL;
 
     if (!(hb = virSnicHeartbeatNew(hbInterval, hbCountToDeath, rpcClient,
-                                   METHOD_SNIC_AGENT_HEARTBEAT,
+                                   METHOD_SNIC_VDPA_HEARTBEAT,
                                    SnicVdpaHeartbeatSendCb,
                                    SnicVdpaHeartbeatDeadCb,
                                    virObjectFreeCallback))) {

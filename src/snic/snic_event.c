@@ -85,7 +85,16 @@ SnicEventDispatchDefaultFunc(virConnectPtr conn G_GNUC_UNUSED,
                                                 snicAgentEvent->port);
             break;
         }
+    case VIR_EVENT_ID_SNIC_VDPA:
+        {
+            virSnicVdpaEventPtr snicVdpaEvent;
 
+            snicVdpaEvent = (virSnicVdpaEventPtr)event;
+            ((SnicVdpaEventGenericCallback)cb)(snicVdpaEvent->type,
+                                               snicVdpaEvent->ip,
+                                               snicVdpaEvent->port);
+            break;
+        }
     case VIR_EVENT_ID_SNIC_LAST:
         break;
     }
