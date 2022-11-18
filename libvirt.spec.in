@@ -10,7 +10,6 @@
 # define them referring to fedora35 (/usr/lib/rpm/redhat/macros)
 %if (0%{?rhel} && 0%{?rhel} <= %{min_rhel})
     %define _vpath_srcdir .
-    %define _smp_build_ncpus `/usr/bin/getconf _NPROCESSORS_ONLN`
 
     # https://fedoraproject.org/wiki/Changes/RemoveExcessiveLinking
     # use "%undefine _ld_as_needed" to disable.

@@ -38,6 +38,8 @@ function build_rpm {
 
     cp $BUILDDIR/meson-dist/libvirt-*.tar.xz $RPMBUILDDIR/SOURCES/
 
+    export OMP_PROC_BIND=FALSE
+
     rpmbuild -D "_topdir $RPMBUILDDIR" \
         -D "_without_sanlock 1" \
         -D "_without_storage_gluster 1" \

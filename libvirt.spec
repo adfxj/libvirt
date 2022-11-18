@@ -6,7 +6,6 @@
 %define min_rhel 7
 %define min_fedora 31
 %define _vpath_srcdir .
-%define _smp_build_ncpus 1
 
 %define supported_platform 1
 #%if (0%{?fedora} && 0%{?fedora} >= %{min_fedora}) || (0%{?rhel} && 0%{?rhel} >= %{min_rhel})
