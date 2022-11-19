@@ -3250,9 +3250,11 @@
             <optional>
               <ref name="virtualfunction"/>
             </optional>
-            <element name="uuid">
-              <ref name="UUID"/>
-            </element>
+            <optional>
+              <element name="uuid">
+                <ref name="UUID"/>
+              </element>
+            </optional>
           </interleave>
         </group>
 

@@ -22,7 +22,7 @@
       <source type='unix' path='/tmp/vhost0.sock' mode='server'/>
       <model type='virtio'/>
     </interface>
-    <interface type='vhostuser'>
+    <interface type='snic'>
       <mac address='52:54:00:ee:96:7c'/>
       <source type='unix' path='/tmp/vhost1.sock' mode='client'/>
       <model type='virtio'/>
