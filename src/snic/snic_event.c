@@ -135,7 +135,7 @@ SnicVdpaEventNew(int type, char *ip, char *port)
 
     if (!(ev = virObjectEventNew(virSnicVdpaEventClass,
                                  SnicEventDispatchDefaultFunc,
-                                 VIR_EVENT_ID_SNIC_AGENT,
+                                 VIR_EVENT_ID_SNIC_VDPA,
                                  0, NULL, NULL, NULL))) {
         virReportError(VIR_ERR_INTERNAL_ERROR, "Failed to create snic vdpa event");
         return NULL;

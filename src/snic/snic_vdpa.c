@@ -28,7 +28,7 @@
 #include "snic_event.h"
 
 #define VIR_FROM_THIS VIR_FROM_SNIC
-#define METHOD_SNIC_VDPA_HEARTBEAT "HeartBeatVirt"
+#define METHOD_SNIC_VDPA_HEARTBEAT "hb"
 
 VIR_LOG_INIT("snic.snic_vdpa");
 
