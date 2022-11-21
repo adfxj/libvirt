@@ -12928,7 +12928,7 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
             goto error;
         }
 
-        def->data.snic.port_name = g_strdup(port_name);
+        def->data.snic.port_name = g_strdup(port_name + 1);
         def->data.snic.vhu->type = VIR_DOMAIN_CHR_TYPE_UNIX;
         def->data.snic.vhu->data.nix.path = g_steal_pointer(&vhostuser_path);
 
