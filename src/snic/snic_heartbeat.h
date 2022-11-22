@@ -25,6 +25,7 @@
 
 typedef int (*virSnicHeartbeatSendFunc)(void *client, virJSONValuePtr params);
 typedef void (*virSnicHeartbeatDeadFunc)(void *client);
+typedef void (*virSnicHeartbeatStateChanged)(void *apaque, bool isDead);
 typedef void (*virSnicHeartbeatFreeFunc)(void *client);
 
 typedef struct _virSnicHeartbeat virSnicHeartbeat;
@@ -32,6 +33,7 @@ typedef virSnicHeartbeat *virSnicHeartbeatPtr;
 struct _virSnicHeartbeat{
     virObjectLockable parent;
 
+    bool dead;
     int interval;
     unsigned int count;
     unsigned int countToDeath;
@@ -41,6 +43,7 @@ struct _virSnicHeartbeat{
     virSnicHeartbeatSendFunc sendCB;
     virSnicHeartbeatDeadFunc deadCB;
     virSnicHeartbeatFreeFunc freeCB;
+    virSnicHeartbeatStateChanged  stateChangedCB;
     void *client;
     const char *method;
 };
@@ -53,5 +56,14 @@ virSnicHeartbeatPtr virSnicHeartbeatNew(int interval,
                                         virSnicHeartbeatDeadFunc deadCB,
                                         virSnicHeartbeatFreeFunc freeCB);
 
+virSnicHeartbeatPtr virSnicHeartbeatNew2(int interval,
+                                         unsigned int count,
+                                         void *opaque,
+                                         virSnicHeartbeatSendFunc sendCB,
+                                         virSnicHeartbeatStateChanged stateChangedCB,
+                                         virSnicHeartbeatFreeFunc freeCB);
+
 int virSnicHeartbeatStart(virSnicHeartbeatPtr hb);
+int virSnicHeartbeatStart2(virSnicHeartbeatPtr hb);
 int virSnicHeartbeatStop(virSnicHeartbeatPtr hb);
+bool virSnicHeartbeatIsDead(virSnicHeartbeatPtr hb);

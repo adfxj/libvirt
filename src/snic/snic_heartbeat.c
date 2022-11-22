@@ -80,6 +80,37 @@ virSnicHeartbeatNew(int interval,
     return hb;
 }
 
+
+virSnicHeartbeatPtr virSnicHeartbeatNew2(int interval,
+                                         unsigned int count,
+                                         void *opaque,
+                                         virSnicHeartbeatSendFunc sendCB,
+                                         virSnicHeartbeatStateChanged stateChangedCB,
+                                         virSnicHeartbeatFreeFunc freeCB)
+{
+    virSnicHeartbeatPtr hb = NULL;
+
+    VIR_DEBUG("client=%p, interval=%d, count=%u", opaque, interval, count);
+
+    if (virSnicHeartbeatInitialize() < 0)
+        return NULL;
+
+    if (!(hb = virObjectLockableNew(virSnicHeartbeatClass)))
+        return NULL;
+
+    hb->interval = interval;
+    hb->count = count;
+    hb->countToDeath = count;
+    hb->timer = -1;
+    hb->client = opaque;
+    hb->sendCB = sendCB;
+    hb->stateChangedCB = stateChangedCB;
+    hb->freeCB = freeCB;
+
+    return hb;
+}
+
+
 static bool
 virSnicHeartbeatTimerInternal(virSnicHeartbeatPtr hb, virJSONValuePtr *params)
 {
@@ -116,6 +147,7 @@ virSnicHeartbeatTimerInternal(virSnicHeartbeatPtr hb, virJSONValuePtr *params)
     return false;
 }
 
+
 static void
 virSnicHeartbeatTimer(int timer G_GNUC_UNUSED, void *opaque)
 {
@@ -146,6 +178,47 @@ virSnicHeartbeatTimer(int timer G_GNUC_UNUSED, void *opaque)
     return;
 }
 
+
+static void
+virSnicHeartbeatTimer2(int timer G_GNUC_UNUSED, void *opaque)
+{
+    virSnicHeartbeatPtr hb = (virSnicHeartbeatPtr)opaque;
+    g_autoptr(virJSONValue) params = NULL;
+    int timeval;
+    time_t now = time(NULL);
+
+    virObjectRef(hb);
+    if (hb->interval < 0) {
+        goto cleanup;
+    }
+
+    if ((now - hb->intervalStart) < hb->interval) {
+        timeval = hb->interval - (now - hb->intervalStart);
+        virEventUpdateTimeout(hb->timer, timeval * 1000);
+        goto cleanup;
+    }
+
+    if (hb->sendCB(hb->client, NULL) < 0) {
+        hb->countToDeath--;
+        if (!hb->dead && hb->countToDeath == 0) {
+            hb->dead = true;
+            hb->stateChangedCB(hb->client, hb->dead);
+            hb->countToDeath = hb->count;
+        }
+    } else {
+        hb->countToDeath = hb->count;
+        if (hb->dead) {
+            hb->dead = false;
+            hb->stateChangedCB(hb->client, hb->dead);
+        }
+    }
+    hb->intervalStart = time(NULL);
+    virEventUpdateTimeout(hb->timer, hb->interval * 1000);
+cleanup:
+    virObjectUnref(hb);
+    return;
+}
+
 int
 virSnicHeartbeatStart(virSnicHeartbeatPtr hb)
 {
@@ -171,6 +244,33 @@ virSnicHeartbeatStart(virSnicHeartbeatPtr hb)
     return 0;
 }
 
+
+int
+virSnicHeartbeatStart2(virSnicHeartbeatPtr hb)
+{
+    virObjectLock(hb);
+    if (hb->timer >= 0) {
+        VIR_DEBUG("Heartbeat timer already enabled");
+        virObjectUnlock(hb);
+        return -1;
+    }
+
+    /* Send heartbeat immidiately */
+    hb->timer = virEventAddTimeout(0, virSnicHeartbeatTimer2,
+                                   hb, virObjectFreeCallback);
+    if (hb->timer < 0) {
+        VIR_DEBUG("Add heartbeat timer failed");
+        virObjectUnlock(hb);
+        return -1;
+    }
+    VIR_INFO("Snic agent heartbeat started");
+
+    virObjectRef(hb);
+    virObjectUnlock(hb);
+    return 0;
+}
+
+
 int
 virSnicHeartbeatStop(virSnicHeartbeatPtr hb)
 {
@@ -189,4 +289,10 @@ virSnicHeartbeatStop(virSnicHeartbeatPtr hb)
     virObjectUnref(hb);
     virObjectUnlock(hb);
     return 0;
+}
+
+bool
+virSnicHeartbeatIsDead(virSnicHeartbeatPtr hb)
+{
+    return hb->dead;
 }
