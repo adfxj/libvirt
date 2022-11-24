@@ -12626,7 +12626,7 @@ qemuConnectCompareHypervisorCPU(virConnectPtr conn,
         goto cleanup;
     }
 
-    if (ARCH_IS_X86(arch)) {
+    if (ARCH_IS_X86(arch) || ARCH_IS_LOONGARCH(arch)) {
         ret = virCPUCompareXML(arch, hvCPU, xmlCPU, failIncompatible,
                                validateXML);
     } else if (ARCH_IS_S390(arch) &&

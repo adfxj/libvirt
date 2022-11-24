@@ -431,6 +431,7 @@
       <value>mipsel</value>
       <value>mips64</value>
       <value>mips64el</value>
+      <value>loongarch64</value>
       <value>openrisc</value>
       <value>parisc</value>
       <value>parisc64</value>

@@ -75,6 +75,11 @@ cpumap_data = [
   'x86_vendors.xml',
   'x86_Westmere-IBRS.xml',
   'x86_Westmere.xml',
+  'mips64_vendors.xml',
+  'ls_3a3000.xml',
+  'ls_3a4000.xml',
+  'ls_3a5000.xml',
+  'loongarch_vendors.xml',
 ]
 
 install_data(cpumap_data, install_dir: pkgdatadir / 'cpu_map')

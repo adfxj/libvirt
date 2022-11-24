@@ -1,0 +1,7 @@
+<cpus>
+  <model name='Loongson-3A'>
+    <vendor name='Loongson'/>
+      <prid value='0x146300' mask='0xffff00'/>
+  </model>
+</cpus>
+

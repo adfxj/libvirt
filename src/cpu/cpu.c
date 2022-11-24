@@ -29,6 +29,8 @@
 #include "cpu_ppc64.h"
 #include "cpu_s390.h"
 #include "cpu_arm.h"
+#include "cpu_mips64.h"
+#include "cpu_loongarch.h"
 #include "capabilities.h"
 #include "virstring.h"
 
@@ -42,6 +44,8 @@ static struct cpuArchDriver *drivers[] = {
     &cpuDriverPPC64,
     &cpuDriverS390,
     &cpuDriverArm,
+    &cpuDriverMIPS64,
+    &cpuDriverLoongArch,
 };
 
 

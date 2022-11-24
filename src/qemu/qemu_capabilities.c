@@ -2077,6 +2077,9 @@ bool virQEMUCapsHasPCIMultiBus(virQEMUCapsPtr qemuCaps,
     if (ARCH_IS_X86(def->os.arch))
         return true;
 
+    if (STRPREFIX(def->os.machine,"loongson7a"))
+        return true;
+
     if (def->os.arch == VIR_ARCH_PPC ||
         ARCH_IS_PPC64(def->os.arch)) {
         /*
@@ -2802,6 +2805,7 @@ static const char *preferredMachines[] =
 
     "malta", /* VIR_ARCH_MIPS64 */
     "malta", /* VIR_ARCH_MIPS64EL */
+    "loongson7a", /* VIR_ARCH_LOONGARCH64 */
     "or1k-sim", /* VIR_ARCH_OR32 */
     NULL, /* VIR_ARCH_PARISC (no QEMU impl) */
     NULL, /* VIR_ARCH_PARISC64 (no QEMU impl) */

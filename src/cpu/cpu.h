@@ -28,6 +28,8 @@
 #include "cpu_x86_data.h"
 #include "cpu_ppc64_data.h"
 #include "cpu_arm_data.h"
+#include "cpu_mips64_data.h"
+#include "cpu_loongarch_data.h"
 
 
 typedef struct _virCPUData virCPUData;
@@ -38,6 +40,8 @@ struct _virCPUData {
         virCPUx86Data x86;
         virCPUppc64Data ppc64;
         virCPUarmData arm;
+        virCPUmips64Data mips64;
+        virCPULoongArchData loongarch;
         /* generic driver needs no data */
     } data;
 };

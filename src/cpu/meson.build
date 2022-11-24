@@ -5,6 +5,8 @@ cpu_sources = [
   'cpu_ppc64.c',
   'cpu_s390.c',
   'cpu_x86.c',
+  'cpu_mips64.c',
+  'cpu_loongarch.c',
 ]
 
 cpu_lib = static_library(

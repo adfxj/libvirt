@@ -1274,6 +1274,8 @@ virSysinfoRead(void)
     return virSysinfoReadPPC();
 #elif defined(__arm__) || defined(__aarch64__)
     return virSysinfoReadARM();
+#elif defined(__mips__) || defined(__loongarch__)
+    return virSysinfoReadARM();
 #elif defined(__s390__) || defined(__s390x__)
     return virSysinfoReadS390();
 #elif !defined(WIN32) && \

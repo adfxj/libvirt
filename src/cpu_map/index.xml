@@ -108,4 +108,14 @@
     <include filename='arm_FT-2000plus.xml'/>
     <include filename='arm_Tengyun-S2500.xml'/>
   </arch>
+
+  <arch name='mips64'>
+    <include filename="mips64_vendors.xml"/>
+    <include filename="ls_3a3000.xml"/>
+    <include filename="ls_3a4000.xml"/>
+  </arch>
+  <arch name='loongarch64'>
+    <include filename="loongarch_vendors.xml"/>
+    <include filename="ls_3a5000.xml"/>
+  </arch>
 </cpus>

@@ -44,6 +44,7 @@ typedef enum {
 
     VIR_ARCH_MIPS64,       /* MIPS        64 BE https://en.wikipedia.org/wiki/MIPS_architecture */
     VIR_ARCH_MIPS64EL,     /* MIPS        64 LE https://en.wikipedia.org/wiki/MIPS_architecture */
+    VIR_ARCH_LOONGARCH64,  /* MIPS        64 LE http://en.wikipedia.org/wiki/MIPS_architecture */
     VIR_ARCH_OR32,         /* OpenRisc    32 BE https://en.wikipedia.org/wiki/OpenRISC#QEMU_support */
     VIR_ARCH_PARISC,       /* PA-Risc     32 BE https://en.wikipedia.org/wiki/PA-RISC */
     VIR_ARCH_PARISC64,     /* PA-Risc     64 BE https://en.wikipedia.org/wiki/PA-RISC */
@@ -94,6 +95,11 @@ typedef enum {
 
 #define ARCH_IS_S390(arch) ((arch) == VIR_ARCH_S390 ||\
                             (arch) == VIR_ARCH_S390X)
+
+# define ARCH_IS_MIPS(arch)  ((arch) == VIR_ARCH_MIPS64 ||\
+                             (arch) == VIR_ARCH_MIPS64EL)
+
+# define ARCH_IS_LOONGARCH(arch)  ((arch) == VIR_ARCH_LOONGARCH64)
 
 typedef enum {
     VIR_ARCH_LITTLE_ENDIAN,
