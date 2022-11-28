@@ -137,6 +137,73 @@ virJSONRPCClientFree(virJSONRPCClientPtr client)
 }
 
 
+
+static int
+virJSONRPCClientHanldeHeartbeat(void *opaque,
+                                virJSONValuePtr params G_GNUC_UNUSED)
+{
+    virJSONRPCClientPtr client = opaque;
+    return client->handleHeartbeat(client->heartbeatOpaque);
+}
+
+
+static void
+virJSONRPCClientStateChangedCallback(void *opaque,
+                                     bool isDead)
+{
+    virJSONRPCClientPtr client = opaque;
+
+    return client->stateChanged(client->heartbeatOpaque, isDead);
+}
+
+
+int virJSONRPCClientEnableHeartbeat(virJSONRPCClientPtr client,
+                                    int interval,
+                                    unsigned int countToDeath,
+                                    virJSONRPCClientHandleHeartbeatCB handleHeartbeat,
+                                    virJSONRPCClientStateChangedCB stateChangedCB,
+                                    void *opaque)
+{
+    virSnicHeartbeatPtr hb = NULL;
+
+
+    if (!(hb = virSnicHeartbeatNew2(interval, countToDeath,
+                                    client,
+                                    virJSONRPCClientHanldeHeartbeat,
+                                    virJSONRPCClientStateChangedCallback,
+                                    virObjectFreeCallback))) {
+        virReportError(VIR_ERR_INTERNAL_ERROR, "Register heartbeat failed for client:{%p}", client);
+        return -1;
+    }
+
+    client->heartbeat = hb;
+    client->handleHeartbeat = handleHeartbeat;
+    client->stateChanged = stateChangedCB;
+    client->heartbeatOpaque = opaque;
+
+    /* heartbeat hold a reference to @client
+     */
+    virObjectRef(client);
+
+    if (virSnicHeartbeatStart2(client->heartbeat) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR, "Snic agent {ip:%s, port:%s} heartbeat start failed",
+                client->ip,
+                client->port);
+        goto cleanup;
+    }
+
+    return 0;
+cleanup:
+    virObjectUnref(hb);
+    client->heartbeat = hb;
+    client->handleHeartbeat = NULL;
+    client->stateChanged = NULL;
+    client->heartbeatOpaque = NULL;
+
+    return -1;
+}
+
+
 static char *
 virJSONRPCClientRecv(virNetSocketPtr sock)
 {

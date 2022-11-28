@@ -25,6 +25,11 @@
 #include "virobject.h"
 #include "snic_heartbeat.h"
 
+
+typedef int (*virJSONRPCClientHandleHeartbeatCB)(void *apaque);
+typedef void (*virJSONRPCClientStateSyncCB)(void *apaque);
+typedef void (*virJSONRPCClientStateChangedCB)(void *apaque, bool isDead);
+
 typedef struct _virJSONRPCClient virJSONRPCClient;
 typedef virJSONRPCClient *virJSONRPCClientPtr;
 struct _virJSONRPCClient{
@@ -33,6 +38,12 @@ struct _virJSONRPCClient{
     char *ip;
     char *port;
     virSnicHeartbeatPtr heartbeat;
+
+    virJSONRPCClientHandleHeartbeatCB handleHeartbeat;
+    void *heartbeatOpaque;
+
+    virJSONRPCClientStateChangedCB stateChanged;
+
 };
 
 
@@ -61,6 +72,13 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC(virJSONRPCResponse,
 
 virJSONRPCClientPtr virJSONRPCClientNew(const char *ip, uint16_t port);
 void virJSONRPCClientFree(virJSONRPCClientPtr client);
+int virJSONRPCClientEnableHeartbeat(virJSONRPCClientPtr client,
+                                    int interval,
+                                    unsigned int countToDeath,
+                                    virJSONRPCClientHandleHeartbeatCB handleHeartbeat,
+                                    virJSONRPCClientStateChangedCB stateChangedCB,
+                                    void *opaque);
+
 int virJSONRPCClientCallMethod(virJSONRPCClientPtr client,
                                const char *method,
                                virJSONValuePtr jparam,
