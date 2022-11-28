@@ -34,9 +34,6 @@ VIR_LOG_INIT("snic.snic_vdpa");
 
 static virJSONRPCClientPtr rpcClient;
 static virObjectEventStatePtr evState;
-static bool connected;
-static uint32_t hbInterval;
-static uint32_t hbCountToDeath;
 static char rpcServerUUID[1024];
 
 static int
@@ -78,55 +75,23 @@ SnicVdpaCheckError(const char *method, virJSONRPCResponsePtr resp)
 }
 
 static int
-SnicVdpaHeartbeatStart(void)
+SnicVdpaHandleHeartbeat(void *opaque G_GNUC_UNUSED)
 {
-    int ret = -1;
-
-    ret = virSnicHeartbeatStart(rpcClient->heartbeat);
-    if (ret < 0) {
-        virReportError(VIR_ERR_INTERNAL_ERROR, "Snic vdpa {ip:%s, port:%s} heartbeat start failed",
-                       rpcClient->ip,
-                       rpcClient->port);
-    }
-    return ret;
-}
-
-static int
-SnicVdpaHeartbeatStop(virSnicHeartbeatPtr hb)
-{
-    if (!hb) {
-        return 0;
-    }
-
-    virSnicHeartbeatStop(hb);
-
-    virObjectLock(hb);
-    if (connected) {
-        virObjectEventPtr event = SnicVdpaEventNew(VIR_SNIC_VDPA_TYPE_DISCONNECTED,
-                                                   rpcClient->ip,
-                                                   rpcClient->port);
-        if (event) {
-            // virObjectEventStateQueue(evState, event);
-            connected = false;
-            VIR_INFO("Snic vdpa {ip:%s, port:%s} disconnected event", rpcClient->ip, rpcClient->port);
-        } else {
-            virReportError(VIR_ERR_INTERNAL_ERROR,
-                           "Failed to create snic vdpa event");
-        }
-    }
-    virObjectUnlock(hb);
-    return 0;
-}
-
-static int
-SnicVdpaHeartbeatSendCb(void *client, virJSONValuePtr params)
-{
-    virJSONRPCClientPtr jsonClient = (virJSONRPCClientPtr)client;
-    virSnicHeartbeatPtr hb = jsonClient->heartbeat;
     g_autoptr(virJSONRPCResponse) resp = NULL;
     const char *uuid = NULL;
+    virJSONValuePtr params = NULL;
 
-    VIR_DEBUG("Send heartbeat request to snic vdpa {ip:%s, port:%s}", jsonClient->ip, jsonClient->port);
+    VIR_DEBUG("Send heartbeat request to snic vdpa {ip:%s, port:%s}",
+              rpcClient->ip, rpcClient->port);
+
+    if (virJSONValueObjectCreate(&params,
+                                 "s:action", METHOD_SNIC_VDPA_HEARTBEAT,
+                                 NULL) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "Failed to create parameters for method '%s'",
+                       METHOD_SNIC_VDPA_HEARTBEAT);
+        return -1;
+    }
 
     if (SnicVdpaRequest(METHOD_SNIC_VDPA_HEARTBEAT, params, &resp) < 0) {
         return -1;
@@ -139,74 +104,76 @@ SnicVdpaHeartbeatSendCb(void *client, virJSONValuePtr params)
     uuid = virJSONValueObjectGetString(resp->u.result, "uuid");
     if ((uuid != NULL) && (strcmp(rpcServerUUID, uuid) != 0)) {
         VIR_INFO("Snic vdpa service restarted, uuid:{%s}, start to sync SNIC VF data", uuid);
-        // todo sync
         strcpy(rpcServerUUID, uuid);
+        virJSONRPCClientSyncStateAsync(rpcClient);
     }
 
-    virObjectLock(hb);
-    hb->countToDeath = hb->count;
-    if (!connected) {
-        virObjectEventPtr event = SnicVdpaEventNew(VIR_SNIC_VDPA_TYPE_CONNECTED,
-                                                    jsonClient->ip,
-                                                    jsonClient->port);
-        if (event) {
-            // virObjectEventStateQueue(evState, event);
-            connected = true;
-            VIR_INFO("Snic vdpa {ip:%s, port:%s} connected event", jsonClient->ip, jsonClient->port);
-        } else {
-            virReportError(VIR_ERR_INTERNAL_ERROR,
-                           "Failed to create snic vdpa event");
-        }
-    }
-    virObjectUnlock(hb);
     return 0;
 }
+
 
 static void
-SnicVdpaHeartbeatDeadCb(void *client)
+SnicVdpaStateChanged(void *apaque G_GNUC_UNUSED,
+                     bool isDead)
 {
-    SnicVdpaHeartbeatStop(((virJSONRPCClientPtr)client)->heartbeat);
-    return;
+    virObjectEventPtr event;
+
+    event = SnicVdpaEventNew(isDead ? VIR_SNIC_VDPA_TYPE_DISCONNECTED: VIR_SNIC_VDPA_TYPE_CONNECTED,
+                             rpcClient->ip,
+                             rpcClient->port);
+    if (event) {
+        // virObjectEventStateQueue(evState, event);
+        VIR_INFO("Snic vdpa {ip:%s, port:%s} %s event",
+                 rpcClient->ip, rpcClient->port,
+                 isDead ? "disconnected": "connected");
+    } else {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "Failed to create snic vdpa event");
+    }
 }
 
+/*
+ * Return 0 if sync successfully, otherwise -1
+ */
 static int
-SnicVdpaHeartbeatRegister(void)
+SnicVdpaSyncState(void *apaque G_GNUC_UNUSED)
 {
-    virSnicHeartbeatPtr hb = NULL;
-
-    if (!(hb = virSnicHeartbeatNew(hbInterval, hbCountToDeath, rpcClient,
-                                   METHOD_SNIC_VDPA_HEARTBEAT,
-                                   SnicVdpaHeartbeatSendCb,
-                                   SnicVdpaHeartbeatDeadCb,
-                                   virObjectFreeCallback))) {
-        virReportError(VIR_ERR_INTERNAL_ERROR, "Register heartbeat failed for client:{%p}", rpcClient);
-        return -1;
-    }
-    virObjectRef(rpcClient);
-    rpcClient->heartbeat = hb;
+    /*
+     * TODO 1. get all active snicdevobj from snicdevobjlist
+     *      2. construct rpc api and send to vdpa service
+     */
     return 0;
 }
+
 
 void
 SnicVdpaInit(const char *ip, uint16_t port, uint32_t interval, uint32_t countToDeath, virObjectEventStatePtr eventState)
 {
+    int ret;
+
     if (rpcClient) {
         SnicVdpaDeinit();
     }
     rpcClient = virJSONRPCClientNew(ip, port);
+    virJSONRPCClientEnableAutoSyncState(rpcClient, SnicVdpaSyncState, NULL);
+    ret = virJSONRPCClientEnableHeartbeat(rpcClient,
+                                          interval,
+                                          countToDeath,
+                                          SnicVdpaHandleHeartbeat,
+                                          SnicVdpaStateChanged,
+                                          NULL);
+    if (ret < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR, "Failed to enable heartbeat for rpc client");
+        return;
+    }
 
     evState = eventState;
-    hbInterval = interval;
-    hbCountToDeath = countToDeath;
-    SnicVdpaHeartbeatRegister();
-    SnicVdpaHeartbeatStart();
 }
 
 
 void
 SnicVdpaDeinit(void)
 {
-    SnicVdpaHeartbeatStop(rpcClient->heartbeat);
     virJSONRPCClientFree(rpcClient);
 }
 
