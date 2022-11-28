@@ -27,8 +27,19 @@
 
 
 typedef int (*virJSONRPCClientHandleHeartbeatCB)(void *apaque);
-typedef void (*virJSONRPCClientStateSyncCB)(void *apaque);
+typedef int (*virJSONRPCClientSyncStateCB)(void *apaque);
 typedef void (*virJSONRPCClientStateChangedCB)(void *apaque, bool isDead);
+
+
+typedef enum {
+    VIR_JSONRPC_CLIENT_STATE_NONE,
+    VIR_JSONRPC_CLIENT_STATE_INIT,
+    VIR_JSONRPC_CLIENT_STATE_HEARTBEAT_DEAD,
+    VIR_JSONRPC_CLIENT_STATE_HEARTBEAT_ALIVE,
+    VIR_JSONRPC_CLIENT_STATE_SYNCING,
+    VIR_JSONRPC_CLIENT_STATE_OK,
+} virJSONRPCClientState;
+
 
 typedef struct _virJSONRPCClient virJSONRPCClient;
 typedef virJSONRPCClient *virJSONRPCClientPtr;
@@ -38,12 +49,16 @@ struct _virJSONRPCClient{
     char *ip;
     char *port;
     virSnicHeartbeatPtr heartbeat;
+    virJSONRPCClientState state;
 
     virJSONRPCClientHandleHeartbeatCB handleHeartbeat;
     void *heartbeatOpaque;
 
     virJSONRPCClientStateChangedCB stateChanged;
 
+    virJSONRPCClientSyncStateCB syncState;
+    void *syncStateOpaque;
+    bool autoSync;
 };
 
 
@@ -72,6 +87,10 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC(virJSONRPCResponse,
 
 virJSONRPCClientPtr virJSONRPCClientNew(const char *ip, uint16_t port);
 void virJSONRPCClientFree(virJSONRPCClientPtr client);
+void virJSONRPCClientEnableAutoSyncState(virJSONRPCClientPtr client,
+                                         virJSONRPCClientSyncStateCB syncState,
+                                         void *opaque);
+int virJSONRPCClientSyncStateAsync(virJSONRPCClientPtr client);
 int virJSONRPCClientEnableHeartbeat(virJSONRPCClientPtr client,
                                     int interval,
                                     unsigned int countToDeath,
