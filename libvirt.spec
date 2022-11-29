@@ -214,8 +214,8 @@
 
 Summary: Library providing a simple virtualization API
 Name: libvirt
-Version: 6.9.1.4
-Release: 1
+Version: 6.9.1.5
+Release: 1.1
 License: LGPLv2+
 URL: https://libvirt.org/
 
@@ -1947,6 +1947,9 @@ exit 0
 
 
 %changelog
+* Tue Nov 29 2022 wangxiandong <wangxiandong@chinatelecom.cn>
+- add loongarch support
+
 * Tue Nov 15 2022 Wang Tao <wangt121@chinatelecom.cn>
 - add Qemu live update features
 - fix cpu-qos bug for "systemctl daemon-reload"

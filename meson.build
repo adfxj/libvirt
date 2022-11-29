@@ -1,6 +1,6 @@
 project(
   'libvirt', 'c',
-  version: '6.9.1.4',
+  version: '6.9.1.5',
   license: 'LGPLv2+',
   meson_version: '>= 0.54.0',
   default_options: [
