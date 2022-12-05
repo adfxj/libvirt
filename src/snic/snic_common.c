@@ -61,7 +61,6 @@ virSNICDiskDefFree(virSNICDiskDefPtr def)
 
     VIR_FREE(def->pool_name);
     VIR_FREE(def->rbd_name);
-    VIR_FREE(def->driver_volume_type);
 
     for (i = 0; i < def->num_enabled_features; i++) {
         VIR_FREE(def->enabled_features[i]);
@@ -197,14 +196,13 @@ virSNICCreateSNICDiskDef(virDomainDiskDefPtr disk)
     snicblk = g_new0(virSNICDiskDef, 1);
     virUUIDFormat(snic->attachmentid, snicblk->attachmentid);
 
-    /*
-     * FIXME: Fill the other fields
-     */
+    snicblk->pool_name = g_strdup(snic->pool);
+    snicblk->rbd_name = g_strdup(snic->volume);
+    virUUIDFormat(disk->src->auth->seclookupdef.u.uuid, snicblk->secret_uuid);
 
     snicblk->queue_num = disk->queues;
     snicblk->queue_size = disk->queue_size;
 
     virPCIDeviceAddressCopy(&(snicblk->vf_addr), snic->vf_addr);
-
     return snicblk;
 }
