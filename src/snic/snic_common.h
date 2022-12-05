@@ -65,6 +65,8 @@ struct _virSNICNetDef {
 
     size_t num_disabled_features;
     char *disabled_features[64];
+
+    char *unix_path;
 };
 
 
@@ -85,6 +87,8 @@ struct _virSNICDiskDef {
 
     size_t num_disabled_features;
     char *disabled_features[64];
+
+    char *unix_path;
 };
 
 

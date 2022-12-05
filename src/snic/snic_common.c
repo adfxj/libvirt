@@ -39,6 +39,7 @@ virSNICNetDefFree(virSNICNetDefPtr def)
     }
 
     VIR_FREE(def->port_name);
+    VIR_FREE(def->unix_path);
 
     for (i = 0; i < def->num_enabled_features; i++) {
         VIR_FREE(def->enabled_features[i]);
@@ -61,6 +62,7 @@ virSNICDiskDefFree(virSNICDiskDefPtr def)
 
     VIR_FREE(def->pool_name);
     VIR_FREE(def->rbd_name);
+    VIR_FREE(def->unix_path);
 
     for (i = 0; i < def->num_enabled_features; i++) {
         VIR_FREE(def->enabled_features[i]);
@@ -184,6 +186,8 @@ virSNICCreateSNICNetDef(virDomainNetDefPtr net)
     virSNICSetNetFeature(snicnet, "guest_tso6", net->driver.virtio.guest.tso6);
     virSNICSetNetFeature(snicnet, "guest_ecn", net->driver.virtio.guest.ecn);
     virSNICSetNetFeature(snicnet, "guest_ufo", net->driver.virtio.guest.ufo);
+
+    snicnet->unix_path = g_strdup(net->data.snic.vhu->data.nix.path);
     return snicnet;
 }
 
@@ -204,5 +208,8 @@ virSNICCreateSNICDiskDef(virDomainDiskDefPtr disk)
     snicblk->queue_size = disk->queue_size;
 
     virPCIDeviceAddressCopy(&(snicblk->vf_addr), snic->vf_addr);
+
+    snicblk->unix_path = g_strdup(disk->src->vhostuser->data.nix.path);
+
     return snicblk;
 }
