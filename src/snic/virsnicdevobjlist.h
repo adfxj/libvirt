@@ -71,3 +71,10 @@ virSnicDevObjListRemove(virSnicDevObjListPtr nets,
 
 virSNICDevStatsListPtr
 virSnicDevObjListGetDevStats(virSnicDevObjListPtr list);
+
+typedef int (*virSnicDevObjListIterator)(virSnicDevObjPtr snicdev,
+                                         void *opaque);
+
+int virSnicDevObjListForEach(virSnicDevObjListPtr list,
+                             virSnicDevObjListIterator callback,
+                             void *opaque);

@@ -353,3 +353,38 @@ virSnicDevObjListGetDevStats(virSnicDevObjListPtr list)
 
     return statslist;
 }
+
+
+struct virSnicDevObjListIterData {
+    virSnicDevObjListIterator callback;
+    void *opaque;
+    int ret;
+};
+
+
+static int
+virSnicDevObjListHelper(void *payload,
+                        const char *name G_GNUC_UNUSED,
+                        void *opaque)
+{
+    struct virSnicDevObjListIterData *data = opaque;
+
+    if (data->callback(payload, data->opaque) < 0)
+        data->ret = -1;
+    return 0;
+}
+
+
+int virSnicDevObjListForEach(virSnicDevObjListPtr list,
+                             virSnicDevObjListIterator callback,
+                             void *opaque)
+{
+    struct virSnicDevObjListIterData data = {
+        callback, opaque, 0,
+    };
+
+    virObjectRWLockWrite(list);
+    virHashForEach(list->objs, virSnicDevObjListHelper, &data);
+    virObjectRWUnlock(list);
+    return data.ret;
+}
