@@ -608,6 +608,8 @@ virSnicBF2AllocDiskVF(const virDomainDef *def, virDomainDiskDefPtr disk)
     } else {
         snic->vf_addr = virSnicBF2GetAvailVF(SNIC_DEVICE_TYPE_BLK);
         if (!snic->vf_addr) {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           _("No available snic blk vf found"));
             goto cleanup;
         }
         alloc = true;
