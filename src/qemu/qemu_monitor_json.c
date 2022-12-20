@@ -3614,9 +3614,10 @@ qemuMonitorJSONGetMigrationStatsReply(virJSONValuePtr reply,
     case QEMU_MONITOR_MIGRATION_STATUS_DEVICE:
         ram = virJSONValueObjectGetObject(ret, "ram");
         if (!ram) {
-            virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
-                           _("migration was active, but no RAM info was set"));
-            return -1;
+            /* ingore this error to let uplayer(eg. openstack) continue migration */
+            /* see https://lists.gnu.org/archive/html/qemu-devel/2022-04/msg01395.html to see how this error occurrs */
+            VIR_WARN("migration was active, but no RAM info was set");
+            break;
         }
 
         if (virJSONValueObjectGetNumberUlong(ram, "transferred",
