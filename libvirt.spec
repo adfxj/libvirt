@@ -213,7 +213,7 @@
 
 Summary: Library providing a simple virtualization API
 Name: libvirt
-Version: 6.9.1.5
+Version: 6.9.1.6
 Release: 1.1
 License: LGPLv2+
 URL: https://libvirt.org/
@@ -1946,6 +1946,9 @@ exit 0
 
 
 %changelog
+* Tue Dec 20 2022 <dengpc12@chinatelecom.cn>
+- fix: ingore error no RAM info was set
+
 * Tue Nov 29 2022 wangxiandong <wangxiandong@chinatelecom.cn>
 - add loongarch support
 
