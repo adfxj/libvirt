@@ -35,6 +35,7 @@ VIR_LOG_INIT("snic.snic_agent");
 static virJSONRPCClientPtr rpcClient;
 static virObjectEventStatePtr evState;
 static char rpcServerUUID[1024];
+static virSnicDevObjListPtr bf2_snic_devs;
 
 static virJSONValuePtr
 SnicAgentCreateInterfaceParams(virSNICNetDefPtr config);
@@ -137,6 +138,39 @@ SnicAgentStateChanged(void *apaque G_GNUC_UNUSED, bool isDead)
     }
 }
 
+typedef struct SnicAgentSyncStateParams {
+    virJSONValuePtr interfaces;
+    virJSONValuePtr volumes;
+} SnicAgentSyncStateParams;
+
+static int
+SnicAgentIterateSnicDevs(virSnicDevObjPtr snicdev,
+                         void *apaque)
+{
+    SnicAgentSyncStateParams *syncParams = apaque;
+    g_autoptr(virJSONValue) interface = NULL;
+    g_autoptr(virJSONValue) volume = NULL;
+
+    if (snicdev->dev_type == SNIC_DEVICE_TYPE_NET) {
+        interface = SnicAgentCreateInterfaceParams(snicdev->u.def);
+        if (virJSONValueArrayAppend(syncParams->interfaces, interface) < 0) {
+            VIR_WARN("Failed to create snic interface parameters for port name '%s'",
+                     snicdev->u.def->port_name);
+            return -1;
+        }
+        interface = NULL;
+    } else {
+        volume = SnicAgentCreateVolumeParams(snicdev->u.diskdef);
+        if (virJSONValueArrayAppend(syncParams->volumes, volume) < 0) {
+            VIR_WARN("Failed to create volume parameters attachment id'%s'",
+                    snicdev->u.diskdef->attachmentid);
+            return -1;
+        }
+        volume = NULL;
+    }
+    return 0;
+}
+
 
 /*
  * Return 0 if sync successfully, otherwise -1
@@ -144,12 +178,55 @@ SnicAgentStateChanged(void *apaque G_GNUC_UNUSED, bool isDead)
 static int
 SnicAgentSyncState(void *apaque G_GNUC_UNUSED)
 {
-    /*
-     * TODO 1. get all active snicdevobj from snicdevobjlist
-     *      2. construct rpc api and send to snic agent service
-     */
+    const char *method = "SyncSmartNICVirt";
+    SnicAgentSyncStateParams syncParams = { 0 };
+    virJSONValuePtr params = NULL;
+    g_autoptr(virJSONRPCResponse) resp = NULL;
 
+    if (!bf2_snic_devs) {
+        return 0;
+    }
+    VIR_WARN("Start synchronizing state with snic-agent");
+    syncParams.interfaces = virJSONValueNewArray();
+    syncParams.volumes = virJSONValueNewArray();
+    virSnicDevObjListForEach(bf2_snic_devs,
+                             SnicAgentIterateSnicDevs,
+                             &syncParams);
+
+    if (!virJSONValueArraySize(syncParams.interfaces) &&
+        !virJSONValueArraySize(syncParams.volumes)) {
+        virJSONValueFree(syncParams.interfaces);
+        virJSONValueFree(syncParams.volumes);
+        return 0;
+    }
+    if (virJSONValueObjectCreate(&params,
+                                 "s:action", method,
+                                 "a:interfaces", &syncParams.interfaces,
+                                 "a:volumes", &syncParams.volumes,
+                                 NULL) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "Failed to create parameters for json-rpc method '%s'",
+                       method);
+        goto fail;
+    }
+    if (SnicAgentRequest(method, params, &resp) < 0) {
+        goto fail;
+    }
+
+    if (SnicAgentCheckError(method, resp) < 0) {
+        goto fail;
+    }
+    /**
+     * FIXME: Parse sync_state:
+     */
+    VIR_WARN("Sync state with snic-agent successfully");
     return 0;
+fail:
+    virReportError(VIR_ERR_INTERNAL_ERROR,
+                  "Failed to sync state with snic-agent");
+    virJSONValueFree(syncParams.interfaces);
+    virJSONValueFree(syncParams.volumes);
+    return -1;
 }
 
 void
@@ -182,6 +259,13 @@ void
 SnicAgentDeinit(void)
 {
     virJSONRPCClientFree(rpcClient);
+}
+
+
+void
+SnicAgentSetSnicDevList(virSnicDevObjListPtr snic_devs)
+{
+    bf2_snic_devs = snic_devs;
 }
 
 

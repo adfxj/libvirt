@@ -48,6 +48,8 @@ struct SnicBF2State {
     virSnicDevObjListPtr snic_devs;
 } bf2State;
 
+virSnicDevObjListPtr bf2_snic_devs;
+
 
 static int
 virSnicBF2Probe(struct snicDriver *drv)
@@ -192,6 +194,8 @@ virSnicBF2Initialize(virQEMUDriverPtr qemu_driver)
     SnicAgentInit(rpcServer->ip, (uint16_t)rpcServer->port,
                   rpcServer->interval, rpcServer->countToDeath,
                   qemu_driver->domainEventState);
+    SnicAgentSetSnicDevList(bf2State.snic_devs);
+
     SnicVdpaInit(VDPA_RPC_ADDR, VDPA_RPC_PORT,
                  rpcServer->interval, rpcServer->countToDeath,
                  qemu_driver->domainEventState);

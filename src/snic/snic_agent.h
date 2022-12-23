@@ -24,6 +24,7 @@
 #include "snic_common.h"
 #include "object_event.h"
 #include "object_event_private.h"
+#include "virsnicdevobjlist.h"
 
 
 void
@@ -35,6 +36,9 @@ SnicAgentInit(const char *ip,
 
 void
 SnicAgentDeinit(void);
+
+void
+SnicAgentSetSnicDevList(virSnicDevObjListPtr snic_devs);
 
 int
 SnicAgentAttachUserNetwork(virSNICNetDefPtr config);
