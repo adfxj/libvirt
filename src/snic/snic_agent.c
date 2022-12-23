@@ -38,7 +38,8 @@ static char rpcServerUUID[1024];
 
 static virJSONValuePtr
 SnicAgentCreateInterfaceParams(virSNICNetDefPtr config);
-
+static virJSONValuePtr
+SnicAgentCreateVolumeParams(virSNICDiskDefPtr config);
 
 static int
 SnicAgentRequest(const char *method,
@@ -327,15 +328,13 @@ SnicAgentCreateVolumeJSON(virSNICDiskDefPtr config)
 }
 
 
-int
-SnicAgentAttachVolume(virSNICDiskDefPtr config)
+virJSONValuePtr
+SnicAgentCreateVolumeParams(virSNICDiskDefPtr config)
 {
-    const char *method = "AttachSmartNICVolumeVirt";
     g_autoptr(virJSONValue) feature = NULL;
     g_autoptr(virJSONValue) volume = NULL;
     g_autoptr(virJSONValue) blkdev = NULL;
     virJSONValuePtr params = NULL;
-    g_autoptr(virJSONRPCResponse) resp = NULL;
     g_autofree char *bdf_str = NULL;
     size_t i = 0;
 
@@ -344,18 +343,14 @@ SnicAgentAttachVolume(virSNICDiskDefPtr config)
         if (virJSONValueObjectAppendString(feature,
                                            config->enabled_features[i],
                                            "on") < 0) {
-            virReportError(VIR_ERR_INTERNAL_ERROR,
-                           "Failed to add enabled features to feature list");
-            return -1;
+            return NULL;
         }
     }
     for (i = 0; i < config->num_disabled_features; i++) {
         if (virJSONValueObjectAppendString(feature,
                                            config->disabled_features[i],
                                            "off") < 0) {
-            virReportError(VIR_ERR_INTERNAL_ERROR,
-                           "Failed to add disabled features to feature list");
-            return -1;
+            return NULL;
         }
     }
 
@@ -364,36 +359,45 @@ SnicAgentAttachVolume(virSNICDiskDefPtr config)
                                  "p:queue_size", config->queue_size,
                                  "a:features", &feature,
                                  NULL) < 0) {
-        virReportError(VIR_ERR_INTERNAL_ERROR,
-                       "Failed to create blkdev parameters for json-rpc method '%s'",
-                       method);
-        return -1;
+        return NULL;
     }
     feature = NULL;
 
     volume = SnicAgentCreateVolumeJSON(config);
     if (!volume) {
+        return NULL;
+    }
+
+    bdf_str = virPCIDeviceAddressAsString(&(config->vf_addr));
+    if (virJSONValueObjectCreate(&params,
+                                 "a:volume", &volume,
+                                 "a:blkdev", &blkdev,
+                                 "s:vf_bdf", bdf_str,
+                                 NULL) < 0) {
+        return NULL;
+    }
+    blkdev = NULL;
+    volume = NULL;
+
+    return params;
+}
+
+
+int
+SnicAgentAttachVolume(virSNICDiskDefPtr config)
+{
+    const char *method = "AttachSmartNICVolumeVirt";
+    virJSONValuePtr params = NULL;
+    g_autoptr(virJSONRPCResponse) resp = NULL;
+
+    params = SnicAgentCreateVolumeParams(config);
+    if (!params) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        "Failed to create volume parameters for json-rpc method '%s'",
                        method);
         return -1;
     }
-
-    bdf_str = virPCIDeviceAddressAsString(&(config->vf_addr));
-    if (virJSONValueObjectCreate(&params,
-                                 "s:action", method,
-                                 "a:volume", &volume,
-                                 "a:blkdev", &blkdev,
-                                 "s:vf_bdf", bdf_str,
-                                 NULL) < 0) {
-        virReportError(VIR_ERR_INTERNAL_ERROR,
-                       "Failed to create parameters for json-rpc method '%s'",
-                       method);
-        return -1;
-    }
-    blkdev = NULL;
-    volume = NULL;
-
+    virJSONValueObjectAppendString(params, "action", method);
     if (SnicAgentRequest(method, params, &resp) < 0) {
         return -1;
     }
