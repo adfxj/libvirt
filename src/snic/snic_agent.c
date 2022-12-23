@@ -143,6 +143,7 @@ SnicAgentSyncState(void *apaque G_GNUC_UNUSED)
      * TODO 1. get all active snicdevobj from snicdevobjlist
      *      2. construct rpc api and send to snic agent service
      */
+
     return 0;
 }
 
@@ -251,9 +252,7 @@ SnicAgentAttachUserNetwork(virSNICNetDefPtr config)
 }
 
 int
-SnicAgentDetachUserNetwork(const char *port_uuid,
-                           const char *port_name,
-                           const char *mac)
+SnicAgentDetachUserNetwork(virSNICNetDefPtr config)
 {
     const char *method = "DetachSmartNICUserNetworkVirt";
     virJSONValuePtr params = NULL;
@@ -261,9 +260,9 @@ SnicAgentDetachUserNetwork(const char *port_uuid,
     g_autoptr(virJSONRPCResponse) resp = NULL;
 
     if (virJSONValueObjectCreate(&interface,
-                                 "s:port_uuid", port_uuid,
-                                 "s:port_name", port_name,
-                                 "s:mac", mac,
+                                 "s:port_uuid", config->port_uuid,
+                                 "s:port_name", config->port_name,
+                                 "s:mac", config->macaddr,
                                  NULL) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        "Failed to create interface parameters for json-rpc method '%s'",

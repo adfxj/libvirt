@@ -710,20 +710,20 @@ static int
 virSnicBF2DetachUserNetwork(virDomainDefPtr def G_GNUC_UNUSED,
                             virDomainNetDefPtr net)
 {
+    virSnicDevObjPtr sdevObj = NULL;
     char port_uuid[VIR_UUID_STRING_BUFLEN];
-    char macaddr[VIR_MAC_STRING_BUFLEN];
+    int ret;
 
     virUUIDFormat(net->data.snic.uuid, port_uuid);
-    virMacAddrFormat(&net->mac, macaddr);
-    /*
-     * FIXME: fix port_name
-     */
-    if (SnicAgentDetachUserNetwork(port_uuid, port_uuid, macaddr) < 0) {
-        VIR_ERROR(_("Failed to detach snic interface %s"), port_uuid);
-        return -1;
+    sdevObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, port_uuid);
+    if (!sdevObj) {
+        VIR_WARN(_("No snicdevobj exist for disk %s"), port_uuid);
+        return 0;
     }
 
-    return 0;
+    ret = SnicAgentDetachUserNetwork(sdevObj->u.def);
+    virSnicDevObjEndAPI(&sdevObj);
+    return ret;
 }
 
 
