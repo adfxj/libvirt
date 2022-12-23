@@ -36,6 +36,10 @@ static virJSONRPCClientPtr rpcClient;
 static virObjectEventStatePtr evState;
 static char rpcServerUUID[1024];
 
+static virJSONValuePtr
+SnicAgentCreateInterfaceParams(virSNICNetDefPtr config);
+
+
 static int
 SnicAgentRequest(const char *method,
                  virJSONValuePtr params,
@@ -179,14 +183,12 @@ SnicAgentDeinit(void)
     virJSONRPCClientFree(rpcClient);
 }
 
-int
-SnicAgentAttachUserNetwork(virSNICNetDefPtr config)
+
+virJSONValuePtr
+SnicAgentCreateInterfaceParams(virSNICNetDefPtr config)
 {
-    const char *method = "AttachSmartNICUserNetworkVirt";
+    virJSONValuePtr interface = NULL;
     g_autoptr(virJSONValue) feature = NULL;
-    g_autoptr(virJSONValue) interface = NULL;
-    virJSONValuePtr params = NULL;
-    g_autoptr(virJSONRPCResponse) resp = NULL;
     g_autofree char *bdf_str = NULL;
     size_t i = 0;
 
@@ -195,18 +197,14 @@ SnicAgentAttachUserNetwork(virSNICNetDefPtr config)
         if (virJSONValueObjectAppendString(feature,
                                            config->enabled_features[i],
                                            "on") < 0) {
-            virReportError(VIR_ERR_INTERNAL_ERROR,
-                           "Failed to add enabled features to feature list");
-            return -1;
+            return NULL;
         }
     }
     for (i = 0; i < config->num_disabled_features; i++) {
         if (virJSONValueObjectAppendString(feature,
                                            config->disabled_features[i],
                                            "off") < 0) {
-            virReportError(VIR_ERR_INTERNAL_ERROR,
-                           "Failed to add disabled features to feature list");
-            return -1;
+            return NULL;
         }
     }
 
@@ -222,13 +220,28 @@ SnicAgentAttachUserNetwork(virSNICNetDefPtr config)
                                  "s:vf_bdf", bdf_str,
                                  "a:features", &feature,
                                  NULL) < 0) {
-        virReportError(VIR_ERR_INTERNAL_ERROR,
-                       "Failed to create interface parameters for json-rpc method '%s'",
-                       method);
-        return -1;
+        return NULL;
     }
     feature = NULL;
+    return interface;
+}
 
+
+int
+SnicAgentAttachUserNetwork(virSNICNetDefPtr config)
+{
+    const char *method = "AttachSmartNICUserNetworkVirt";
+    g_autoptr(virJSONValue) interface = NULL;
+    virJSONValuePtr params = NULL;
+    g_autoptr(virJSONRPCResponse) resp = NULL;
+
+    interface = SnicAgentCreateInterfaceParams(config);
+    if (!interface) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "Failed to create snic interface parameters for port name '%s'",
+                       config->port_name);
+        return -1;
+    }
     if (virJSONValueObjectCreate(&params,
                                  "s:action", method,
                                  "a:interface", &interface,
