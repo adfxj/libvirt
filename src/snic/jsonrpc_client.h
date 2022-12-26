@@ -59,6 +59,8 @@ struct _virJSONRPCClient{
     virJSONRPCClientSyncStateCB syncState;
     void *syncStateOpaque;
     bool autoSync;
+    char rpcServerUUID[1024];
+    char rpcSyncUUID[1024];
 };
 
 
@@ -90,7 +92,7 @@ void virJSONRPCClientFree(virJSONRPCClientPtr client);
 void virJSONRPCClientEnableAutoSyncState(virJSONRPCClientPtr client,
                                          virJSONRPCClientSyncStateCB syncState,
                                          void *opaque);
-int virJSONRPCClientSyncStateAsync(virJSONRPCClientPtr client);
+int virJSONRPCClientSyncStateAsync(virJSONRPCClientPtr client, const char *uuid);
 int virJSONRPCClientEnableHeartbeat(virJSONRPCClientPtr client,
                                     int interval,
                                     unsigned int countToDeath,

@@ -102,6 +102,7 @@ virSnicHeartbeatPtr virSnicHeartbeatNew2(int interval,
     hb->count = count;
     hb->countToDeath = count;
     hb->timer = -1;
+    hb->dead = true;
     hb->client = opaque;
     hb->sendCB = sendCB;
     hb->stateChangedCB = stateChangedCB;

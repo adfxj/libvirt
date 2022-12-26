@@ -24,6 +24,7 @@
 #include "snic_common.h"
 #include "object_event.h"
 #include "object_event_private.h"
+#include "virsnicdevobjlist.h"
 
 
 void
@@ -31,7 +32,8 @@ SnicVdpaInit(const char *ip,
              uint16_t port,
              uint32_t interval,
              uint32_t countToDeath,
-             virObjectEventStatePtr eventState);
+             virObjectEventStatePtr eventState,
+             virSnicDevObjListPtr devs);
 
 void
 SnicVdpaDeinit(void);

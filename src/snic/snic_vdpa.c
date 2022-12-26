@@ -34,7 +34,7 @@ VIR_LOG_INIT("snic.snic_vdpa");
 
 static virJSONRPCClientPtr rpcClient;
 static virObjectEventStatePtr evState;
-static char rpcServerUUID[1024];
+static void *snic_devs;
 
 static int
 SnicVdpaRequest(const char *method,
@@ -101,11 +101,21 @@ SnicVdpaHandleHeartbeat(void *opaque G_GNUC_UNUSED)
         return -1;
     }
 
-    uuid = virJSONValueObjectGetString(resp->u.result, "uuid");
-    if ((uuid != NULL) && (strcmp(rpcServerUUID, uuid) != 0)) {
-        VIR_INFO("Snic vdpa service restarted, uuid:{%s}, start to sync SNIC VF data", uuid);
-        strcpy(rpcServerUUID, uuid);
-        virJSONRPCClientSyncStateAsync(rpcClient);
+    uuid = virJSONValueObjectGetString(resp->u.result, "Success");
+    if (uuid == NULL) {
+        VIR_ERROR("Snic vdpa heartbeat no uuid");
+        return -1;
+    }
+
+    VIR_DEBUG("vdpa server uuid %s", uuid);
+    if (!rpcClient->rpcServerUUID[0]) {
+        strncpy(rpcClient->rpcServerUUID, uuid, sizeof(rpcClient->rpcServerUUID));
+        return 0;
+    }
+    if (strcmp(rpcClient->rpcServerUUID, uuid) != 0) {
+        VIR_WARN("Snic vdpa service restarted, uuid {%s} -> {%s}",
+                 rpcClient->rpcServerUUID, uuid);
+        virJSONRPCClientSyncStateAsync(rpcClient, uuid);
     }
 
     return 0;
@@ -123,7 +133,7 @@ SnicVdpaStateChanged(void *apaque G_GNUC_UNUSED,
                              rpcClient->port);
     if (event) {
         // virObjectEventStateQueue(evState, event);
-        VIR_INFO("Snic vdpa {ip:%s, port:%s} %s event",
+        VIR_WARN("Snic vdpa {ip:%s, port:%s} %s event",
                  rpcClient->ip, rpcClient->port,
                  isDead ? "disconnected": "connected");
     } else {
@@ -132,28 +142,122 @@ SnicVdpaStateChanged(void *apaque G_GNUC_UNUSED,
     }
 }
 
+
+static int SnicVdpaIterateSnicDevs(virSnicDevObjPtr snicdev,
+                                   void *opaque)
+{
+    virJSONValuePtr syncParams = opaque;
+    g_autoptr(virJSONValue) vfparam = NULL;
+    virSNICNetDefPtr netdef = snicdev->u.def;
+    virSNICDiskDefPtr diskdef = snicdev->u.diskdef;
+    g_autofree char *bdf_str = NULL;
+
+    if (snicdev->dev_type == SNIC_DEVICE_TYPE_NET) {
+        bdf_str = virPCIDeviceAddressAsString(&(netdef->vf_addr));
+        if (virJSONValueObjectCreate(&vfparam,
+                                     "s:vfdev", bdf_str,
+                                     "s:socket_file", netdef->unix_path,
+                                     "b:type", true,
+                                     NULL) < 0) {
+            VIR_WARN("Failed to create vdpa vf param for port '%s'",
+                     netdef->port_name);
+        }
+        if (virJSONValueArrayAppend(syncParams, vfparam) < 0) {
+            VIR_WARN("Failed to append vdpa vf param for port '%s'",
+                     netdef->port_name);
+            return -1;
+        }
+        vfparam = NULL;
+        VIR_WARN("sync vdpa vf %s %s for port '%s'",
+                  bdf_str, netdef->unix_path, netdef->port_name);
+    } else {
+        bdf_str = virPCIDeviceAddressAsString(&(diskdef->vf_addr));
+        if (virJSONValueObjectCreate(&vfparam,
+                                     "s:vfdev", bdf_str,
+                                     "s:socket_file", netdef->unix_path,
+                                     "b:type", false,
+                                     NULL) < 0) {
+            VIR_WARN("Failed to create vdpa vf param for attach '%s'",
+                     diskdef->attachmentid);
+        }
+        if (virJSONValueArrayAppend(syncParams, vfparam) < 0) {
+            VIR_WARN("Failed to append vdpa vf param for attach '%s'",
+                     diskdef->attachmentid);
+            return -1;
+        }
+        vfparam = NULL;
+        VIR_WARN("sync vdpa vf %s %s for attach '%s'",
+                  bdf_str, diskdef->unix_path, diskdef->attachmentid);
+    }
+
+    return 0;
+}
+
 /*
  * Return 0 if sync successfully, otherwise -1
  */
 static int
-SnicVdpaSyncState(void *apaque G_GNUC_UNUSED)
+SnicVdpaSyncState(void *opaque G_GNUC_UNUSED)
 {
-    /*
-     * TODO 1. get all active snicdevobj from snicdevobjlist
-     *      2. construct rpc api and send to vdpa service
-     */
+    const char *method = "vf";
+    virJSONValuePtr params = NULL;
+    virJSONValuePtr syncParams = NULL;
+    g_autoptr(virJSONRPCResponse) resp = NULL;
+
+    if (!snic_devs) {
+        return 0;
+    }
+    VIR_WARN("Start synchronizing state with vdpa");
+    syncParams = virJSONValueNewArray();
+    virSnicDevObjListForEach(snic_devs,
+                             SnicVdpaIterateSnicDevs,
+                             syncParams);
+
+    if (!virJSONValueArraySize(syncParams)) {
+        virJSONValueFree(syncParams);
+        VIR_WARN("Sync nothing with vdpa");
+        return 0;
+    }
+    if (virJSONValueObjectCreate(&params,
+                                 "s:action", method,
+                                 "b:sync", true,
+                                 "a:vfdev", &syncParams,
+                                 NULL) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "Failed to create vdpa vf param for json-rpc method '%s'",
+                       method);
+        goto fail;
+    }
+    if (SnicVdpaRequest(method, params, &resp) < 0) {
+        goto fail;
+    }
+
+    if (SnicVdpaCheckError(method, resp) < 0) {
+        goto fail;
+    }
+
+    VIR_WARN("Sync state with vdpa successfully");
     return 0;
+fail:
+    virReportError(VIR_ERR_INTERNAL_ERROR,
+                   "Failed to sync state with vdpa");
+    virJSONValueFree(syncParams);
+    return -1;
 }
 
 
 void
-SnicVdpaInit(const char *ip, uint16_t port, uint32_t interval, uint32_t countToDeath, virObjectEventStatePtr eventState)
+SnicVdpaInit(const char *ip, uint16_t port,
+             uint32_t interval, uint32_t countToDeath,
+             virObjectEventStatePtr eventState,
+             virSnicDevObjListPtr devs)
 {
     int ret;
 
     if (rpcClient) {
         SnicVdpaDeinit();
     }
+    snic_devs = devs;
     rpcClient = virJSONRPCClientNew(ip, port);
     virJSONRPCClientEnableAutoSyncState(rpcClient, SnicVdpaSyncState, NULL);
     ret = virJSONRPCClientEnableHeartbeat(rpcClient,

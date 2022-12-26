@@ -198,7 +198,7 @@ virSnicBF2Initialize(virQEMUDriverPtr qemu_driver)
 
     SnicVdpaInit(VDPA_RPC_ADDR, VDPA_RPC_PORT,
                  rpcServer->interval, rpcServer->countToDeath,
-                 qemu_driver->domainEventState);
+                 qemu_driver->domainEventState, bf2State.snic_devs);
     return 0;
 }
 
