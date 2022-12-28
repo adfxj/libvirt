@@ -133,7 +133,10 @@ virJSONRPCClientFree(virJSONRPCClientPtr client)
 
     VIR_FREE(client->ip);
     VIR_FREE(client->port);
-    virObjectUnref(client->heartbeat);
+    if (client->heartbeat) {
+        virSnicHeartbeatStop(client->heartbeat);
+        virObjectUnref(client->heartbeat);
+    }
     virObjectUnref(client);
 }
 
