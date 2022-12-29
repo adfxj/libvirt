@@ -10094,11 +10094,10 @@ virDomainDiskSourceSnicParse(xmlNodePtr node,
         vhu->data.nix.listen = true;
         if (vhu->data.nix.reconnect.enabled == VIR_TRISTATE_BOOL_YES) {
             virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
-                           _("'reconnect' attribute  unsupported "
+                           _("'reconnect' attribute unsupported "
                              "'server' mode for <disk type='snic'>"));
             return -1;
         }
-        vhu->data.nix.listen = false;
     } else if (!STREQ(mode, "client")) {
         virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
                        _("Wrong <source> 'mode' attribute "
