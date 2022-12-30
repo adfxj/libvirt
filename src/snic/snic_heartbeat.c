@@ -186,6 +186,7 @@ virSnicHeartbeatTimer2(int timer G_GNUC_UNUSED, void *opaque)
     virSnicHeartbeatPtr hb = (virSnicHeartbeatPtr)opaque;
     g_autoptr(virJSONValue) params = NULL;
     int timeval;
+    int ret;
     time_t now = time(NULL);
 
     virObjectRef(hb);
@@ -199,13 +200,24 @@ virSnicHeartbeatTimer2(int timer G_GNUC_UNUSED, void *opaque)
         goto cleanup;
     }
 
-    if (hb->processCB(hb->client, NULL) < 0) {
+    ret = hb->processCB(hb->client, NULL);
+    if (ret < 0) {
         hb->countToDeath--;
         if (!hb->dead && hb->countToDeath == 0) {
             hb->dead = true;
             hb->stateChangedCB(hb->client, hb->dead);
             hb->countToDeath = hb->count;
         }
+    } else if (ret == 1) {
+        /*
+         * to reflect the case that service id was changed,
+         * we should firstly report the dead state, and immediately
+         * the alive state
+         */
+        hb->countToDeath = hb->count;
+        hb->stateChangedCB(hb->client, true);
+        hb->stateChangedCB(hb->client, false);
+        hb->dead = false;
     } else {
         hb->countToDeath = hb->count;
         if (hb->dead) {

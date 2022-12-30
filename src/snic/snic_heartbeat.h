@@ -23,7 +23,15 @@
 #include "virobject.h"
 #include "virjson.h"
 
+/*
+ * return 0 means everything is OK;
+ *        1 means the connection is OK, but the service id changed,
+ *          and the state should be sync with the other side
+ *        -1 means the connection is lost or some bad error happens,
+ *           and we consider this hearbeat is lost
+ */
 typedef int (*virSnicHeartbeatProcessFunc)(void *client, virJSONValuePtr params);
+
 typedef void (*virSnicHeartbeatDeadFunc)(void *client);
 typedef void (*virSnicHeartbeatStateChanged)(void *apaque, bool isDead);
 typedef void (*virSnicHeartbeatFreeFunc)(void *client);
