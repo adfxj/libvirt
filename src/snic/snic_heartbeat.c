@@ -53,7 +53,7 @@ virSnicHeartbeatNew(int interval,
                     unsigned int count,
                     void *client,
                     const char *method,
-                    virSnicHeartbeatSendFunc sendCB,
+                    virSnicHeartbeatProcessFunc hanldeCB,
                     virSnicHeartbeatDeadFunc deadCB,
                     virSnicHeartbeatFreeFunc freeCB)
 {
@@ -73,7 +73,7 @@ virSnicHeartbeatNew(int interval,
     hb->timer = -1;
     hb->client = client;
     hb->method = method;
-    hb->sendCB = sendCB;
+    hb->processCB = hanldeCB;
     hb->deadCB = deadCB;
     hb->freeCB = freeCB;
 
@@ -84,7 +84,7 @@ virSnicHeartbeatNew(int interval,
 virSnicHeartbeatPtr virSnicHeartbeatNew2(int interval,
                                          unsigned int count,
                                          void *opaque,
-                                         virSnicHeartbeatSendFunc sendCB,
+                                         virSnicHeartbeatProcessFunc handleCB,
                                          virSnicHeartbeatStateChanged stateChangedCB,
                                          virSnicHeartbeatFreeFunc freeCB)
 {
@@ -104,7 +104,7 @@ virSnicHeartbeatPtr virSnicHeartbeatNew2(int interval,
     hb->timer = -1;
     hb->dead = true;
     hb->client = opaque;
-    hb->sendCB = sendCB;
+    hb->processCB = handleCB;
     hb->stateChangedCB = stateChangedCB;
     hb->freeCB = freeCB;
 
@@ -171,7 +171,7 @@ virSnicHeartbeatTimer(int timer G_GNUC_UNUSED, void *opaque)
 
     if (dead) {
         hb->deadCB(client);
-    } else if (hb->sendCB(client, params) < 0) {
+    } else if (hb->processCB(client, params) < 0) {
         VIR_WARN("Failed to send heartbeat request for %p", client);
     }
 
@@ -199,7 +199,7 @@ virSnicHeartbeatTimer2(int timer G_GNUC_UNUSED, void *opaque)
         goto cleanup;
     }
 
-    if (hb->sendCB(hb->client, NULL) < 0) {
+    if (hb->processCB(hb->client, NULL) < 0) {
         hb->countToDeath--;
         if (!hb->dead && hb->countToDeath == 0) {
             hb->dead = true;

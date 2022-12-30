@@ -23,7 +23,7 @@
 #include "virobject.h"
 #include "virjson.h"
 
-typedef int (*virSnicHeartbeatSendFunc)(void *client, virJSONValuePtr params);
+typedef int (*virSnicHeartbeatProcessFunc)(void *client, virJSONValuePtr params);
 typedef void (*virSnicHeartbeatDeadFunc)(void *client);
 typedef void (*virSnicHeartbeatStateChanged)(void *apaque, bool isDead);
 typedef void (*virSnicHeartbeatFreeFunc)(void *client);
@@ -40,7 +40,7 @@ struct _virSnicHeartbeat{
     time_t intervalStart;
     int timer;
 
-    virSnicHeartbeatSendFunc sendCB;
+    virSnicHeartbeatProcessFunc processCB;
     virSnicHeartbeatDeadFunc deadCB;
     virSnicHeartbeatFreeFunc freeCB;
     virSnicHeartbeatStateChanged  stateChangedCB;
@@ -52,14 +52,14 @@ virSnicHeartbeatPtr virSnicHeartbeatNew(int interval,
                                         unsigned int count,
                                         void *client,
                                         const char *method,
-                                        virSnicHeartbeatSendFunc sendCB,
+                                        virSnicHeartbeatProcessFunc processCB,
                                         virSnicHeartbeatDeadFunc deadCB,
                                         virSnicHeartbeatFreeFunc freeCB);
 
 virSnicHeartbeatPtr virSnicHeartbeatNew2(int interval,
                                          unsigned int count,
                                          void *opaque,
-                                         virSnicHeartbeatSendFunc sendCB,
+                                         virSnicHeartbeatProcessFunc processCB,
                                          virSnicHeartbeatStateChanged stateChangedCB,
                                          virSnicHeartbeatFreeFunc freeCB);
 
