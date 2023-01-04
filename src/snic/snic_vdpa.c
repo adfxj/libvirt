@@ -103,21 +103,17 @@ SnicVdpaHandleHeartbeat(void *opaque G_GNUC_UNUSED)
     }
 
     uuid = virJSONValueObjectGetString(resp->u.result, "Success");
-    if (uuid == NULL) {
+    if (uuid == NULL || !uuid[0]) {
         VIR_ERROR("Snic vdpa heartbeat no uuid");
         return -1;
     }
 
     VIR_DEBUG("vdpa server uuid %s", uuid);
-    if (!vdpaServiceID[0]) {
-        snprintf(vdpaServiceID, sizeof(vdpaServiceID), "%s", uuid);
-        return 0;
-    }
     if (strcmp(vdpaServiceID, uuid) != 0) {
         VIR_WARN("Snic vdpa service restarted, uuid {%s} -> {%s}",
                  vdpaServiceID, uuid);
         snprintf(vdpaServiceID, sizeof(vdpaServiceID), "%s", uuid);
-        virJSONRPCClientSyncStateAsync(rpcClient);
+        return 1;
     }
 
     return 0;
