@@ -931,6 +931,38 @@ cleanup:
 }
 
 
+static int
+virSnicBF2StorageDetach(virDomainDefPtr def, virDomainDiskDefPtr disk)
+{
+    virStorageSourceSNICDefPtr snic = disk->src->snic;
+    g_autofree char *bdfstr = NULL;
+    char attach_uuid[VIR_UUID_STRING_BUFLEN];
+    int ret = 0;
+
+    if (!disk->src) {
+        return -1;
+    }
+    if (!snic->vf_addr) {
+        return ret;
+    }
+
+    bdfstr = virPCIDeviceAddressAsString(snic->vf_addr);
+    if (virSnicBF2DelVdpaVf(NULL, disk->src->vhostuser->data.nix.path, bdfstr) < 0) {
+        VIR_ERROR(_("Failed to delete disk vdpa vf %s"), bdfstr);
+        ret = -1;
+    }
+    virDomainDiskSetSnicVFState(disk, VIR_SNIC_VF_STATE_PROVISIONED);
+
+    if (virSnicBF2DetachVolume(def, disk) < 0) {
+        virUUIDFormat(snic->attachmentid, attach_uuid);
+        VIR_WARN(_("Failed to detach vf %s for attachmentid %s"), bdfstr, attach_uuid);
+        ret = -1;
+    }
+    virSnicBF2DeallocDiskVF(def, disk);
+    virDomainDiskSetSnicVFState(disk, VIR_SNIC_VF_STATE_NONE);
+    return ret;
+}
+
 struct snicDriver snicDriverBF2 = {
     .name = "BF2",
     .probe             = virSnicBF2Probe,
@@ -953,4 +985,5 @@ struct snicDriver snicDriverBF2 = {
     .interfaceAttach   = virSnicBF2InterfaceAttach,
     .interfaceDetach   = virSnicBF2InterfaceDetach,
     .storageAttach     = virSnicBF2StorageAttach,
+    .storageDetach     = virSnicBF2StorageDetach,
 };
