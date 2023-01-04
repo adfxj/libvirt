@@ -96,7 +96,6 @@ void virJSONRPCClientFree(virJSONRPCClientPtr client);
 void virJSONRPCClientEnableAutoSyncState(virJSONRPCClientPtr client,
                                          virJSONRPCClientSyncStateCB syncState,
                                          void *opaque);
-int virJSONRPCClientSyncStateAsync(virJSONRPCClientPtr client);
 int virJSONRPCClientEnableHeartbeat(virJSONRPCClientPtr client,
                                     int interval,
                                     unsigned int countToDeath,

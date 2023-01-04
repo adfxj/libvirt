@@ -155,7 +155,7 @@ virJSONRPCClientSyncStateInternal(void *opaque)
 }
 
 
-int
+static int
 virJSONRPCClientSyncStateAsync(virJSONRPCClientPtr client)
 {
     virThread syncThread;
