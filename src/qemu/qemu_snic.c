@@ -29,28 +29,6 @@
 VIR_LOG_INIT("qemu.qemu_snic");
 
 
-static int
-qemuSnicDetachStorage(const virDomainDef *def,
-                      virDomainDiskDefPtr disk)
-{
-    virStorageSourceSNICDefPtr snic = disk->src->snic;
-    char attach_uuid[VIR_UUID_STRING_BUFLEN];
-    g_autofree char *bdfstr = NULL;
-    int ret = 0;
-
-    bdfstr = virPCIDeviceAddressAsString(snic->vf_addr);
-
-    if (virSnicDetachVolume((const virDomainDefPtr)def, disk) < 0) {
-        virUUIDFormat(snic->attachmentid, attach_uuid);
-        VIR_WARN(_("Failed to detach vf %s for attachmentid %s"), bdfstr, attach_uuid);
-        ret = -1;
-    }
-    virSnicDeallocDiskVF(def, disk);
-    virDomainDiskSetSnicVFState(disk, VIR_SNIC_VF_STATE_NONE);
-    return ret;
-}
-
-
 int
 qemuSnicStartInterface(virDomainDefPtr def,
                        virDomainNetDefPtr net)
@@ -77,29 +55,5 @@ int
 qemuSnicDestroyStorage(virDomainDefPtr def,
                        virDomainDiskDefPtr disk)
 {
-    virStorageSourceSNICDefPtr snic = disk->src->snic;
-    g_autofree char *bdfstr = NULL;
-    int ret = 0;
-
-    if (!disk->src) {
-        return -1;
-    }
-
-    if (!snic->vf_addr) {
-        return ret;
-    }
-
-    bdfstr = virPCIDeviceAddressAsString(snic->vf_addr);
-    if (virSnicDelVdpaVf(disk->src->vhostuser->data.nix.path, bdfstr) < 0) {
-        VIR_ERROR(_("Failed to delete disk vdpa vf %s"), bdfstr);
-        ret = -1;
-    }
-
-    virDomainDiskSetSnicVFState(disk, VIR_SNIC_VF_STATE_PROVISIONED);
-
-    if (qemuSnicDetachStorage(def, disk) < 0) {
-        ret = -1;
-    }
-
-    return ret;
+    return virSnicStorageDetach((const virDomainDefPtr)def, disk);
 }
