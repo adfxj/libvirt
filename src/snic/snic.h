@@ -109,12 +109,6 @@ typedef int
 (*virSnicDetachVolumeCB)(const virDomainDefPtr def, virDomainDiskDefPtr disk);
 
 typedef int
-(*virSnicResizeVolumeCB)(const virDomainDefPtr def,
-                         virDomainDiskDefPtr disk,
-                         unsigned long long new_size);
-
-
-typedef int
 (*virSnicInterfaceAttachCB)(virDomainDefPtr def, virDomainNetDefPtr net);
 
 
@@ -126,6 +120,12 @@ typedef int
 
 typedef int
 (*virSnicStorageDetachCB)(virDomainDefPtr def, virDomainDiskDefPtr disk);
+
+typedef int
+(*virSnicStorageResizeCB)(const virDomainDefPtr def,
+                          virDomainDiskDefPtr disk,
+                          unsigned long long new_size);
+
 
 struct snicDriver {
     const char *name;
@@ -145,11 +145,11 @@ struct snicDriver {
     virSnicDetachUserNetworkCB detachUserNetwork;
     virSnicAttachVolumeCB      attachVolume;
     virSnicDetachVolumeCB      detachVolume;
-    virSnicResizeVolumeCB      resizeVolume;
     virSnicInterfaceAttachCB   interfaceAttach;
     virSnicInterfaceDetachCB   interfaceDetach;
     virSnicStorageAttachCB     storageAttach;
     virSnicStorageDetachCB     storageDetach;
+    virSnicStorageResizeCB     storageResize;
 };
 
 const char*
@@ -200,10 +200,6 @@ virSnicAttachVolume(const virDomainDefPtr def, virDomainDiskDefPtr disk) G_GNUC_
 int
 virSnicDetachVolume(const virDomainDefPtr def, virDomainDiskDefPtr disk) G_GNUC_NO_INLINE;
 
-int
-virSnicResizeVolume(const virDomainDefPtr def,
-                    virDomainDiskDefPtr disk,
-                    unsigned long long new_size) G_GNUC_NO_INLINE;
 
 int
 virSnicInterfaceAttach(virDomainDefPtr def, virDomainNetDefPtr net) G_GNUC_NO_INLINE;
@@ -216,3 +212,8 @@ virSnicStorageAttach(const virDomainDefPtr def, virDomainDiskDefPtr disk) G_GNUC
 
 int
 virSnicStorageDetach(virDomainDefPtr def, virDomainDiskDefPtr disk) G_GNUC_NO_INLINE;
+
+int
+virSnicStorageResize(const virDomainDefPtr def,
+                     virDomainDiskDefPtr disk,
+                     unsigned long long new_size) G_GNUC_NO_INLINE;

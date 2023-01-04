@@ -774,29 +774,6 @@ virSnicBF2DetachVolume(const virDomainDefPtr def G_GNUC_UNUSED,
 
 
 static int
-virSnicBF2ResizeVolume(const virDomainDefPtr def G_GNUC_UNUSED,
-                       virDomainDiskDefPtr disk,
-                       unsigned long long new_size)
-{
-    virSnicDevObjPtr sdevObj = NULL;
-    virStorageSourceSNICDefPtr snic = disk->src->snic;
-    char uuid[VIR_UUID_STRING_BUFLEN];
-    int ret;
-
-    virUUIDFormat(snic->attachmentid, uuid);
-    sdevObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, uuid);
-    if (!sdevObj) {
-        VIR_WARN(_("No snicdevobj exist for disk %s"), uuid);
-        return 0;
-    }
-
-    ret = SnicAgentResizeVolume(sdevObj->u.diskdef, new_size);
-    virSnicDevObjEndAPI(&sdevObj);
-    return ret;
-}
-
-
-static int
 virSnicBF2InterfaceAttach(virDomainDefPtr def, virDomainNetDefPtr net)
 {
     int ret;
@@ -963,6 +940,30 @@ virSnicBF2StorageDetach(virDomainDefPtr def, virDomainDiskDefPtr disk)
     return ret;
 }
 
+
+static int
+virSnicBF2StorageResize(const virDomainDefPtr def G_GNUC_UNUSED,
+                        virDomainDiskDefPtr disk,
+                        unsigned long long new_size)
+{
+    virSnicDevObjPtr sdevObj = NULL;
+    virStorageSourceSNICDefPtr snic = disk->src->snic;
+    char uuid[VIR_UUID_STRING_BUFLEN];
+    int ret;
+
+    virUUIDFormat(snic->attachmentid, uuid);
+    sdevObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, uuid);
+    if (!sdevObj) {
+        VIR_WARN(_("No snicdevobj exist for disk %s"), uuid);
+        return 0;
+    }
+
+    ret = SnicAgentResizeVolume(sdevObj->u.diskdef, new_size);
+    virSnicDevObjEndAPI(&sdevObj);
+    return ret;
+}
+
+
 struct snicDriver snicDriverBF2 = {
     .name = "BF2",
     .probe             = virSnicBF2Probe,
@@ -981,9 +982,9 @@ struct snicDriver snicDriverBF2 = {
     .detachUserNetwork = virSnicBF2DetachUserNetwork,
     .attachVolume      = virSnicBF2AttachVolume,
     .detachVolume      = virSnicBF2DetachVolume,
-    .resizeVolume      = virSnicBF2ResizeVolume,
     .interfaceAttach   = virSnicBF2InterfaceAttach,
     .interfaceDetach   = virSnicBF2InterfaceDetach,
     .storageAttach     = virSnicBF2StorageAttach,
     .storageDetach     = virSnicBF2StorageDetach,
+    .storageResize      = virSnicBF2StorageResize,
 };

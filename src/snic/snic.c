@@ -402,29 +402,6 @@ virSnicDetachVolume(const virDomainDefPtr def, virDomainDiskDefPtr disk)
 }
 
 
-/**
- * virSnicResizeVolume
- *
- * resize a volume
- *
- * Returns 0 on success. -1 on error
- */
-int
-virSnicResizeVolume(const virDomainDefPtr def,
-                    virDomainDiskDefPtr disk,
-                    unsigned long long new_size)
-{
-    if (!virSnicProbe()) {
-        return -1;
-    }
-
-    if (!drv_plugged->resizeVolume) {
-        return -1;
-    }
-    return drv_plugged->resizeVolume(def, disk, new_size);
-}
-
-
 int
 virSnicInterfaceAttach(virDomainDefPtr def, virDomainNetDefPtr net)
 {
@@ -478,3 +455,27 @@ virSnicStorageDetach(virDomainDefPtr def, virDomainDiskDefPtr disk)
     }
     return drv_plugged->storageDetach(def, disk);
 }
+
+
+/**
+ * virSnicStorageVolume
+ *
+ * resize a volume
+ *
+ * Returns 0 on success. -1 on error
+ */
+int
+virSnicStorageResize(const virDomainDefPtr def,
+                     virDomainDiskDefPtr disk,
+                     unsigned long long new_size)
+{
+    if (!virSnicProbe()) {
+        return -1;
+    }
+
+    if (!drv_plugged->storageResize) {
+        return -1;
+    }
+    return drv_plugged->storageResize(def, disk, new_size);
+}
+
