@@ -1680,23 +1680,11 @@ virSecurityManagerVerify;
 
 
 # snic/snic.h
-virSnicAddVdpaVf;
-virSnicAllocDiskVF;
-virSnicAllocNetworkVF;
-virSnicAttachUserNetwork;
-virSnicAttachVolume;
 virSnicCleanup;
-virSnicDeallocDiskVF;
-virSnicDeallocNetworkVF;
-virSnicDelVdpaVf;
-virSnicDetachUserNetwork;
-virSnicDetachVolume;
-virSnicDiskVFExist;
 virSnicGetXMLDesc;
 virSnicInitialize;
 virSnicInterfaceAttach;
 virSnicInterfaceDetach;
-virSnicNetVFExist;
 virSnicProbe;
 virSnicStorageAttach;
 virSnicStorageDetach;

@@ -73,44 +73,7 @@ typedef char *
 (*virSnicGetXMLDescCB)(void);
 
 typedef int
-(*virSnicAllocNetworkVFCB)(virDomainDefPtr def, virDomainNetDefPtr net);
-
-typedef int
-(*virSnicDeallocNetworkVFCB)(virDomainDefPtr def, virDomainNetDefPtr net);
-
-typedef bool
-(*virSnicNetVFExistCB)(virPCIDeviceAddressPtr pciAddr);
-
-typedef int
-(*virSnicAllocDiskVFCB)(const virDomainDef *def, virDomainDiskDefPtr disk);
-
-typedef int
-(*virSnicDeallocDiskVFCB)(const virDomainDef *def, virDomainDiskDefPtr disk);
-
-typedef bool
-(*virSnicDiskVFExistCB)(virPCIDeviceAddressPtr pciAddr);
-
-typedef int
-(*virSnicAddVdpaVfCB)(struct snicDriver *drv, const char *path, const char *bdf);
-
-typedef int
-(*virSnicDelVdpaVfCB)(struct snicDriver *drv, const char *path, const char *bdf);
-
-typedef int
-(*virSnicAttachUserNetworkCB)(virDomainDefPtr def, virDomainNetDefPtr net);
-
-typedef int
-(*virSnicDetachUserNetworkCB)(virDomainDefPtr def, virDomainNetDefPtr net);
-
-typedef int
-(*virSnicAttachVolumeCB)(const virDomainDefPtr def, virDomainDiskDefPtr disk);
-
-typedef int
-(*virSnicDetachVolumeCB)(const virDomainDefPtr def, virDomainDiskDefPtr disk);
-
-typedef int
 (*virSnicInterfaceAttachCB)(virDomainDefPtr def, virDomainNetDefPtr net);
-
 
 typedef int
 (*virSnicInterfaceDetachCB)(virDomainDefPtr def, virDomainNetDefPtr net);
@@ -133,18 +96,6 @@ struct snicDriver {
     virSnicInitializeCB        initialize;
     virSnicCleanupCB           cleanup;
     virSnicGetXMLDescCB        xmldesc;
-    virSnicAllocNetworkVFCB    allocNetworkVF;
-    virSnicDeallocNetworkVFCB  deallocNetworkVF;
-    virSnicNetVFExistCB        netVFExist;
-    virSnicAllocDiskVFCB       allocDiskVF;
-    virSnicDeallocDiskVFCB     deallocDiskVF;
-    virSnicDiskVFExistCB       diskVFExist;
-    virSnicAddVdpaVfCB         addvdpavf;
-    virSnicDelVdpaVfCB         delvdpavf;
-    virSnicAttachUserNetworkCB attachUserNetwork;
-    virSnicDetachUserNetworkCB detachUserNetwork;
-    virSnicAttachVolumeCB      attachVolume;
-    virSnicDetachVolumeCB      detachVolume;
     virSnicInterfaceAttachCB   interfaceAttach;
     virSnicInterfaceDetachCB   interfaceDetach;
     virSnicStorageAttachCB     storageAttach;
@@ -163,43 +114,6 @@ virSnicCleanup(void) G_GNUC_NO_INLINE;
 
 char*
 virSnicGetXMLDesc(void) G_GNUC_NO_INLINE;
-
-int
-virSnicAllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net);
-
-int
-virSnicDeallocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net);
-
-bool
-virSnicNetVFExist(virPCIDeviceAddressPtr pciAddr);
-
-int
-virSnicAllocDiskVF(const virDomainDef *def, virDomainDiskDefPtr disk);
-
-int
-virSnicDeallocDiskVF(const virDomainDef *def, virDomainDiskDefPtr disk);
-
-bool
-virSnicDiskVFExist(virPCIDeviceAddressPtr pciAddr);
-
-int
-virSnicAddVdpaVf(const char *path, const char *bdf) G_GNUC_NO_INLINE;
-
-int
-virSnicDelVdpaVf(const char *path, const char *bdf) G_GNUC_NO_INLINE;
-
-int
-virSnicAttachUserNetwork(virDomainDefPtr def, virDomainNetDefPtr net) G_GNUC_NO_INLINE;
-
-int
-virSnicDetachUserNetwork(virDomainDefPtr def, virDomainNetDefPtr net) G_GNUC_NO_INLINE;
-
-int
-virSnicAttachVolume(const virDomainDefPtr def, virDomainDiskDefPtr disk) G_GNUC_NO_INLINE;
-
-int
-virSnicDetachVolume(const virDomainDefPtr def, virDomainDiskDefPtr disk) G_GNUC_NO_INLINE;
-
 
 int
 virSnicInterfaceAttach(virDomainDefPtr def, virDomainNetDefPtr net) G_GNUC_NO_INLINE;

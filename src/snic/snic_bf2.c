@@ -588,12 +588,6 @@ virSnicBF2DeallocNetworkVF(virDomainDefPtr def G_GNUC_UNUSED,
 }
 
 
-static bool
-virSnicBF2NetVFExist(virPCIDeviceAddressPtr addr)
-{
-    return virSnicBF2SnicVFExist(addr, SNIC_DEVICE_TYPE_NET);
-}
-
 static int
 virSnicBF2AllocDiskVF(const virDomainDef *def, virDomainDiskDefPtr disk)
 {
@@ -650,13 +644,6 @@ virSnicBF2DeallocDiskVF(const virDomainDef *def G_GNUC_UNUSED,
     virPCIDeviceAddressFree(snic->vf_addr);
     snic->vf_addr = NULL;
     return 0;
-}
-
-
-static bool
-virSnicBF2DiskVFExist(virPCIDeviceAddressPtr addr)
-{
-    return virSnicBF2SnicVFExist(addr, SNIC_DEVICE_TYPE_BLK);
 }
 
 
@@ -970,18 +957,6 @@ struct snicDriver snicDriverBF2 = {
     .initialize        = virSnicBF2Initialize,
     .cleanup           = virSnicBF2Cleanup,
     .xmldesc           = virSnicBF2GetXMLDesc,
-    .allocNetworkVF    = virSnicBF2AllocNetworkVF,
-    .deallocNetworkVF  = virSnicBF2DeallocNetworkVF,
-    .netVFExist        = virSnicBF2NetVFExist,
-    .allocDiskVF       = virSnicBF2AllocDiskVF,
-    .deallocDiskVF     = virSnicBF2DeallocDiskVF,
-    .diskVFExist       = virSnicBF2DiskVFExist,
-    .addvdpavf         = virSnicBF2AddVdpaVf,
-    .delvdpavf         = virSnicBF2DelVdpaVf,
-    .attachUserNetwork = virSnicBF2AttachUserNetwork,
-    .detachUserNetwork = virSnicBF2DetachUserNetwork,
-    .attachVolume      = virSnicBF2AttachVolume,
-    .detachVolume      = virSnicBF2DetachVolume,
     .interfaceAttach   = virSnicBF2InterfaceAttach,
     .interfaceDetach   = virSnicBF2InterfaceDetach,
     .storageAttach     = virSnicBF2StorageAttach,
