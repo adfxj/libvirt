@@ -150,16 +150,13 @@ virJSONRPCClientSyncStateInternal(void *opaque)
         VIR_ERROR(_("Failed to sync snic state for client %p"), client);
         client->state = VIR_JSONRPC_CLIENT_STATE_HEARTBEAT_ALIVE;
     } else {
-        if (client->rpcSyncUUID[0]) {
-            strncpy(client->rpcServerUUID, client->rpcSyncUUID, sizeof(client->rpcServerUUID));
-        }
         client->state = VIR_JSONRPC_CLIENT_STATE_OK;
     }
 }
 
 
 int
-virJSONRPCClientSyncStateAsync(virJSONRPCClientPtr client, const char *uuid)
+virJSONRPCClientSyncStateAsync(virJSONRPCClientPtr client)
 {
     virThread syncThread;
 
@@ -170,9 +167,6 @@ virJSONRPCClientSyncStateAsync(virJSONRPCClientPtr client, const char *uuid)
         return 0;
     }
     client->state = VIR_JSONRPC_CLIENT_STATE_SYNCING;
-    if (uuid) {
-        strncpy(client->rpcSyncUUID, uuid, sizeof(client->rpcSyncUUID));
-    }
     virObjectUnlock(client);
     if (virThreadCreateFull(&syncThread,
                             false,
@@ -219,7 +213,7 @@ virJSONRPCClientStateChangedCallback(void *opaque,
     } else {
         client->state = VIR_JSONRPC_CLIENT_STATE_HEARTBEAT_ALIVE;
         if (client->syncState) {
-            virJSONRPCClientSyncStateAsync(client, NULL);
+            virJSONRPCClientSyncStateAsync(client);
         } else {
             client->state = VIR_JSONRPC_CLIENT_STATE_OK;
         }

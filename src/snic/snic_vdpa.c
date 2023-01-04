@@ -117,7 +117,7 @@ SnicVdpaHandleHeartbeat(void *opaque G_GNUC_UNUSED)
         VIR_WARN("Snic vdpa service restarted, uuid {%s} -> {%s}",
                  vdpaServiceID, uuid);
         snprintf(vdpaServiceID, sizeof(vdpaServiceID), "%s", uuid);
-        virJSONRPCClientSyncStateAsync(rpcClient, uuid);
+        virJSONRPCClientSyncStateAsync(rpcClient);
     }
 
     return 0;

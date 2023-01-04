@@ -113,7 +113,7 @@ SnicAgentHandleHeartbeat(void *opaque G_GNUC_UNUSED)
     if ((uuid != NULL) && (strcmp(rpcServerUUID, uuid) != 0)) {
         VIR_INFO("Snic agent service restarted, uuid:{%s}, start to sync SNIC data", uuid);
         strcpy(rpcServerUUID, uuid);
-        virJSONRPCClientSyncStateAsync(rpcClient, NULL);
+        virJSONRPCClientSyncStateAsync(rpcClient);
     }
 
     return 0;
