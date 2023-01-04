@@ -207,10 +207,17 @@ virJSONRPCClientStateChangedCallback(void *opaque,
 {
     virJSONRPCClientPtr client = opaque;
 
+    if (!client->hasChangedAlive && isDead) {
+        /* Don't call stateChanged callback for dead state if we never
+         * enter alive state */
+        return;
+    }
+
     client->stateChanged(client->heartbeatOpaque, isDead);
     if (isDead) {
         client->state = VIR_JSONRPC_CLIENT_STATE_HEARTBEAT_DEAD;
     } else {
+        client->hasChangedAlive = true;
         client->state = VIR_JSONRPC_CLIENT_STATE_HEARTBEAT_ALIVE;
         if (client->syncState) {
             virJSONRPCClientSyncStateAsync(client);

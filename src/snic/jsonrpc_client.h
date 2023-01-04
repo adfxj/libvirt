@@ -65,6 +65,8 @@ struct _virJSONRPCClient{
     virJSONRPCClientSyncStateCB syncState;
     void *syncStateOpaque;
     bool autoSync;
+
+    bool hasChangedAlive;
 };
 
 
