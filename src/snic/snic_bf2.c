@@ -796,6 +796,55 @@ virSnicBF2ResizeVolume(const virDomainDefPtr def G_GNUC_UNUSED,
 }
 
 
+static int
+virSnicBF2InterfaceAttach(virDomainDefPtr def, virDomainNetDefPtr net)
+{
+    int ret;
+    g_autofree char *bdfstr = NULL;
+    char port_uuid[VIR_UUID_STRING_BUFLEN];
+
+    virUUIDFormat(net->data.snic.uuid, port_uuid);
+    if (virDomainNetGetSnicVFState(net)) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       _("Snic interface '%s' is already attached"), port_uuid);
+        return -1;
+    }
+
+    if (virSnicBF2AllocNetworkVF(def, net) < 0) {
+        return -1;
+    }
+    virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_ALLOCATED);
+
+    bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
+    VIR_INFO(_("Attach SNIC VF %s for port_uuid %s"), bdfstr, port_uuid);
+    if (virSnicBF2AttachUserNetwork(def, net) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                _("Failed to attach vf for port_uuid %s"), port_uuid);
+        goto cleanup;
+    }
+    virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_PROVISIONED);
+
+    ret = virSnicBF2AddVdpaVf(NULL, net->data.snic.vhu->data.nix.path, bdfstr);
+    if (ret < 0) {
+        goto cleanup;
+    }
+    virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_CONNECTED);
+    return 0;
+
+cleanup:
+    if (virDomainNetGetSnicVFState(net) >= VIR_SNIC_VF_STATE_PROVISIONED) {
+        if (virSnicBF2DetachUserNetwork(def, net) < 0) {
+            VIR_WARN(_("Failed to detach vf %s for port_uui %s"), bdfstr, port_uuid);
+        }
+    }
+    if (virDomainNetGetSnicVFState(net) >= VIR_SNIC_VF_STATE_ALLOCATED) {
+        virSnicBF2DeallocNetworkVF(def, net);
+    }
+    virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_NONE);
+    return -1;
+}
+
+
 struct snicDriver snicDriverBF2 = {
     .name = "BF2",
     .probe             = virSnicBF2Probe,
@@ -815,4 +864,5 @@ struct snicDriver snicDriverBF2 = {
     .attachVolume      = virSnicBF2AttachVolume,
     .detachVolume      = virSnicBF2DetachVolume,
     .resizeVolume      = virSnicBF2ResizeVolume,
+    .interfaceAttach   = virSnicBF2InterfaceAttach,
 };
