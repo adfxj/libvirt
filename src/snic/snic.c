@@ -464,3 +464,17 @@ virSnicStorageAttach(const virDomainDefPtr def, virDomainDiskDefPtr disk)
     }
     return drv_plugged->storageAttach(def, disk);
 }
+
+
+int
+virSnicStorageDetach(virDomainDefPtr def, virDomainDiskDefPtr disk)
+{
+    if (!virSnicProbe()) {
+        return -1;
+    }
+
+    if (!drv_plugged->storageDetach) {
+        return -1;
+    }
+    return drv_plugged->storageDetach(def, disk);
+}

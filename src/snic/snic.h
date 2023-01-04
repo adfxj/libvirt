@@ -124,6 +124,8 @@ typedef int
 typedef int
 (*virSnicStorageAttachCB)(const virDomainDefPtr def, virDomainDiskDefPtr disk);
 
+typedef int
+(*virSnicStorageDetachCB)(virDomainDefPtr def, virDomainDiskDefPtr disk);
 
 struct snicDriver {
     const char *name;
@@ -147,6 +149,7 @@ struct snicDriver {
     virSnicInterfaceAttachCB   interfaceAttach;
     virSnicInterfaceDetachCB   interfaceDetach;
     virSnicStorageAttachCB     storageAttach;
+    virSnicStorageDetachCB     storageDetach;
 };
 
 const char*
@@ -208,7 +211,8 @@ virSnicInterfaceAttach(virDomainDefPtr def, virDomainNetDefPtr net) G_GNUC_NO_IN
 int
 virSnicInterfaceDetach(virDomainDefPtr def, virDomainNetDefPtr net) G_GNUC_NO_INLINE;
 
-
 int
 virSnicStorageAttach(const virDomainDefPtr def, virDomainDiskDefPtr disk) G_GNUC_NO_INLINE;
 
+int
+virSnicStorageDetach(virDomainDefPtr def, virDomainDiskDefPtr disk) G_GNUC_NO_INLINE;

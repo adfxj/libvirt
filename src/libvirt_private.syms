@@ -1700,6 +1700,7 @@ virSnicNetVFExist;
 virSnicProbe;
 virSnicResizeVolume;
 virSnicStorageAttach;
+virSnicStorageDetach;
 
 
 # snic/snic_common.h
