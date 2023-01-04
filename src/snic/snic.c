@@ -423,3 +423,17 @@ virSnicResizeVolume(const virDomainDefPtr def,
     }
     return drv_plugged->resizeVolume(def, disk, new_size);
 }
+
+
+int
+virSnicInterfaceAttach(virDomainDefPtr def, virDomainNetDefPtr net)
+{
+    if (!virSnicProbe()) {
+        return -1;
+    }
+
+    if (!drv_plugged->interfaceAttach) {
+        return -1;
+    }
+    return drv_plugged->interfaceAttach(def, net);
+}

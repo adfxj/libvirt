@@ -1694,6 +1694,7 @@ virSnicDetachVolume;
 virSnicDiskVFExist;
 virSnicGetXMLDesc;
 virSnicInitialize;
+virSnicInterfaceAttach;
 virSnicNetVFExist;
 virSnicProbe;
 virSnicResizeVolume;
