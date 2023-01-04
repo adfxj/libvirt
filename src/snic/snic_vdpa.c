@@ -35,6 +35,7 @@ VIR_LOG_INIT("snic.snic_vdpa");
 static virJSONRPCClientPtr rpcClient;
 static virObjectEventStatePtr evState;
 static void *snic_devs;
+static char vdpaServiceID[64];
 
 static int
 SnicVdpaRequest(const char *method,
@@ -108,13 +109,14 @@ SnicVdpaHandleHeartbeat(void *opaque G_GNUC_UNUSED)
     }
 
     VIR_DEBUG("vdpa server uuid %s", uuid);
-    if (!rpcClient->rpcServerUUID[0]) {
-        strncpy(rpcClient->rpcServerUUID, uuid, sizeof(rpcClient->rpcServerUUID));
+    if (!vdpaServiceID[0]) {
+        snprintf(vdpaServiceID, sizeof(vdpaServiceID), "%s", uuid);
         return 0;
     }
-    if (strcmp(rpcClient->rpcServerUUID, uuid) != 0) {
+    if (strcmp(vdpaServiceID, uuid) != 0) {
         VIR_WARN("Snic vdpa service restarted, uuid {%s} -> {%s}",
-                 rpcClient->rpcServerUUID, uuid);
+                 vdpaServiceID, uuid);
+        snprintf(vdpaServiceID, sizeof(vdpaServiceID), "%s", uuid);
         virJSONRPCClientSyncStateAsync(rpcClient, uuid);
     }
 
