@@ -437,3 +437,16 @@ virSnicInterfaceAttach(virDomainDefPtr def, virDomainNetDefPtr net)
     }
     return drv_plugged->interfaceAttach(def, net);
 }
+
+int
+virSnicInterfaceDetach(virDomainDefPtr def, virDomainNetDefPtr net)
+{
+    if (!virSnicProbe()) {
+        return -1;
+    }
+
+    if (!drv_plugged->interfaceDetach) {
+        return -1;
+    }
+    return drv_plugged->interfaceDetach(def, net);
+}
