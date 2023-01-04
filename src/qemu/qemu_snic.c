@@ -30,38 +30,6 @@ VIR_LOG_INIT("qemu.qemu_snic");
 
 
 static int
-qemuSnicAttachStorage(const virDomainDef *def,
-                      virDomainDiskDefPtr disk)
-{
-    virStorageSourceSNICDefPtr snic = disk->src->snic;
-    char attach_uuid[VIR_UUID_STRING_BUFLEN];
-    g_autofree char *bdfstr = NULL;
-
-    virUUIDFormat(snic->attachmentid, attach_uuid);
-    if (virDomainDiskGetSnicVFState(disk)) {
-        virReportError(VIR_ERR_INTERNAL_ERROR,
-                               _("Snic block device '%s' is already attached"), attach_uuid);
-        return -1;
-    }
-
-    if (virSnicAllocDiskVF(def, disk) < 0) {
-        return -1;
-    }
-    virDomainDiskSetSnicVFState(disk, VIR_SNIC_VF_STATE_ALLOCATED);
-
-    bdfstr = virPCIDeviceAddressAsString(snic->vf_addr);
-    VIR_INFO(_("Allocate SNIC VF %s for attachmentid %s"), bdfstr, attach_uuid);
-    if (virSnicAttachVolume((const virDomainDefPtr)def, disk) < 0) {
-        virSnicDeallocDiskVF(def, disk);
-        virReportError(VIR_ERR_INTERNAL_ERROR,
-                       _("Failed to attach vf for attachmentid %s"), attach_uuid);
-        return -1;
-    }
-    return 0;
-}
-
-
-static int
 qemuSnicDetachStorage(const virDomainDef *def,
                       virDomainDiskDefPtr disk)
 {
@@ -101,28 +69,7 @@ int
 qemuSnicStartStorage(const virDomainDef *def,
                      virDomainDiskDefPtr disk)
 {
-    int ret;
-    g_autofree char *bdfstr = NULL;
-
-    if (!disk->src) {
-        return -1;
-    }
-
-    if (qemuSnicAttachStorage(def, disk) < 0) {
-        return -1;
-    }
-    virDomainDiskSetSnicVFState(disk, VIR_SNIC_VF_STATE_PROVISIONED);
-
-    bdfstr = virPCIDeviceAddressAsString(disk->src->snic->vf_addr);
-    ret = virSnicAddVdpaVf(disk->src->vhostuser->data.nix.path, bdfstr);
-    if (ret < 0) {
-        qemuSnicDetachStorage(def, disk);
-        return -1;
-    }
-
-    virDomainDiskSetSnicVFState(disk, VIR_SNIC_VF_STATE_CONNECTED);
-
-    return 0;
+    return virSnicStorageAttach((const virDomainDefPtr)def, disk);
 }
 
 
