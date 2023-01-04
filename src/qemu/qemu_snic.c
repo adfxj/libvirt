@@ -30,26 +30,6 @@ VIR_LOG_INIT("qemu.qemu_snic");
 
 
 static int
-qemuSnicDetachInterface(virDomainDefPtr def,
-                        virDomainNetDefPtr net)
-{
-    int ret = 0;
-    g_autofree char *bdfstr = NULL;
-    char port_uuid[VIR_UUID_STRING_BUFLEN];
-
-    bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
-    if (virSnicDetachUserNetwork(def, net) < 0) {
-        virUUIDFormat(net->data.snic.uuid, port_uuid);
-        VIR_WARN(_("Failed to detach vf %s for port_uuid %s"), bdfstr, port_uuid);
-        ret = -1;
-    }
-    virSnicDeallocNetworkVF(def, net);
-    virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_NONE);
-    return ret;
-}
-
-
-static int
 qemuSnicAttachStorage(const virDomainDef *def,
                       virDomainDiskDefPtr disk)
 {
@@ -114,26 +94,7 @@ int
 qemuSnicDestroyInterface(virDomainDefPtr def,
                          virDomainNetDefPtr net)
 {
-    g_autofree char *bdfstr = NULL;
-    int ret = 0;
-
-    if (!net->data.snic.vf_addr) {
-        return ret;
-    }
-
-    bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
-    if (virSnicDelVdpaVf(net->data.snic.vhu->data.nix.path, bdfstr) < 0) {
-        VIR_ERROR(_("Failed to delete net vdpa vf %s"), bdfstr);
-        ret = -1;
-    }
-
-    virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_PROVISIONED);
-
-    if (qemuSnicDetachInterface(def, net) < 0) {
-        ret = -1;
-    }
-
-    return ret;
+    return virSnicInterfaceDetach(def, net);
 }
 
 int
