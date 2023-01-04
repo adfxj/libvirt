@@ -845,6 +845,37 @@ cleanup:
 }
 
 
+static int
+virSnicBF2InterfaceDetach(virDomainDefPtr def,
+                          virDomainNetDefPtr net)
+{
+    g_autofree char *bdfstr = NULL;
+    char port_uuid[VIR_UUID_STRING_BUFLEN];
+    int ret = 0;
+
+    if (!net->data.snic.vf_addr) {
+        return ret;
+    }
+
+    virUUIDFormat(net->data.snic.uuid, port_uuid);
+    bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
+    if (virSnicBF2DelVdpaVf(NULL, net->data.snic.vhu->data.nix.path, bdfstr) < 0) {
+        VIR_ERROR(_("Failed to delete net vdpa vf %s for port_uuid %s"),
+                    bdfstr, port_uuid);
+        ret = -1;
+    }
+    virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_PROVISIONED);
+
+    if (virSnicBF2DetachUserNetwork(def, net) < 0) {
+        VIR_WARN(_("Failed to detach vf %s for port_uuid %s"), bdfstr, port_uuid);
+        ret = -1;
+    }
+    virSnicBF2DeallocNetworkVF(def, net);
+    virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_NONE);
+    return ret;
+}
+
+
 struct snicDriver snicDriverBF2 = {
     .name = "BF2",
     .probe             = virSnicBF2Probe,
@@ -865,4 +896,5 @@ struct snicDriver snicDriverBF2 = {
     .detachVolume      = virSnicBF2DetachVolume,
     .resizeVolume      = virSnicBF2ResizeVolume,
     .interfaceAttach   = virSnicBF2InterfaceAttach,
+    .interfaceDetach   = virSnicBF2InterfaceDetach,
 };
