@@ -450,3 +450,17 @@ virSnicInterfaceDetach(virDomainDefPtr def, virDomainNetDefPtr net)
     }
     return drv_plugged->interfaceDetach(def, net);
 }
+
+
+int
+virSnicStorageAttach(const virDomainDefPtr def, virDomainDiskDefPtr disk)
+{
+    if (!virSnicProbe()) {
+        return -1;
+    }
+
+    if (!drv_plugged->storageAttach) {
+        return -1;
+    }
+    return drv_plugged->storageAttach(def, disk);
+}

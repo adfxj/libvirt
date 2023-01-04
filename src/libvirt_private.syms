@@ -1699,6 +1699,7 @@ virSnicInterfaceDetach;
 virSnicNetVFExist;
 virSnicProbe;
 virSnicResizeVolume;
+virSnicStorageAttach;
 
 
 # snic/snic_common.h
