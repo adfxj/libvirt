@@ -103,6 +103,24 @@ struct snicDriver {
     virSnicStorageResizeCB     storageResize;
 };
 
+
+typedef int
+(*virSnicStateInitialize)(virQEMUDriverPtr qemu_driver);
+typedef int
+(*virSnicStateCleanup)(void);
+
+struct virSnicStateDriver {
+    const char *name;
+    virSnicStateInitialize stateInitialize;
+    virSnicStateCleanup    stateCleanup;
+};
+
+int
+virSnicLoadDrivers(void);
+
+int
+virSnicRegisterDriver(struct snicDriver *driver, struct virSnicStateDriver *stateDriver);
+
 const char*
 virSnicProbe(void) G_GNUC_NO_INLINE;
 

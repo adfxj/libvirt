@@ -33,10 +33,20 @@
 
 VIR_LOG_INIT("snic.snic");
 
-static struct snicDriver *drivers[] = {
+static struct snicDriver *oldDrivers[] = {
     &snicDriverBF2,
     NULL
 };
+
+#define MAX_SNIC_DRIVERS 8
+typedef struct virSnicDriverInfo
+{
+    struct snicDriver *driver;
+    struct virSnicStateDriver *stateDriver;
+} virSnicDriverInfo;
+
+static virSnicDriverInfo drivers[MAX_SNIC_DRIVERS];
+
 
 static struct snicDriver *drv_plugged;
 
@@ -76,6 +86,36 @@ virSnicDataFree(virSnicDataPtr snicData)
 }
 
 
+int
+virSnicLoadDrivers(void)
+{
+    /*
+     * Call the register function of snic driver here
+     */
+    return 0;
+}
+
+
+int
+virSnicRegisterDriver(struct snicDriver* driver, struct virSnicStateDriver *stateDriver)
+{
+    int i;
+
+    for (i = 0; i < MAX_SNIC_DRIVERS; i++) {
+        if (!drivers[i].driver) {
+            break;
+        }
+    }
+    if (i == MAX_SNIC_DRIVERS) {
+        VIR_WARN("There are too much snic drivers to register");
+        return -1;
+    }
+    drivers[i].driver = driver;
+    drivers[i].stateDriver = stateDriver;
+    return 0;
+}
+
+
 /**
  * virSnicProbe:
  *
@@ -86,7 +126,7 @@ virSnicDataFree(virSnicDataPtr snicData)
 const char*
 virSnicProbe(void)
 {
-    struct snicDriver **drv = drivers;
+    struct snicDriver **drv = oldDrivers;
 
     if (drv_plugged) {
         return drv_plugged->name;
