@@ -952,7 +952,7 @@ virSnicBF2StorageResize(const virDomainDefPtr def G_GNUC_UNUSED,
 
 
 struct snicDriver snicDriverBF2 = {
-    .name = "BF2",
+    .name = SNIC_DRIVER_BF2_NAME,
     .probe             = virSnicBF2Probe,
     .initialize        = virSnicBF2Initialize,
     .cleanup           = virSnicBF2Cleanup,
@@ -963,3 +963,18 @@ struct snicDriver snicDriverBF2 = {
     .storageDetach     = virSnicBF2StorageDetach,
     .storageResize      = virSnicBF2StorageResize,
 };
+
+struct virSnicStateDriver snicStateDriverBF2 = {
+    .name = SNIC_DRIVER_BF2_NAME,
+    .stateInitialize = virSnicBF2Initialize,
+    .stateCleanup    = virSnicBF2Cleanup,
+};
+
+int virSnicBF2RegisterDriver(void)
+{
+    if (virSnicBF2Probe(NULL) < 0) {
+        VIR_INFO("No snic bf2 driver probed");
+        return -1;
+    }
+    return virSnicRegisterDriver(&snicDriverBF2, &snicStateDriverBF2);
+}

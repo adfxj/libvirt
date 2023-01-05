@@ -92,6 +92,7 @@ virSnicLoadDrivers(void)
     /*
      * Call the register function of snic driver here
      */
+    virSnicBF2RegisterDriver();
     return 0;
 }
 

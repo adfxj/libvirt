@@ -20,4 +20,7 @@
 
 #pragma once
 
+#define SNIC_DRIVER_BF2_NAME  "bf2"
 extern struct snicDriver snicDriverBF2;
+
+int virSnicBF2RegisterDriver(void);
