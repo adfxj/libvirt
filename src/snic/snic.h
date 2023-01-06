@@ -46,6 +46,12 @@ struct _virSnicPFData {
 void virSnicPFDataFree(virSnicPFDataPtr pfdata);
 
 
+typedef enum virSnicType {
+    VIR_SNIC_TYPE_DPU = 1,
+} virSnicType;
+
+
+
 struct snicDriver;
 typedef struct _virSnicData virSnicData;
 typedef virSnicData *virSnicDataPtr;
@@ -123,6 +129,9 @@ virSnicRegisterDriver(struct snicDriver *driver, struct virSnicStateDriver *stat
 
 const char*
 virSnicProbe(void) G_GNUC_NO_INLINE;
+
+bool
+virSnicSupportType(virSnicType type) G_GNUC_NO_INLINE;
 
 int
 virSnicInitialize(virQEMUDriverPtr qemu_driver) G_GNUC_NO_INLINE;

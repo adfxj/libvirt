@@ -171,6 +171,25 @@ virSnicProbe(void)
 }
 
 
+bool
+virSnicSupportType(virSnicType type)
+{
+    int i;
+
+    for (i = 0; i < MAX_SNIC_DRIVERS; i++) {
+        if (!drivers[i].driver) {
+            break;
+        }
+        if (type == VIR_SNIC_TYPE_DPU &&
+            strcmp(drivers[i].driver->name, SNIC_DRIVER_BF2_NAME) == 0) {
+            return true;
+
+        }
+    }
+    return false;
+}
+
+
 int
 virSnicInitialize(virQEMUDriverPtr qemu_driver)
 {

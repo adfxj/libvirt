@@ -1690,6 +1690,7 @@ virSnicProbe;
 virSnicStorageAttach;
 virSnicStorageDetach;
 virSnicStorageResize;
+virSnicSupportType;
 
 
 # snic/snic_common.h
