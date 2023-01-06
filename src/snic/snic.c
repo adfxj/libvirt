@@ -166,10 +166,17 @@ virSnicInitialize(virQEMUDriverPtr qemu_driver)
 int
 virSnicCleanup(void)
 {
-    if (!drv_plugged || !drv_plugged->cleanup) {
-        return 0;
+    int i = 0;
+
+    for (i = 0; i < MAX_SNIC_DRIVERS; i++) {
+        if (!drivers[i].driver) {
+            break;
+        }
+        if (drivers[i].active) {
+            drivers[i].stateDriver->stateCleanup();
+        }
     }
-    return drv_plugged->cleanup();
+    return 0;
 }
 
 
