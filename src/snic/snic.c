@@ -118,6 +118,31 @@ virSnicRegisterDriver(struct snicDriver* driver, struct virSnicStateDriver *stat
 }
 
 
+static struct snicDriver *
+virSnicGetDriver(const char *name)
+{
+    int i;
+
+    for (i = 0; i < MAX_SNIC_DRIVERS; i++) {
+        if (!drivers[i].driver) {
+            break;
+        }
+        if (strcmp(drivers[i].driver->name, name) == 0) {
+            if (drivers[i].active) {
+                return drivers[i].driver;
+            } else {
+                virReportError(VIR_ERR_INTERNAL_ERROR,
+                               _("The %s snic driver state is invalid, "
+                                 "please fix it up first"), name);
+                return NULL;
+            }
+        }
+    }
+    virReportError(VIR_ERR_INTERNAL_ERROR, _("No available snic driver"));
+    return NULL;
+}
+
+
 /**
  * virSnicProbe:
  *
@@ -190,66 +215,90 @@ virSnicCleanup(void)
 char*
 virSnicGetXMLDesc(void)
 {
-    if (!virSnicProbe()) {
+    const char *defaultName = SNIC_DRIVER_BF2_NAME;
+    struct snicDriver *driver;
+
+    driver = virSnicGetDriver(defaultName);
+    if (!driver) {
         return NULL;
     }
 
-    return drv_plugged->xmldesc();
+    if (!driver->xmldesc) {
+        return NULL;
+    }
+
+    return driver->xmldesc();
 }
 
 
 int
 virSnicInterfaceAttach(virDomainDefPtr def, virDomainNetDefPtr net)
 {
-    if (!virSnicProbe()) {
+    const char *defaultName = SNIC_DRIVER_BF2_NAME;
+    struct snicDriver *driver;
+
+    driver = virSnicGetDriver(defaultName);
+    if (!driver) {
         return -1;
     }
 
-    if (!drv_plugged->interfaceAttach) {
+    if (!driver->interfaceAttach) {
         return -1;
     }
-    return drv_plugged->interfaceAttach(def, net);
+    return driver->interfaceAttach(def, net);
 }
 
 int
 virSnicInterfaceDetach(virDomainDefPtr def, virDomainNetDefPtr net)
 {
-    if (!virSnicProbe()) {
+    const char *defaultName = SNIC_DRIVER_BF2_NAME;
+    struct snicDriver *driver;
+
+    driver = virSnicGetDriver(defaultName);
+    if (!driver) {
         return -1;
     }
 
-    if (!drv_plugged->interfaceDetach) {
+    if (!driver->interfaceDetach) {
         return -1;
     }
-    return drv_plugged->interfaceDetach(def, net);
+    return driver->interfaceDetach(def, net);
 }
 
 
 int
 virSnicStorageAttach(const virDomainDefPtr def, virDomainDiskDefPtr disk)
 {
-    if (!virSnicProbe()) {
+    const char *defaultName = SNIC_DRIVER_BF2_NAME;
+    struct snicDriver *driver;
+
+    driver = virSnicGetDriver(defaultName);
+    if (!driver) {
         return -1;
     }
 
-    if (!drv_plugged->storageAttach) {
+    if (!driver->storageAttach) {
         return -1;
     }
-    return drv_plugged->storageAttach(def, disk);
+    return driver->storageAttach(def, disk);
 }
 
 
 int
 virSnicStorageDetach(virDomainDefPtr def, virDomainDiskDefPtr disk)
 {
-    if (!virSnicProbe()) {
+    const char *defaultName = SNIC_DRIVER_BF2_NAME;
+    struct snicDriver *driver;
+
+    driver = virSnicGetDriver(defaultName);
+    if (!driver) {
         return -1;
     }
 
-    if (!drv_plugged->storageDetach) {
+    if (!driver->storageDetach) {
         return -1;
     }
-    return drv_plugged->storageDetach(def, disk);
+    return driver->storageDetach(def, disk);
 }
 
 
@@ -265,13 +314,17 @@ virSnicStorageResize(const virDomainDefPtr def,
                      virDomainDiskDefPtr disk,
                      unsigned long long new_size)
 {
-    if (!virSnicProbe()) {
+    const char *defaultName = SNIC_DRIVER_BF2_NAME;
+    struct snicDriver *driver;
+
+    driver = virSnicGetDriver(defaultName);
+    if (!driver) {
         return -1;
     }
 
-    if (!drv_plugged->storageResize) {
+    if (!driver->storageResize) {
         return -1;
     }
-    return drv_plugged->storageResize(def, disk, new_size);
+    return driver->storageResize(def, disk, new_size);
 }
 
