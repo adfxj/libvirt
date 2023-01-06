@@ -32,7 +32,6 @@ qemu_driver_sources = [
   'qemu_saveimage.c',
   'qemu_security.c',
   'qemu_snapshot.c',
-  'qemu_snic.c',
   'qemu_slirp.c',
   'qemu_tpm.c',
   'qemu_upgrade.c',

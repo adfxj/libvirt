@@ -30,7 +30,7 @@
 #include "qemu_security.h"
 #include "qemu_slirp.h"
 #include "qemu_block.h"
-#include "qemu_snic.h"
+#include "snic/snic.h"
 #include "cpu/cpu.h"
 #include "viralloc.h"
 #include "virlog.h"
@@ -1810,7 +1810,7 @@ qemuBuildDiskDeviceStr(const virDomainDef *def,
         return NULL;
 
     if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC &&
-        qemuSnicStartStorage(def, disk) < 0) {
+        virSnicStorageAttach((const virDomainDefPtr)def, disk) < 0) {
         return NULL;
     }
 
@@ -8354,7 +8354,7 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
     case VIR_DOMAIN_NET_TYPE_SNIC:
         requireNicdev = true;
 
-        if (qemuSnicStartInterface(def, net) < 0) {
+        if (virSnicInterfaceAttach(def, net) < 0) {
             goto cleanup;
         }
         snicvf_attached = true;
@@ -8558,7 +8558,7 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
         virErrorPtr saved_err;
 
         if (snicvf_attached) {
-            qemuSnicDestroyInterface(def, net);
+            virSnicInterfaceDetach(def, net);
         }
 
         virErrorPreserveLast(&saved_err);

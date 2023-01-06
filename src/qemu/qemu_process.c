@@ -52,7 +52,6 @@
 #include "qemu_command.h"
 #include "qemu_hostdev.h"
 #include "qemu_hotplug.h"
-#include "qemu_snic.h"
 #include "qemu_migration.h"
 #include "qemu_migration_params.h"
 #include "qemu_interface.h"
@@ -62,6 +61,7 @@
 #include "qemu_backup.h"
 #include "qemu_dbus.h"
 #include "qemu_snapshot.h"
+#include "snic/snic.h"
 
 #include "cpu/cpu.h"
 #include "cpu/cpu_x86.h"
@@ -7981,7 +7981,7 @@ void qemuProcessStop(virQEMUDriverPtr driver,
         ignore_value(qemuRemoveSharedDevice(driver, &dev, vm->def->name));
 
         if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
-            qemuSnicDestroyStorage(vm->def, disk);
+            virSnicStorageDetach(vm->def, disk);
         }
 
     }
@@ -8022,7 +8022,7 @@ void qemuProcessStop(virQEMUDriverPtr driver,
 #endif
             break;
         case VIR_DOMAIN_NET_TYPE_SNIC:
-            qemuSnicDestroyInterface(def, net);
+            virSnicInterfaceDetach(def, net);
             break;
         case VIR_DOMAIN_NET_TYPE_USER:
         case VIR_DOMAIN_NET_TYPE_VHOSTUSER:

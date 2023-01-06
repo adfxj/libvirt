@@ -34,7 +34,7 @@
 #include "qemu_process.h"
 #include "qemu_security.h"
 #include "qemu_block.h"
-#include "qemu_snic.h"
+#include "snic/snic.h"
 #include "domain_audit.h"
 #include "netdev_bandwidth_conf.h"
 #include "domain_nwfilter.h"
@@ -783,7 +783,7 @@ qemuDomainAttachDiskGeneric(virQEMUDriverPtr driver,
 
  cleanup:
     if (ret < 0) {
-        qemuSnicDestroyStorage(vm->def, disk);
+        virSnicStorageDetach(vm->def, disk);
         ignore_value(qemuDomainStorageSourceChainAccessRevoke(driver, vm, disk->src));
     }
     qemuDomainSecretDiskDestroy(disk);
@@ -1371,7 +1371,7 @@ qemuDomainAttachNetDevice(virQEMUDriverPtr driver,
                                                    &net->ifname) < 0)
             goto cleanup;
 
-        if (qemuSnicStartInterface(vm->def, net) < 0)
+        if (virSnicInterfaceAttach(vm->def, net) < 0)
             goto cleanup;
         vdpavf_attached = true;
 
@@ -1540,7 +1540,7 @@ qemuDomainAttachNetDevice(virQEMUDriverPtr driver,
             qemuDomainReleaseDeviceAddress(vm, &net->info);
 
         if (vdpavf_attached) {
-            qemuSnicDestroyInterface(vm->def, net);
+            virSnicInterfaceDetach(vm->def, net);
         }
 
         if (iface_connected) {
@@ -4431,7 +4431,7 @@ qemuDomainRemoveDiskDevice(virQEMUDriverPtr driver,
     ignore_value(qemuRemoveSharedDevice(driver, &dev, vm->def->name));
 
     if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
-        qemuSnicDestroyStorage(vm->def, disk);
+        virSnicStorageDetach(vm->def, disk);
     }
 
     if (virStorageSourceChainHasManagedPR(disk->src) &&
