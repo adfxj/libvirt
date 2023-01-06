@@ -66,15 +66,6 @@ struct _virSnicData {
 void virSnicDataFree(virSnicDataPtr snicData);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSnicData, virSnicDataFree);
 
-typedef int
-(*virSnicProbeCB)(struct snicDriver *drv);
-
-typedef int
-(*virSnicInitializeCB)(virQEMUDriverPtr qemu_driver);
-
-typedef int
-(*virSnicCleanupCB)(void);
-
 typedef char *
 (*virSnicGetXMLDescCB)(void);
 
@@ -98,9 +89,6 @@ typedef int
 
 struct snicDriver {
     const char *name;
-    virSnicProbeCB             probe;
-    virSnicInitializeCB        initialize;
-    virSnicCleanupCB           cleanup;
     virSnicGetXMLDescCB        xmldesc;
     virSnicInterfaceAttachCB   interfaceAttach;
     virSnicInterfaceDetachCB   interfaceDetach;

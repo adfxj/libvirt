@@ -1686,7 +1686,6 @@ virSnicInitialize;
 virSnicInterfaceAttach;
 virSnicInterfaceDetach;
 virSnicLoadDrivers;
-virSnicProbe;
 virSnicStorageAttach;
 virSnicStorageDetach;
 virSnicStorageResize;

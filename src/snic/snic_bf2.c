@@ -953,9 +953,6 @@ virSnicBF2StorageResize(const virDomainDefPtr def G_GNUC_UNUSED,
 
 struct snicDriver snicDriverBF2 = {
     .name = SNIC_DRIVER_BF2_NAME,
-    .probe             = virSnicBF2Probe,
-    .initialize        = virSnicBF2Initialize,
-    .cleanup           = virSnicBF2Cleanup,
     .xmldesc           = virSnicBF2GetXMLDesc,
     .interfaceAttach   = virSnicBF2InterfaceAttach,
     .interfaceDetach   = virSnicBF2InterfaceDetach,

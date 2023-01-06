@@ -33,11 +33,6 @@
 
 VIR_LOG_INIT("snic.snic");
 
-static struct snicDriver *oldDrivers[] = {
-    &snicDriverBF2,
-    NULL
-};
-
 #define MAX_SNIC_DRIVERS 8
 typedef struct virSnicDriverInfo
 {
@@ -47,9 +42,6 @@ typedef struct virSnicDriverInfo
 } virSnicDriverInfo;
 
 static virSnicDriverInfo drivers[MAX_SNIC_DRIVERS];
-
-
-static struct snicDriver *drv_plugged;
 
 
 void
@@ -139,34 +131,6 @@ virSnicGetDriver(const char *name)
         }
     }
     virReportError(VIR_ERR_INTERNAL_ERROR, _("No available snic driver"));
-    return NULL;
-}
-
-
-/**
- * virSnicProbe:
- *
- * Probe Snic devices on current host.
- *
- * Returns plugged on snic name.
- */
-const char*
-virSnicProbe(void)
-{
-    struct snicDriver **drv = oldDrivers;
-
-    if (drv_plugged) {
-        return drv_plugged->name;
-    }
-
-    while ((*drv)) {
-        if ((*drv)->probe(*drv) == 0) {
-            drv_plugged = *drv;
-            return (*drv)->name;
-        }
-        drv++;
-    }
-
     return NULL;
 }
 
