@@ -1376,7 +1376,7 @@ virQEMUDriverGetHostSnic(virQEMUDriverPtr driver, bool *snic)
 {
     qemuDriverLock(driver);
 
-    *snic = !!virSnicProbe();
+    *snic = virSnicSupportType(VIR_SNIC_TYPE_DPU);
 
     qemuDriverUnlock(driver);
 
