@@ -43,6 +43,7 @@ typedef struct virSnicDriverInfo
 {
     struct snicDriver *driver;
     struct virSnicStateDriver *stateDriver;
+    bool active;
 } virSnicDriverInfo;
 
 static virSnicDriverInfo drivers[MAX_SNIC_DRIVERS];
@@ -148,14 +149,17 @@ virSnicProbe(void)
 int
 virSnicInitialize(virQEMUDriverPtr qemu_driver)
 {
-    if (!virSnicProbe()) {
-        return -1;
-    }
+    int i = 0;
 
-    if (!drv_plugged->initialize) {
-        return 0;
+    for (i = 0; i < MAX_SNIC_DRIVERS; i++) {
+        if (!drivers[i].driver) {
+            break;
+        }
+        if (drivers[i].stateDriver->stateInitialize(qemu_driver) == 0) {
+            drivers[i].active = true;
+        }
     }
-    return drv_plugged->initialize(qemu_driver);
+    return 0;
 }
 
 
