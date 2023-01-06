@@ -20981,5 +20981,6 @@ int qemuRegister(void)
         return -1;
     if (virRegisterStateDriver(&qemuStateDriver) < 0)
         return -1;
+    virSnicLoadDrivers();
     return 0;
 }
