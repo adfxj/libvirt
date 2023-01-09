@@ -172,7 +172,7 @@ static int SnicVdpaIterateSnicDevs(virSnicDevObjPtr snicdev,
         bdf_str = virPCIDeviceAddressAsString(&(diskdef->vf_addr));
         if (virJSONValueObjectCreate(&vfparam,
                                      "s:vfdev", bdf_str,
-                                     "s:socket_file", netdef->unix_path,
+                                     "s:socket_file", diskdef->unix_path,
                                      "b:type", false,
                                      NULL) < 0) {
             VIR_WARN("Failed to create vdpa vf param for attach '%s'",
