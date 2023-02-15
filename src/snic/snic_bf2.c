@@ -507,13 +507,17 @@ virSnicBF2GetAvailVF(virSnicDeviceTyper type)
 
 
 static bool
-virSnicBF2IsVFAvail(virPCIDeviceAddressPtr vf_addr,
-                    virSnicDeviceTyper type)
+virSnicBF2CheckVF(virPCIDeviceAddressPtr vf_addr,
+                  virSnicDeviceTyper type)
 {
     g_autoptr(virSNICDevStatsList) statslist = NULL;
     size_t i;
+    g_autofree char *bdfstr = NULL;
 
+    bdfstr = virPCIDeviceAddressAsString(vf_addr);
     if (!virSnicBF2SnicVFExist(vf_addr, type)) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       _("The supplied snic vf %s is not exist"), bdfstr);
         return false;
     }
 
@@ -524,6 +528,8 @@ virSnicBF2IsVFAvail(virPCIDeviceAddressPtr vf_addr,
         }
         if (virPCIDeviceAddressEqual(vf_addr,
                                      &statslist->devs[i]->vf_addr)) {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           _("The supplied snic vf %s is busy"), bdfstr);
             return false;
         }
     }
@@ -541,9 +547,7 @@ virSnicBF2AllocNetworkVF(virDomainDefPtr def, virDomainNetDefPtr net)
 
     /* Try to allocate the specified vf */
     if (net->data.snic.vf_addr) {
-        if (!virSnicBF2IsVFAvail(net->data.snic.vf_addr, SNIC_DEVICE_TYPE_NET)) {
-            virReportError(VIR_ERR_INTERNAL_ERROR,
-                           _("The supplied snic net vf is not available"));
+        if (!virSnicBF2CheckVF(net->data.snic.vf_addr, SNIC_DEVICE_TYPE_NET)) {
             goto cleanup;
         }
     } else {
@@ -598,9 +602,7 @@ virSnicBF2AllocDiskVF(const virDomainDef *def, virDomainDiskDefPtr disk)
     virMutexLock(&bf2State.lock);
     /* Try to allocate the specified vf */
     if (snic->vf_addr) {
-        if (!virSnicBF2IsVFAvail(snic->vf_addr, SNIC_DEVICE_TYPE_BLK)) {
-            virReportError(VIR_ERR_INTERNAL_ERROR,
-                           _("The supplied snic blk vf is not available"));
+        if (!virSnicBF2CheckVF(snic->vf_addr, SNIC_DEVICE_TYPE_BLK)) {
             goto cleanup;
         }
     } else {
