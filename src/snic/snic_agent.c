@@ -42,10 +42,12 @@ SnicAgentCreateInterfaceParams(virSNICNetDefPtr config);
 static virJSONValuePtr
 SnicAgentCreateVolumeParams(virSNICDiskDefPtr config);
 
+
 static int
-SnicAgentRequest(const char *method,
-                 virJSONValuePtr params,
-                 virJSONRPCResponsePtr *resp)
+SnicAgentRequestTimeout(const char *method,
+                        virJSONValuePtr params,
+                        int timeout,
+                        virJSONRPCResponsePtr *resp)
 {
     if (!rpcClient) {
         virJSONValueFree(params);
@@ -53,7 +55,16 @@ SnicAgentRequest(const char *method,
                        "Snic agent unavailable, please initialize it at first");
         return -1;
     }
-    return virJSONRPCClientCallMethod(rpcClient, method, params, resp);
+    return virJSONRPCClientCallMethod(rpcClient, method, params, timeout, resp);
+}
+
+
+static int
+SnicAgentRequest(const char *method,
+                 virJSONValuePtr params,
+                 virJSONRPCResponsePtr *resp)
+{
+    return SnicAgentRequestTimeout(method, params, -1, resp);
 }
 
 

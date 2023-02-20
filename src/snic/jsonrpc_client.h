@@ -108,8 +108,10 @@ int virJSONRPCClientEnableHeartbeat(virJSONRPCClientPtr client,
 int virJSONRPCClientCallMethod(virJSONRPCClientPtr client,
                                const char *method,
                                virJSONValuePtr jparam,
+                               int timeout,
                                virJSONRPCResponsePtr *resp);
 int virJSONRPCClientCallMethodParamStr(virJSONRPCClientPtr client,
                                        const char *method,
                                        const char *param,
+                                       int timeout,
                                        virJSONRPCResponsePtr *resp);

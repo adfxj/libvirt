@@ -64,11 +64,10 @@ static int testSendJSONObject(const void *opaque)
         return -1;
     }
 
-
-
     ret = virJSONRPCClientCallMethod(data->client,
                                      "sayHello2",
                                      params,
+                                     -1,
                                     &resp);
 
     if (!ret) {
@@ -89,6 +88,7 @@ static int testSendJSONString(const void *opaque)
     ret = virJSONRPCClientCallMethodParamStr(data->client,
                                              "sayHello",
                                              "{\"key\": \"myvalue\"}",
+                                             -1,
                                              &resp);
     if (!ret) {
         testOutputRepsonse("sayHello", resp);

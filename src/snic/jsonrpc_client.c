@@ -342,6 +342,7 @@ virJSONRPCClientSend(virNetSocketPtr sock,
 static int
 virJSONRPCClientSendRequest(virJSONRPCClientPtr client,
                             const char *message,
+                            int timeout,
                             char **result)
 {
     virNetSocketPtr sock;
@@ -352,9 +353,10 @@ virJSONRPCClientSendRequest(virJSONRPCClientPtr client,
         return -1;
     }
     virNetSocketSetBlocking(sock, true);
-    virNetSocketSetSendTimeout(sock, 5);
-    virNetSocketSetRecvTimeout(sock, 5);
-    
+    if (timeout > 0) {
+        virNetSocketSetSendTimeout(sock, timeout);
+        virNetSocketSetRecvTimeout(sock, timeout);
+    }
     if (virJSONRPCClientSend(sock, message) < 0) {
         goto out;
     }
@@ -435,6 +437,7 @@ int
 virJSONRPCClientCallMethod(virJSONRPCClientPtr client,
                            const char *method,
                            virJSONValuePtr jparam,
+                           int timeout,
                            virJSONRPCResponsePtr *resp)
 {
     int ret = -1;
@@ -446,7 +449,7 @@ virJSONRPCClientCallMethod(virJSONRPCClientPtr client,
      */
 
     virJSONRPCClientBuildRequest(method, jparam, &reqstr);
-    ret = virJSONRPCClientSendRequest(client, reqstr, &respstr);
+    ret = virJSONRPCClientSendRequest(client, reqstr, timeout, &respstr);
     if (ret) {
         return -1;
     }
@@ -462,6 +465,7 @@ int
 virJSONRPCClientCallMethodParamStr(virJSONRPCClientPtr client,
                                    const char *method,
                                    const char *param,
+                                   int timeout,
                                    virJSONRPCResponsePtr *resp)
 {
     virJSONValuePtr jparam;
@@ -473,5 +477,5 @@ virJSONRPCClientCallMethodParamStr(virJSONRPCClientPtr client,
         return -1;
     }
 
-    return virJSONRPCClientCallMethod(client, method, jparam, resp);
+    return virJSONRPCClientCallMethod(client, method, jparam, timeout, resp);
 }

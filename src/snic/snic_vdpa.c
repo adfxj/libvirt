@@ -38,9 +38,10 @@ static void *snic_devs;
 static char vdpaServiceID[64];
 
 static int
-SnicVdpaRequest(const char *method,
-                 virJSONValuePtr params,
-                 virJSONRPCResponsePtr *resp)
+SnicVdpaRequestTimeout(const char *method,
+                      virJSONValuePtr params,
+                      int timeout,
+                      virJSONRPCResponsePtr *resp)
 {
     if (!rpcClient) {
         virJSONValueFree(params);
@@ -48,7 +49,16 @@ SnicVdpaRequest(const char *method,
                        "Snic vdpa unavailable, please start dpdk-vdpa service first");
         return -1;
     }
-    return virJSONRPCClientCallMethod(rpcClient, method, params, resp);
+    return virJSONRPCClientCallMethod(rpcClient, method, params, timeout, resp);
+}
+
+
+static int
+SnicVdpaRequest(const char *method,
+                 virJSONValuePtr params,
+                 virJSONRPCResponsePtr *resp)
+{
+    return SnicVdpaRequestTimeout(method, params, -1, resp);
 }
 
 
