@@ -215,12 +215,6 @@ SnicAgentSyncState(void *apaque G_GNUC_UNUSED)
                              SnicAgentIterateSnicDevs,
                              &syncParams);
 
-    if (!virJSONValueArraySize(syncParams.interfaces) &&
-        !virJSONValueArraySize(syncParams.volumes)) {
-        virJSONValueFree(syncParams.interfaces);
-        virJSONValueFree(syncParams.volumes);
-        return 0;
-    }
     if (virJSONValueObjectCreate(&params,
                                  "s:action", method,
                                  "a:interfaces", &syncParams.interfaces,
