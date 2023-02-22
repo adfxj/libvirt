@@ -97,6 +97,7 @@ static int
 SnicAgentHandleHeartbeat(void *opaque G_GNUC_UNUSED)
 {
     g_autoptr(virJSONRPCResponse) resp = NULL;
+    virJSONValuePtr jdata = NULL;
     const char *uuid = NULL;
     virJSONValuePtr params = NULL;
 
@@ -120,7 +121,12 @@ SnicAgentHandleHeartbeat(void *opaque G_GNUC_UNUSED)
         return -1;
     }
 
-    uuid = virJSONValueObjectGetString(resp->u.result, "uuid");
+    jdata = virJSONValueObjectGetObject(resp->u.result, "data");
+    if (!jdata) {
+        VIR_WARN("Invalid response from %s method", METHOD_SNIC_AGENT_HEARTBEAT);
+        return -1;
+    }
+    uuid = virJSONValueObjectGetString(jdata, "sid");
     if (!uuid || !uuid[0]) {
         VIR_WARN("Snic agent doesn't provide service id");
         return -1;
