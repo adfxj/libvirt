@@ -49,12 +49,12 @@ virSnicHeartbeatDispose(void *obj)
 }
 
 
-virSnicHeartbeatPtr virSnicHeartbeatNew2(int interval,
-                                         unsigned int count,
-                                         void *opaque,
-                                         virSnicHeartbeatProcessFunc handleCB,
-                                         virSnicHeartbeatStateChanged stateChangedCB,
-                                         virSnicHeartbeatFreeFunc freeCB)
+virSnicHeartbeatPtr virSnicHeartbeatNew(int interval,
+                                        unsigned int count,
+                                        void *opaque,
+                                        virSnicHeartbeatProcessFunc handleCB,
+                                        virSnicHeartbeatStateChanged stateChangedCB,
+                                        virSnicHeartbeatFreeFunc freeCB)
 {
     virSnicHeartbeatPtr hb = NULL;
 
@@ -81,7 +81,7 @@ virSnicHeartbeatPtr virSnicHeartbeatNew2(int interval,
 
 
 static void
-virSnicHeartbeatTimer2(int timer G_GNUC_UNUSED, void *opaque)
+virSnicHeartbeatTimer(int timer G_GNUC_UNUSED, void *opaque)
 {
     virSnicHeartbeatPtr hb = (virSnicHeartbeatPtr)opaque;
     g_autoptr(virJSONValue) params = NULL;
@@ -134,7 +134,7 @@ cleanup:
 
 
 int
-virSnicHeartbeatStart2(virSnicHeartbeatPtr hb)
+virSnicHeartbeatStart(virSnicHeartbeatPtr hb)
 {
     virObjectLock(hb);
     if (hb->timer >= 0) {
@@ -144,7 +144,7 @@ virSnicHeartbeatStart2(virSnicHeartbeatPtr hb)
     }
 
     /* Send heartbeat immidiately */
-    hb->timer = virEventAddTimeout(0, virSnicHeartbeatTimer2,
+    hb->timer = virEventAddTimeout(0, virSnicHeartbeatTimer,
                                    hb, virObjectFreeCallback);
     if (hb->timer < 0) {
         VIR_DEBUG("Add heartbeat timer failed");

@@ -238,7 +238,7 @@ int virJSONRPCClientEnableHeartbeat(virJSONRPCClientPtr client,
     virSnicHeartbeatPtr hb = NULL;
 
 
-    if (!(hb = virSnicHeartbeatNew2(interval, countToDeath,
+    if (!(hb = virSnicHeartbeatNew(interval, countToDeath,
                                     client,
                                     virJSONRPCClientHanldeHeartbeat,
                                     virJSONRPCClientStateChangedCallback,
@@ -256,7 +256,7 @@ int virJSONRPCClientEnableHeartbeat(virJSONRPCClientPtr client,
      */
     virObjectRef(client);
 
-    if (virSnicHeartbeatStart2(client->heartbeat) < 0) {
+    if (virSnicHeartbeatStart(client->heartbeat) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR, "Snic agent {ip:%s, port:%s} heartbeat start failed",
                 client->ip,
                 client->port);

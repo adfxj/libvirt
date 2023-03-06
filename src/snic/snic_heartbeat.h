@@ -55,13 +55,13 @@ struct _virSnicHeartbeat{
 };
 
 
-virSnicHeartbeatPtr virSnicHeartbeatNew2(int interval,
-                                         unsigned int count,
-                                         void *opaque,
-                                         virSnicHeartbeatProcessFunc processCB,
-                                         virSnicHeartbeatStateChanged stateChangedCB,
-                                         virSnicHeartbeatFreeFunc freeCB);
+virSnicHeartbeatPtr virSnicHeartbeatNew(int interval,
+                                        unsigned int count,
+                                        void *opaque,
+                                        virSnicHeartbeatProcessFunc processCB,
+                                        virSnicHeartbeatStateChanged stateChangedCB,
+                                        virSnicHeartbeatFreeFunc freeCB);
 
-int virSnicHeartbeatStart2(virSnicHeartbeatPtr hb);
+int virSnicHeartbeatStart(virSnicHeartbeatPtr hb);
 int virSnicHeartbeatStop(virSnicHeartbeatPtr hb);
 bool virSnicHeartbeatIsDead(virSnicHeartbeatPtr hb);
