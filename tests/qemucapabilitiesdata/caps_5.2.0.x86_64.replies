@@ -2349,6 +2349,10 @@
       "parent": "megasas-base"
     },
     {
+      "name": "chardev-qemu-vdagent",
+      "parent": "chardev"
+    },
+    {
       "name": "vhost-user-blk-pci",
       "parent": "vhost-user-blk-pci-base"
     },
@@ -21124,6 +21128,10 @@
           "type": "455"
         },
         {
+          "case": "qemu-vdagent",
+          "type": "455"
+        },
+        {
           "case": "vc",
           "type": "456"
         },
@@ -24304,6 +24312,7 @@
         "console",
         "spicevmc",
         "spiceport",
+        "qemu-vdagent",
         "vc",
         "ringbuf",
         "memory"

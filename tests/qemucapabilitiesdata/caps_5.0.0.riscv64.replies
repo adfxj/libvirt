@@ -873,6 +873,10 @@
       "parent": "ivshmem-common"
     },
     {
+      "name": "chardev-qemu-vdagent",
+      "parent": "chardev"
+    },
+    {
       "name": "chardev-vc",
       "parent": "chardev"
     },
@@ -15030,6 +15034,10 @@
           "type": "432"
         },
         {
+          "case": "qemu-vdagent",
+          "type": "433"
+        },
+        {
           "case": "vc",
           "type": "433"
         },
@@ -18060,6 +18068,7 @@
         "console",
         "spicevmc",
         "spiceport",
+        "qemu-vdagent",
         "vc",
         "ringbuf",
         "memory"

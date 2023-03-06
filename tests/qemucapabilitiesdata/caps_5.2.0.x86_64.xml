@@ -250,6 +250,7 @@
   <flag name='blockdev-mirror'/>
   <flag name='calc-dirty-rate'/>
   <flag name='cpr-fork'/>
+  <flag name='chardev.qemu-vdagent'/>
   <version>5001050</version>
   <kvmVersion>0</kvmVersion>
   <microcodeVersion>43100243</microcodeVersion>

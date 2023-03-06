@@ -1901,6 +1901,10 @@
       "parent": "chardev-ringbuf"
     },
     {
+      "name": "chardev-qemu-vdagent",
+      "parent": "chardev"
+    },
+    {
       "name": "accel",
       "parent": "object"
     },
@@ -19402,6 +19406,10 @@
           "type": "428"
         },
         {
+          "case": "qemu-vdagent",
+          "type": "434"
+        },
+        {
           "case": "vc",
           "type": "433"
         },
@@ -22339,6 +22347,7 @@
         "testdev",
         "stdio",
         "console",
+        "qemu-vdagent",
         "vc",
         "ringbuf",
         "memory"

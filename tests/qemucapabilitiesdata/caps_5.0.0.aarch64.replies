@@ -2951,6 +2951,10 @@
       "parent": "sys-bus-device"
     },
     {
+      "name": "chardev-qemu-vdagent",
+      "parent": "chardev"
+    },
+    {
       "name": "chardev-vc",
       "parent": "chardev"
     },
@@ -17944,6 +17948,10 @@
           "type": "428"
         },
         {
+          "case": "qemu-vdagent",
+          "type": "433"
+        },
+        {
           "case": "vc",
           "type": "433"
         },
@@ -20881,6 +20889,7 @@
         "testdev",
         "stdio",
         "console",
+        "qemu-vdagent",
         "vc",
         "ringbuf",
         "memory"

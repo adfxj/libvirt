@@ -857,6 +857,10 @@
       "parent": "chardev"
     },
     {
+      "name": "chardev-qemu-vdagent",
+      "parent": "chardev"
+    },
+    {
       "name": "chardev-vc",
       "parent": "chardev"
     },
@@ -14938,6 +14942,10 @@
           "type": "412"
         },
         {
+          "case": "qemu-vdagent",
+          "type": "417"
+        },
+        {
           "case": "vc",
           "type": "417"
         },
@@ -17361,6 +17369,7 @@
         "testdev",
         "stdio",
         "console",
+        "qemu-vdagent",
         "vc",
         "ringbuf",
         "memory"
