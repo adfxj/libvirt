@@ -455,6 +455,7 @@ SnicAgentCreateVolumeParams(virSNICDiskDefPtr config)
     }
 
     if (virJSONValueObjectCreate(&blkdev,
+                                 "S:serial", config->serial,
                                  "p:queue_num", config->queue_num,
                                  "p:queue_size", config->queue_size,
                                  "a:features", &feature,
