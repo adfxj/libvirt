@@ -8884,10 +8884,12 @@ qemuBuildInterfaceCommandLineUpgrade(virQEMUDriverPtr driver,
         break;
 
     case VIR_DOMAIN_NET_TYPE_SNIC:
-        /* FIXME: Support live upgrade */
-        virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
-                       _("snic interface dosen't support live upgrade right now"));
-        goto cleanup;
+        requireNicdev = true;
+
+        if (qemuInterfaceVhostuserConnect(driver, logManager, secManager,
+                                          cmd, def, net, qemuCaps, &chardev) < 0)
+            goto cleanup;
+        break;
 
     case VIR_DOMAIN_NET_TYPE_USER:
     case VIR_DOMAIN_NET_TYPE_ETHERNET:
