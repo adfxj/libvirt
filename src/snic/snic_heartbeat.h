@@ -40,12 +40,13 @@ typedef virSnicHeartbeat *virSnicHeartbeatPtr;
 struct _virSnicHeartbeat{
     virObjectLockable parent;
 
+    virThread heartbeatThread;
+    bool quit;
+
     bool dead;
     int interval;
     unsigned int count;
     unsigned int countToDeath;
-    time_t intervalStart;
-    int timer;
 
     virSnicHeartbeatProcessFunc processCB;
     virSnicHeartbeatFreeFunc freeCB;

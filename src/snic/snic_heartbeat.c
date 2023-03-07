@@ -69,7 +69,6 @@ virSnicHeartbeatPtr virSnicHeartbeatNew(int interval,
     hb->interval = interval;
     hb->count = count;
     hb->countToDeath = count;
-    hb->timer = -1;
     hb->dead = true;
     hb->client = opaque;
     hb->processCB = handleCB;
@@ -81,36 +80,25 @@ virSnicHeartbeatPtr virSnicHeartbeatNew(int interval,
 
 
 static void
-virSnicHeartbeatTimer(int timer G_GNUC_UNUSED, void *opaque)
+virSnicHeartbeatProcess(virSnicHeartbeatPtr hb)
 {
-    virSnicHeartbeatPtr hb = (virSnicHeartbeatPtr)opaque;
-    g_autoptr(virJSONValue) params = NULL;
-    int timeval;
     int ret;
-    time_t now = time(NULL);
-
-    virObjectRef(hb);
-    if (hb->interval < 0) {
-        goto cleanup;
-    }
-
-    if ((now - hb->intervalStart) < hb->interval) {
-        timeval = hb->interval - (now - hb->intervalStart);
-        virEventUpdateTimeout(hb->timer, timeval * 1000);
-        goto cleanup;
-    }
 
     ret = hb->processCB(hb->client, NULL);
     if (ret < 0) {
         hb->countToDeath--;
         if (!hb->dead && hb->countToDeath == 0) {
+            /*
+             * Case: the peer service stopped.
+             */
             hb->dead = true;
             hb->stateChangedCB(hb->client, hb->dead);
             hb->countToDeath = hb->count;
         }
     } else if (ret == 1) {
         /*
-         * to reflect the case that service id was changed,
+         * Case: the peer service restarted.
+         * To reflect the case that service id was changed,
          * we should firstly report the dead state, and immediately
          * the alive state
          */
@@ -120,62 +108,71 @@ virSnicHeartbeatTimer(int timer G_GNUC_UNUSED, void *opaque)
         hb->dead = false;
     } else {
         hb->countToDeath = hb->count;
+        /*
+         * Case: the peer service is normal.
+         */
         if (hb->dead) {
             hb->dead = false;
             hb->stateChangedCB(hb->client, hb->dead);
         }
     }
-    hb->intervalStart = time(NULL);
-    virEventUpdateTimeout(hb->timer, hb->interval * 1000);
-cleanup:
-    virObjectUnref(hb);
+
     return;
+}
+
+
+static void
+virSnicHeartbeatThread(void *opaque)
+{
+    virSnicHeartbeatPtr hb = opaque;
+    int i;
+
+    while (!hb->quit) {
+        i = 0;
+        virSnicHeartbeatProcess(hb);
+        while (i++ < hb->interval) {
+            if (hb->quit) {
+                break;
+            }
+            g_usleep(G_USEC_PER_SEC);
+        }
+    }
+
+    virObjectUnref(hb);
 }
 
 
 int
 virSnicHeartbeatStart(virSnicHeartbeatPtr hb)
 {
+    int ret = -1;
     virObjectLock(hb);
-    if (hb->timer >= 0) {
+    if (hb->heartbeatThread.thread > 0) {
         VIR_DEBUG("Heartbeat timer already enabled");
-        virObjectUnlock(hb);
-        return -1;
+        goto unlock_out;
     }
-
-    /* Send heartbeat immidiately */
-    hb->timer = virEventAddTimeout(0, virSnicHeartbeatTimer,
-                                   hb, virObjectFreeCallback);
-    if (hb->timer < 0) {
-        VIR_DEBUG("Add heartbeat timer failed");
-        virObjectUnlock(hb);
-        return -1;
-    }
-    VIR_INFO("Snic agent heartbeat started");
-
     virObjectRef(hb);
+    if (virThreadCreateFull(&hb->heartbeatThread,
+                            false,
+                            virSnicHeartbeatThread,
+                            "heartbeadthread",
+                            false,
+                            hb) < 0) {
+        VIR_ERROR(_("Failed to create heartbeat thread"));
+        virObjectUnref(hb);
+        goto unlock_out;
+    }
+    ret = 0;
+unlock_out:
     virObjectUnlock(hb);
-    return 0;
+    return ret;
 }
 
 
 int
 virSnicHeartbeatStop(virSnicHeartbeatPtr hb)
 {
-    virObjectLock(hb);
-    if (hb->timer < 0) {
-        VIR_DEBUG("Heartbeat timer already disabled");
-        virObjectUnlock(hb);
-        return -1;
-    }
-
-    virEventRemoveTimeout(hb->timer);
-    hb->timer = -1;
-
-    VIR_INFO("Snic agent heartbeat stopped");
-
-    virObjectUnref(hb);
-    virObjectUnlock(hb);
+    hb->quit = true;
     return 0;
 }
 
