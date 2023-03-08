@@ -10161,7 +10161,16 @@ qemuDomainBlockResize(virDomainPtr dom,
         virReportError(VIR_ERR_OPERATION_UNSUPPORTED, "%s",
                        _("block resize is not supported for vhostuser disk"));
         goto endjob;
+    } else if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
+        if (virSnicStorageResize(vm->def, disk, size)) {
+            virReportError(VIR_ERR_OPERATION_UNSUPPORTED, "%s",
+                           _("Failed to resize snic disk"));
+        } else {
+            ret = 0;
+        }
+        goto endjob;
     }
+
 
     /* qcow2 and qed must be sized on 512 byte blocks/sectors,
      * so adjust size if necessary to round up.
