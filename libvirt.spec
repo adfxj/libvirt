@@ -214,7 +214,7 @@
 Summary: Library providing a simple virtualization API
 Name: libvirt
 Version: 6.9.1.6
-Release: 1.2
+Release: 2.1
 License: LGPLv2+
 URL: https://libvirt.org/
 
@@ -1946,6 +1946,10 @@ exit 0
 
 
 %changelog
+* Thu Mar 09 2023 Bingsong Si <sibs@chinatelecom.cn> - 6.9.1.6-2.1
+- add vhost user blk support
+- add qemu caps accel
+
 * Thu Jan 12 2023 dengpengcheng <dengpc12@chinatelecom.cn>
 - add vnc support copy paste
 
