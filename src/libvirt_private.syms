@@ -1700,7 +1700,7 @@ virSNICNetDefListFree;
 
 # snic/snic_conf.h
 virSnicConfDispose;
-virSnicConfigLoadFile;
+virSnicConfigLoadBF2;
 virSnicGetDeviceType;
 virSnicGetRPCServerInfo;
 virSnicGetTotalQueues;

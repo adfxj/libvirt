@@ -1,5 +1,5 @@
 /*
- * snic_conf.c: prase snic-bf2.conf
+ * snic_conf.c: prase snic conf files
  *
  * Copyright (C) 2022 Chinatelecom, Inc.
  *
@@ -32,7 +32,9 @@
 
 VIR_LOG_INIT("snic.snic_conf");
 
-#define SNIC_CONF_FILE SYSCONFDIR"/""snic-bf2.conf"
+#define SNIC_CONF_FILE_BF2     SYSCONFDIR"/snic/snic-bf2.conf"
+#define SNIC_CONF_FILE_BF2_DEV SYSCONFDIR"/snic/snic-bf2-device.conf"
+
 static virSnicConf snic_conf;
 
 
@@ -76,7 +78,7 @@ virSnicDeviceTypePtr virSnicGetDeviceType(virSnicDeviceTyper type)
 
     case SNIC_DEVICE_TYPE_LAST:
     default:
-        VIR_INFO("wrong type(%d) for snic, maybe %s is not prased.", type, SNIC_CONF_FILE);
+        VIR_INFO("wrong device type(%d) for snic.", type);
         ret = NULL;
         break;
     };
@@ -118,24 +120,30 @@ void virSnicConfDispose(void)
 
 
 /**
- * virSnicConfigLoadFile:
- * load sinc conf, if failed, virSnicConfDispose will be called in qemuStateCleanup
+ * virSnicConfigLoadBF2:
+ * load sinc bf2  conf, if failed, virSnicConfDispose will be called in qemuStateCleanup
  *
  * Returns -1 in case of error, 0 in case of success.
  */
-int virSnicConfigLoadFile(void)
+int virSnicConfigLoadBF2(void)
 {
     g_autoptr(virConf) conf = NULL;
+    g_autoptr(virConf) devconf = NULL;
 
     /* Just check the file is readable before opening it, otherwise
     * libvirt emits an error.
     */
-    if (access(SNIC_CONF_FILE, R_OK) == -1) {
-        VIR_INFO("Could not read snic config file %s", SNIC_CONF_FILE);
+    if (access(SNIC_CONF_FILE_BF2, R_OK) == -1) {
+        VIR_INFO("Could not read snic bf2 config file %s", SNIC_CONF_FILE_BF2);
         return 0;
     }
 
-    if (!(conf = virConfReadFile(SNIC_CONF_FILE, 0)))
+    if (access(SNIC_CONF_FILE_BF2_DEV, R_OK) == -1) {
+        VIR_INFO("Could not read snic bf2 device config file %s", SNIC_CONF_FILE_BF2_DEV);
+        return 0;
+    }
+    if (!(conf = virConfReadFile(SNIC_CONF_FILE_BF2, 0)) ||
+        !(devconf = virConfReadFile(SNIC_CONF_FILE_BF2_DEV, 0)))
         return -1;
 
     virSnicConfDispose();
@@ -156,26 +164,28 @@ int virSnicConfigLoadFile(void)
         return -1;
 
     /* virt-net */
-    if (virConfGetValueStringList(conf, "virt_net_pf_bdfs", false, &snic_conf.net.pf_device_names) < 0)
-        return -1;
-
-    snic_conf.net.pf_num = virStringListLength((const char *const *)snic_conf.net.pf_device_names);
-
     if (virConfGetValueUInt(conf, "virt_net_vf_num_per_pf", &snic_conf.net.vf_num_per_pf) < 0)
         return -1;
 
     /* virt-blk */
-    if (virConfGetValueStringList(conf, "virt_blk_pf_bdfs", false, &snic_conf.blk.pf_device_names) < 0)
-        return -1;
-
-    snic_conf.blk.pf_num = virStringListLength((const char *const *)snic_conf.blk.pf_device_names);
-
     if (virConfGetValueUInt(conf, "virt_blk_vf_num_per_pf", &snic_conf.blk.vf_num_per_pf) < 0)
         return -1;
 
     /* others */
     if (virConfGetValueUInt(conf, "total_queues", &snic_conf.total_queues) < 0)
         return -1;
+
+    /* virt-net bdfs */
+    if (virConfGetValueStringList(devconf, "virt_net_pf_bdfs", false, &snic_conf.net.pf_device_names) < 0)
+        return -1;
+
+    snic_conf.net.pf_num = virStringListLength((const char *const *)snic_conf.net.pf_device_names);
+
+    /* virt-blk bdfs */
+    if (virConfGetValueStringList(devconf, "virt_blk_pf_bdfs", false, &snic_conf.blk.pf_device_names) < 0)
+        return -1;
+
+    snic_conf.blk.pf_num = virStringListLength((const char *const *)snic_conf.blk.pf_device_names);
 
     return 0;
 }

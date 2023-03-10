@@ -61,7 +61,7 @@ struct _virSnicConf {
 };
 
 
-int virSnicConfigLoadFile(void);
+int virSnicConfigLoadBF2(void);
 void virSnicConfDispose(void);
 uint32_t virSnicGetTotalQueues(void);
 virSnicRPCServerInfoPtr virSnicGetRPCServerInfo(void);

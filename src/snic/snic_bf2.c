@@ -177,7 +177,7 @@ virSnicBF2Initialize(virQEMUDriverPtr qemu_driver)
         return VIR_DRV_STATE_INIT_ERROR;
     }
 
-    if (virSnicConfigLoadFile() < 0) {
+    if (virSnicConfigLoadBF2() < 0) {
         return -1;
     }
 
