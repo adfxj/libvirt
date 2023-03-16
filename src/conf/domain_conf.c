@@ -66,7 +66,7 @@
 
 #define VIR_FROM_THIS VIR_FROM_DOMAIN
 
-#define SNIC_VHU_PRIFIX "/var/run/openvswitch/"
+#define SNIC_VHU_PRIFIX "/var/run/dpdk-vdpa/"
 
 VIR_LOG_INIT("conf.domain_conf");
 
