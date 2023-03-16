@@ -67,7 +67,7 @@ void virSnicDataFree(virSnicDataPtr snicData);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSnicData, virSnicDataFree);
 
 typedef char *
-(*virSnicGetXMLDescCB)(void);
+(*virSnicGetXMLDescCB)(unsigned int flags);
 
 typedef int
 (*virSnicInterfaceAttachCB)(virDomainDefPtr def, virDomainNetDefPtr net);
@@ -128,7 +128,7 @@ int
 virSnicCleanup(void) G_GNUC_NO_INLINE;
 
 char*
-virSnicGetXMLDesc(void) G_GNUC_NO_INLINE;
+virSnicGetXMLDesc(unsigned int flags) G_GNUC_NO_INLINE;
 
 int
 virSnicInterfaceAttach(virDomainDefPtr def, virDomainNetDefPtr net) G_GNUC_NO_INLINE;

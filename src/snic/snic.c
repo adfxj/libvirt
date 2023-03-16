@@ -196,7 +196,7 @@ virSnicCleanup(void)
  * Returns snic resource description xml.
  */
 char*
-virSnicGetXMLDesc(void)
+virSnicGetXMLDesc(unsigned int flags)
 {
     const char *defaultName = SNIC_DRIVER_BF2_NAME;
     struct snicDriver *driver;
@@ -210,7 +210,7 @@ virSnicGetXMLDesc(void)
         return NULL;
     }
 
-    return driver->xmldesc();
+    return driver->xmldesc(flags);
 }
 
 

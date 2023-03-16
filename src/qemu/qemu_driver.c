@@ -17517,12 +17517,12 @@ qemuNodeGetDPUStats(virConnectPtr conn, unsigned int flags)
 {
     char *xml = NULL;
 
-    virCheckFlags(0, NULL);
+    virCheckFlags(VIR_NODE_GET_DPU_STATS_VF, NULL);
 
     if (virNodeGetDPUStatsEnsureACL(conn) < 0)
         return NULL;
 
-    xml = virSnicGetXMLDesc();
+    xml = virSnicGetXMLDesc(flags);
     if (!xml) {
         virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
                        _("Host DPU information is not available"));

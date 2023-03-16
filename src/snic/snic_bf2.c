@@ -215,13 +215,67 @@ virSnicBF2Cleanup(void)
 }
 
 
+typedef struct SnicBF2GetDescXMLParams {
+    virSNICDevStats stats;
+    virBufferPtr buf;
+    size_t ndevs;
+} SnicBF2GetDescXMLParams;
+
+static int
+SnicBF2GetDescXMLIterater(virSnicDevObjPtr snicdev,
+                          void *opaque)
+{
+    SnicBF2GetDescXMLParams *param = opaque;
+    virSNICDevStatsPtr stats = &param->stats;
+    virBufferPtr buf = param->buf;
+    virSNICNetDefPtr netdef = snicdev->u.def;
+    virSNICDiskDefPtr diskdef = snicdev->u.diskdef;
+
+    if (param->ndevs > 0 ||
+        snicdev->dev_type != stats->dev_type) {
+        return 0;
+    }
+
+    if (stats->dev_type == SNIC_DEVICE_TYPE_NET &&
+        virPCIDeviceAddressEqual(&stats->vf_addr,
+                                 &(snicdev->u.def->vf_addr))) {
+        virBufferAdjustIndent(buf, 2);
+        virBufferAsprintf(buf, "<domain>%s</domain>\n", snicdev->domain_uuid);
+        virBufferAsprintf(buf, "<portid>%s</portid>\n", netdef->port_uuid);
+        virBufferAsprintf(buf, "<portname>%s</portname>\n", netdef->port_name);
+        virBufferAsprintf(buf, "<mac>%s</mac>\n", netdef->macaddr);
+        virBufferAsprintf(buf, "<queue>%d</queue>\n", netdef->queue_num);
+        virBufferAsprintf(buf, "<queuesz>%d</queuesz>\n", netdef->queue_size);
+        virBufferAsprintf(buf, "<socket>%s</socket>\n", netdef->unix_path);
+        virBufferAdjustIndent(buf, -2);
+        param->ndevs++;
+    } else if (stats->dev_type == SNIC_DEVICE_TYPE_BLK &&
+        virPCIDeviceAddressEqual(&stats->vf_addr,
+                                 &(snicdev->u.diskdef->vf_addr))) {
+        virBufferAdjustIndent(buf, 2);
+        virBufferAsprintf(buf, "<domain>%s</domain>\n", snicdev->domain_uuid);
+        virBufferAsprintf(buf, "<attachid>%s</attachid>\n", diskdef->attachmentid);
+        virBufferAsprintf(buf, "<pool>%s</pool>\n", diskdef->pool_name);
+        virBufferAsprintf(buf, "<volume>%s</volume>\n", diskdef->rbd_name);
+        virBufferAsprintf(buf, "<cluster>%s</cluster>\n", diskdef->secret_uuid);
+        virBufferAsprintf(buf, "<queue>%d</queue>\n", diskdef->queue_num);
+        virBufferAsprintf(buf, "<queuesz>%d</queuesz>\n", diskdef->queue_size);
+        virBufferAsprintf(buf, "<socket>%s</socket>\n", diskdef->unix_path);
+        virBufferAdjustIndent(buf, -2);
+        param->ndevs++;
+    }
+
+    return 0;
+}
+
 static char *
-virSnicBF2FormatXML(virSnicDataPtr snic)
+virSnicBF2FormatXML(virSnicDataPtr snic, unsigned int flags)
 {
     size_t i = 0;
     size_t j = 0;
     size_t count = 0;
     g_auto(virBuffer) buf = VIR_BUFFER_INITIALIZER;
+    int vf = flags & VIR_NODE_GET_DPU_STATS_VF;
 
     if (!snic)
         return NULL;
@@ -242,10 +296,37 @@ virSnicBF2FormatXML(virSnicDataPtr snic)
         }
         virBufferAsprintf(&buf, "<physical_function domain='0x%04x' "
                           "bus='0x%02x' slot='0x%02x' function='0x%d' "
-                          "type='%s' vfCount='%zu' vfAvail='%zu'/>\n",
+                          "type='%s' vfCount='%zu' vfAvail='%zu'%s>\n",
                            pfdata->domain, pfdata->bus, pfdata->slot, pfdata->function,
                            pfdata->type == SNIC_DEVICE_TYPE_NET ? "virt-net" : "virt-blk",
-                           pfdata->num_virtual_functions, count);
+                           pfdata->num_virtual_functions, count, vf ? "" : "/");
+        if (!vf)
+            continue;
+        virBufferAdjustIndent(&buf, 2);
+        for (j = 0; j < pfdata->num_virtual_functions; j++) {
+            SnicBF2GetDescXMLParams param = {0};
+            const char *type = pfdata->type == SNIC_DEVICE_TYPE_NET ? "virt-net" : "virt-blk";
+            const char *used = pfdata->virtual_functions_used[j] ? "yes" : "no";
+            virPCIDeviceAddressPtr vfaddr = pfdata->virtual_functions[j];
+            virBufferAsprintf(&buf, "<virtualfunction domain='0x%04x' "
+                              "bus='0x%02x' slot='0x%02x' function='0x%d' "
+                              "type='%s' vfIndex='%zu' used='%s'%s>\n",
+                               vfaddr->domain, vfaddr->bus, vfaddr->slot, vfaddr->function,
+                               type, j, used, used[0] == 'y' ? "" : "/");
+            if (used[0] == 'n')
+                continue;
+
+            virPCIDeviceAddressCopy(&param.stats.vf_addr, vfaddr);
+            param.stats.dev_type = pfdata->type;
+            param.buf = &buf;
+            virSnicDevObjListForEach(bf2State.snic_devs, SnicBF2GetDescXMLIterater, &param);
+            if (param.ndevs == 0)
+                VIR_INFO("No snicdevobj found for vf addr %04x:%02x:%02x.%d",
+                          vfaddr->domain, vfaddr->bus, vfaddr->slot, vfaddr->function);
+            virBufferAddLit(&buf, "</virtualfunction>\n");
+        }
+        virBufferAdjustIndent(&buf, -2);
+        virBufferAddLit(&buf, "</physical_function>\n");
     }
 
     virBufferAdjustIndent(&buf, -2);
@@ -429,7 +510,7 @@ virSnicBF2GetStats(void)
 
 
 static char *
-virSnicBF2GetXMLDesc(void)
+virSnicBF2GetXMLDesc(unsigned int flags)
 {
 
     virSnicDataPtr snicData = NULL;
@@ -440,7 +521,7 @@ virSnicBF2GetXMLDesc(void)
         return NULL;
     }
 
-    desc = virSnicBF2FormatXML(snicData);
+    desc = virSnicBF2FormatXML(snicData, flags);
     virSnicDataFree(snicData);
     return desc;
 }

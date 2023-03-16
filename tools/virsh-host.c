@@ -961,8 +961,8 @@ static const vshCmdInfo info_nodedpustats[] = {
 
 static const vshCmdOptDef opts_node_dpustats[] = {
     {.name = "vf",
-     .type = VSH_OT_INT,
-     .help = N_("prints virtual function(s) address.")
+     .type = VSH_OT_BOOL,
+     .help = N_("prints virtual function(s) details.")
     },
     {.name = NULL}
 };
@@ -975,7 +975,7 @@ cmdNodeDpuStats(vshControl *ctl, const vshCmd *cmd)
     virshControlPtr priv = ctl->privData;
 
     if (vshCommandOptBool(cmd, "vf"))
-        flags |= VIR_NODE_ALLOC_PAGES_ADD;
+        flags |= VIR_NODE_GET_DPU_STATS_VF;
 
     stats = virNodeGetDPUStats(priv->conn, flags);
     if (stats == NULL) {

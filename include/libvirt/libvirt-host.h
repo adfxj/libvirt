@@ -721,6 +721,9 @@ int                     virNodeSuspendForDuration (virConnectPtr conn,
                                                    unsigned int target,
                                                    unsigned long long duration,
                                                    unsigned int flags);
+typedef enum {
+    VIR_NODE_GET_DPU_STATS_VF = (1 << 0), /* get vf details */
+} virNodeGetDPUStatsFlags;
 char *                  virNodeGetDPUStats (virConnectPtr conn,
                                             unsigned int flags);
 
