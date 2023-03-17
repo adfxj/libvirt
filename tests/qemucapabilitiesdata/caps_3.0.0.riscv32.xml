@@ -105,6 +105,9 @@
   <flag name='blockdev-mirror'/>
   <flag name='vhost-user-blk'/>
   <flag name='accel'/>
+  <flag name='virtio.indirect_desc'/>
+  <flag name='virtio.notify_on_empty'/>
+  <flag name='virtio.any_layout'/>
   <version>3000000</version>
   <kvmVersion>0</kvmVersion>
   <microcodeVersion>0</microcodeVersion>

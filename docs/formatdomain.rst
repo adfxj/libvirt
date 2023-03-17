@@ -3380,6 +3380,27 @@ virtqueues are actually used depends on the feature negotiation between QEMU,
 vhost backends and guest drivers. Possible values are ``on`` or ``off``.
 :since:`Since 6.3.0 (QEMU and KVM only)`
 
+The attribute ``indirect_desc`` allows the virtio driver storing a table
+of indirect descriptors anywhere in memory to increase ring capacity.
+Possible values are ``on`` or ``off``. :since:`Since 6.9.1`
+
+The attribute ``notify_on_empty`` indicates the device must issue a used
+buffer notification if the device runs out of available descriptors.
+Possible values are ``on`` or ``off``. :since:`Since 6.9.1`
+
+The attribute ``any_layout`` indicates the device accepts arbitrary descriptor
+layouts. Possible values are ``on`` or ``off``. :since:`Since 6.9.1`
+
+The attribute ``page_per_vq`` controls the layout of the notification
+capabilities exposed to the guest. When enabled, each virtio queue will have a
+dedicated page on the device BAR exposed to the guest. It is recommended to be
+used when vDPA is enabled on the hypervisor, as it enables mapping the
+notification area to the physical device, which is only supported in page
+granularity. Possible values are ``on`` or ``off``. :since:`Since 6.9.1`
+
+The attribute ``legacy`` and ``modern`` affect the compliance with virtio spec
+v1.0 or newer. Possible values are ``on`` or ``off``. :since:`Since 6.9.1`
+
 :anchor:`<a id="elementsVirtioTransitional"/>`
 
 Virtio transitional devices

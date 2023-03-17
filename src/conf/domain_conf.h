@@ -2577,6 +2577,12 @@ struct _virDomainVirtioOptions {
     virTristateSwitch iommu;
     virTristateSwitch ats;
     virTristateSwitch packed;
+    virTristateSwitch indirect_desc;
+    virTristateSwitch notify_on_empty;
+    virTristateSwitch any_layout;
+    virTristateSwitch page_per_vq;
+    virTristateSwitch legacy;
+    virTristateSwitch modern;
 };
 
 struct _virDomainUpgradeConf {

@@ -101,6 +101,11 @@
   <flag name='fw_cfg'/>
   <flag name='migration-param.bandwidth'/>
   <flag name='migration-param.downtime'/>
+  <flag name='virtio.indirect_desc'/>
+  <flag name='virtio.notify_on_empty'/>
+  <flag name='virtio.any_layout'/>
+  <flag name='virtio.page-per-vq'/>
+  <flag name='virtio.disable-modern'/>
   <version>2007093</version>
   <kvmVersion>0</kvmVersion>
   <microcodeVersion>39100246</microcodeVersion>

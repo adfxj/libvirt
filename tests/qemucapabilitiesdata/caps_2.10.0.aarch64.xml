@@ -147,6 +147,11 @@
   <flag name='migration-param.bandwidth'/>
   <flag name='migration-param.downtime'/>
   <flag name='accel'/>
+  <flag name='virtio.indirect_desc'/>
+  <flag name='virtio.notify_on_empty'/>
+  <flag name='virtio.any_layout'/>
+  <flag name='virtio.page-per-vq'/>
+  <flag name='virtio.disable-modern'/>
   <version>2010000</version>
   <kvmVersion>0</kvmVersion>
   <microcodeVersion>61700287</microcodeVersion>

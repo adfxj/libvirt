@@ -589,6 +589,32 @@ qemuBuildVirtioOptionsStr(virBufferPtr buf,
         virBufferAsprintf(buf, ",packed=%s",
                           virTristateSwitchTypeToString(virtio->packed));
     }
+    if (virtio->indirect_desc != VIR_TRISTATE_SWITCH_ABSENT) {
+        virBufferAsprintf(buf, ",indirect_desc=%s",
+                          virTristateSwitchTypeToString(virtio->indirect_desc));
+    }
+    if (virtio->notify_on_empty != VIR_TRISTATE_SWITCH_ABSENT) {
+        virBufferAsprintf(buf, ",notify_on_empty=%s",
+                          virTristateSwitchTypeToString(virtio->notify_on_empty));
+    }
+    if (virtio->any_layout != VIR_TRISTATE_SWITCH_ABSENT) {
+        virBufferAsprintf(buf, ",any_layout=%s",
+                          virTristateSwitchTypeToString(virtio->any_layout));
+    }
+    if (virtio->page_per_vq != VIR_TRISTATE_SWITCH_ABSENT) {
+        virBufferAsprintf(buf, ",page-per-vq=%s",
+                          virTristateSwitchTypeToString(virtio->page_per_vq));
+    }
+    if (virtio->legacy == VIR_TRISTATE_SWITCH_ON) {
+        virBufferAsprintf(buf, ",disable-legacy=off");
+    } else if (virtio->legacy == VIR_TRISTATE_SWITCH_OFF) {
+        virBufferAsprintf(buf, ",disable-legacy=on");
+    }
+    if (virtio->modern == VIR_TRISTATE_SWITCH_ON) {
+        virBufferAsprintf(buf, ",disable-modern=off");
+    } else if (virtio->modern == VIR_TRISTATE_SWITCH_OFF) {
+        virBufferAsprintf(buf, ",disable-modern=on");
+    }
 }
 
 static int

@@ -1366,11 +1366,59 @@ qemuValidateDomainVirtioOptions(const virDomainVirtioOptions *virtio,
 
     if (virtio->packed != VIR_TRISTATE_SWITCH_ABSENT &&
         !virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_PACKED_QUEUES)) {
-            virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
-                           _("the packed setting is not supported with this "
-                             "QEMU binary"));
-            return -1;
-        }
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("the packed setting is not supported with this "
+                         "QEMU binary"));
+        return -1;
+    }
+
+    if (virtio->indirect_desc != VIR_TRISTATE_SWITCH_ABSENT &&
+        !virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_INDIRECT_DESC)) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("the indirect_desc setting is not supported with this "
+                         "QEMU binary"));
+        return -1;
+    }
+
+    if (virtio->notify_on_empty != VIR_TRISTATE_SWITCH_ABSENT &&
+        !virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_NOTIFY_ON_EMPTY)) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("the notify_on_empty setting is not supported with this "
+                         "QEMU binary"));
+        return -1;
+    }
+    if (virtio->any_layout != VIR_TRISTATE_SWITCH_ABSENT &&
+        !virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_ANY_LAYOUT)) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("the any_layout setting is not supported with this "
+                         "QEMU binary"));
+        return -1;
+    }
+
+    if (virtio->page_per_vq != VIR_TRISTATE_SWITCH_ABSENT &&
+        !virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_PCI_PAGE_PER_VQ)) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("the page-per-vq setting is not supported with this "
+                         "QEMU binary"));
+        return -1;
+    }
+
+    if (virtio->legacy != VIR_TRISTATE_SWITCH_ABSENT &&
+        !virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_PCI_DISABLE_LEGACY)) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("the disable-legacy setting is not supported with this "
+                         "QEMU binary"));
+        return -1;
+    }
+
+    if (virtio->modern != VIR_TRISTATE_SWITCH_ABSENT &&
+        !virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_PCI_DISABLE_MODERN)) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("the disable-modern setting is not supported with this "
+                         "QEMU binary"));
+        return -1;
+    }
+
     return 0;
 }
 

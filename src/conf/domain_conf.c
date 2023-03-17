@@ -1627,6 +1627,60 @@ virDomainVirtioOptionsParseXML(xmlNodePtr driver,
         res->packed = val;
     }
 
+    if ((str = virXMLPropString(driver, "indirect_desc"))) {
+        if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+            virReportError(VIR_ERR_XML_ERROR, "%s",
+                           _("invalid indirect_desc value"));
+            return -1;
+        }
+        res->indirect_desc = val;
+    }
+
+    if ((str = virXMLPropString(driver, "notify_on_empty"))) {
+        if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+            virReportError(VIR_ERR_XML_ERROR, "%s",
+                           _("invalid notify_on_empty value"));
+            return -1;
+        }
+        res->notify_on_empty = val;
+    }
+
+    if ((str = virXMLPropString(driver, "any_layout"))) {
+        if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+            virReportError(VIR_ERR_XML_ERROR, "%s",
+                           _("invalid any_layout value"));
+            return -1;
+        }
+        res->any_layout = val;
+    }
+
+    if ((str = virXMLPropString(driver, "page_per_vq"))) {
+        if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+            virReportError(VIR_ERR_XML_ERROR, "%s",
+                           _("invalid page_per_vq value"));
+            return -1;
+        }
+        res->page_per_vq = val;
+    }
+
+    if ((str = virXMLPropString(driver, "legacy"))) {
+        if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+            virReportError(VIR_ERR_XML_ERROR, "%s",
+                           _("invalid legacy value"));
+            return -1;
+        }
+        res->legacy = val;
+    }
+
+    if ((str = virXMLPropString(driver, "modern"))) {
+        if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+            virReportError(VIR_ERR_XML_ERROR, "%s",
+                           _("invalid modern value"));
+            return -1;
+        }
+        res->modern = val;
+    }
+
     return 0;
 }
 
@@ -5271,6 +5325,42 @@ virDomainCheckVirtioOptions(virDomainVirtioOptionsPtr virtio)
                          "for virtio devices"));
         return -1;
     }
+    if (virtio->indirect_desc != VIR_TRISTATE_SWITCH_ABSENT) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("indirect_desc driver option is only supported "
+                         "for virtio devices"));
+        return -1;
+    }
+    if (virtio->notify_on_empty != VIR_TRISTATE_SWITCH_ABSENT) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("notify_on_empty driver option is only supported "
+                         "for virtio devices"));
+        return -1;
+    }
+    if (virtio->any_layout != VIR_TRISTATE_SWITCH_ABSENT) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("any_layout driver option is only supported "
+                         "for virtio devices"));
+        return -1;
+    }
+    if (virtio->page_per_vq != VIR_TRISTATE_SWITCH_ABSENT) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("page_per_vq driver option is only supported "
+                         "for virtio devices"));
+        return -1;
+    }
+    if (virtio->legacy != VIR_TRISTATE_SWITCH_ABSENT) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("legacy driver option is only supported "
+                         "for virtio devices"));
+        return -1;
+    }
+    if (virtio->modern != VIR_TRISTATE_SWITCH_ABSENT) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("modern driver option is only supported "
+                         "for virtio devices"));
+        return -1;
+    }
     return 0;
 }
 
@@ -7794,6 +7884,30 @@ virDomainVirtioOptionsFormat(virBufferPtr buf,
     if (virtio->packed != VIR_TRISTATE_SWITCH_ABSENT) {
         virBufferAsprintf(buf, " packed='%s'",
                           virTristateSwitchTypeToString(virtio->packed));
+    }
+    if (virtio->indirect_desc != VIR_TRISTATE_SWITCH_ABSENT) {
+        virBufferAsprintf(buf, " indirect_desc='%s'",
+                          virTristateSwitchTypeToString(virtio->indirect_desc));
+    }
+    if (virtio->notify_on_empty != VIR_TRISTATE_SWITCH_ABSENT) {
+        virBufferAsprintf(buf, " notify_on_empty='%s'",
+                          virTristateSwitchTypeToString(virtio->notify_on_empty));
+    }
+    if (virtio->any_layout != VIR_TRISTATE_SWITCH_ABSENT) {
+        virBufferAsprintf(buf, " any_layout='%s'",
+                          virTristateSwitchTypeToString(virtio->any_layout));
+    }
+    if (virtio->page_per_vq != VIR_TRISTATE_SWITCH_ABSENT) {
+        virBufferAsprintf(buf, " page_per_vq='%s'",
+                          virTristateSwitchTypeToString(virtio->page_per_vq));
+    }
+    if (virtio->legacy != VIR_TRISTATE_SWITCH_ABSENT) {
+        virBufferAsprintf(buf, " legacy='%s'",
+                          virTristateSwitchTypeToString(virtio->legacy));
+    }
+    if (virtio->modern != VIR_TRISTATE_SWITCH_ABSENT) {
+        virBufferAsprintf(buf, " modern='%s'",
+                          virTristateSwitchTypeToString(virtio->modern));
     }
 }
 
@@ -24075,6 +24189,54 @@ virDomainVirtioOptionsCheckABIStability(virDomainVirtioOptionsPtr src,
                          "match source '%s'"),
                        virTristateSwitchTypeToString(dst->packed),
                        virTristateSwitchTypeToString(src->packed));
+        return false;
+    }
+    if (src->indirect_desc != dst->indirect_desc) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                       _("Target device indirect_desc option '%s' does not "
+                         "match source '%s'"),
+                       virTristateSwitchTypeToString(dst->indirect_desc),
+                       virTristateSwitchTypeToString(src->indirect_desc));
+        return false;
+    }
+    if (src->notify_on_empty != dst->notify_on_empty) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                       _("Target device notify_on_empty option '%s' does not "
+                         "match source '%s'"),
+                       virTristateSwitchTypeToString(dst->notify_on_empty),
+                       virTristateSwitchTypeToString(src->notify_on_empty));
+        return false;
+    }
+    if (src->any_layout != dst->any_layout) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                       _("Target device any_layout option '%s' does not "
+                         "match source '%s'"),
+                       virTristateSwitchTypeToString(dst->any_layout),
+                       virTristateSwitchTypeToString(src->any_layout));
+        return false;
+    }
+    if (src->page_per_vq != dst->page_per_vq) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                       _("Target device page_per_vq option '%s' does not "
+                         "match source '%s'"),
+                       virTristateSwitchTypeToString(dst->page_per_vq),
+                       virTristateSwitchTypeToString(src->page_per_vq));
+        return false;
+    }
+    if (src->legacy != dst->legacy) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                       _("Target device legacy option '%s' does not "
+                         "match source '%s'"),
+                       virTristateSwitchTypeToString(dst->legacy),
+                       virTristateSwitchTypeToString(src->legacy));
+        return false;
+    }
+    if (src->modern != dst->modern) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                       _("Target device modern option '%s' does not "
+                         "match source '%s'"),
+                       virTristateSwitchTypeToString(dst->modern),
+                       virTristateSwitchTypeToString(src->modern));
         return false;
     }
     return true;
