@@ -31,8 +31,27 @@
       <mac address='00:22:44:66:88:aa'/>
       <model type='virtio'/>
       <driver>
-        <host csum='off' gso='off' tso4='off' tso6='off' ecn='off' ufo='off' mrg_rxbuf='off'/>
-        <guest csum='off' tso4='off' tso6='off' ecn='off' ufo='off'/>
+        <host csum='off'/>
+        <host gso='off'/>
+        <host tso4='off'/>
+        <host tso6='off'/>
+        <host ecn='off'/>
+        <host ufo='off'/>
+        <host mrg_rxbuf='off'/>
+        <host ctrl_vq='off'/>
+        <host ctrl_rx='off'/>
+        <host ctrl_vlan='off'/>
+        <host ctrl_rx_extra='off'/>
+        <host ctrl_mac_addr='off'/>
+        <host ctrl_guest_offloads='off'/>
+        <host status='off'/>
+        <host mq='on'/>
+        <host vectors='3'/>
+        <guest csum='off'/>
+        <guest tso4='off'/>
+        <guest tso6='off'/>
+        <guest ecn='off'/>
+        <guest ufo='off'/>
       </driver>
       <address type='pci' domain='0x0000' bus='0x00' slot='0x03' function='0x0'/>
     </interface>

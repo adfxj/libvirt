@@ -12505,11 +12505,12 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
     virDomainHostdevDefPtr hostdev;
     xmlNodePtr cur;
     xmlNodePtr tmpNode;
+    xmlNodePtr *tmpNodes = NULL;
     virHashTablePtr filterparams = NULL;
     virDomainActualNetDefPtr actual = NULL;
     VIR_XPATH_NODE_AUTORESTORE(ctxt)
     virDomainChrSourceReconnectDef reconnect = {0};
-    int rv, val;
+    int rv, val, i, n;
     g_autofree char *macaddr = NULL;
     g_autofree char *macaddr_type = NULL;
     g_autofree char *macaddr_check = NULL;
@@ -13261,128 +13262,373 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
             def->driver.virtio.tx_queue_size = q;
         }
 
-        if ((tmpNode = virXPathNode("./driver/host", ctxt))) {
-            if ((str = virXMLPropString(tmpNode, "csum"))) {
-                if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
-                    virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
-                                   _("unknown host csum mode '%s'"),
-                                   str);
-                    goto error;
+        if ((n = virXPathNodeSet("./driver/host", ctxt, &tmpNodes)) > 0) {
+            for (i = 0; i < n; i++) {
+                tmpNode = tmpNodes[i];
+                if ((str = virXMLPropString(tmpNode, "csum"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown host csum mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.host.csum &&
+                        def->driver.virtio.host.csum != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict host csum mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.host.csum = val;
                 }
-                def->driver.virtio.host.csum = val;
-            }
-            VIR_FREE(str);
-            if ((str = virXMLPropString(tmpNode, "gso"))) {
-                if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
-                    virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
-                                   _("unknown host gso mode '%s'"),
-                                   str);
-                    goto error;
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "gso"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown host gso mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.host.gso &&
+                        def->driver.virtio.host.gso != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict host gso mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.host.gso = val;
                 }
-                def->driver.virtio.host.gso = val;
-            }
-            VIR_FREE(str);
-            if ((str = virXMLPropString(tmpNode, "tso4"))) {
-                if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
-                    virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
-                                   _("unknown host tso4 mode '%s'"),
-                                   str);
-                    goto error;
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "tso4"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown host tso4 mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.host.tso4 &&
+                        def->driver.virtio.host.tso4 != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict host tso4 mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.host.tso4 = val;
                 }
-                def->driver.virtio.host.tso4 = val;
-            }
-            VIR_FREE(str);
-            if ((str = virXMLPropString(tmpNode, "tso6"))) {
-                if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
-                    virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
-                                   _("unknown host tso6 mode '%s'"),
-                                   str);
-                    goto error;
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "tso6"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown host tso6 mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.host.tso6 &&
+                        def->driver.virtio.host.tso6 != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict host tso6 mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.host.tso6 = val;
                 }
-                def->driver.virtio.host.tso6 = val;
-            }
-            VIR_FREE(str);
-            if ((str = virXMLPropString(tmpNode, "ecn"))) {
-                if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
-                    virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
-                                   _("unknown host ecn mode '%s'"),
-                                   str);
-                    goto error;
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "ecn"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown host ecn mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.host.ecn &&
+                        def->driver.virtio.host.ecn != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict host ecn mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.host.ecn = val;
                 }
-                def->driver.virtio.host.ecn = val;
-            }
-            VIR_FREE(str);
-            if ((str = virXMLPropString(tmpNode, "ufo"))) {
-                if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
-                    virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
-                                   _("unknown host ufo mode '%s'"),
-                                   str);
-                    goto error;
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "ufo"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown host ufo mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.host.ufo &&
+                        def->driver.virtio.host.ufo != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict host ufo mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.host.ufo = val;
                 }
-                def->driver.virtio.host.ufo = val;
-            }
-            VIR_FREE(str);
-            if ((str = virXMLPropString(tmpNode, "mrg_rxbuf"))) {
-                if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
-                    virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
-                                   _("unknown host mrg_rxbuf mode '%s'"),
-                                   str);
-                    goto error;
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "mrg_rxbuf"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown host mrg_rxbuf mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.host.mrg_rxbuf &&
+                        def->driver.virtio.host.mrg_rxbuf != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict host mrg_rxbuf mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.host.mrg_rxbuf = val;
                 }
-                def->driver.virtio.host.mrg_rxbuf = val;
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "ctrl_vq"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown host ctrl_vq mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.host.ctrl_vq &&
+                        def->driver.virtio.host.ctrl_vq != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict host ctrl_vq mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.host.ctrl_vq = val;
+                }
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "ctrl_rx"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown host ctrl_rx mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.host.ctrl_rx &&
+                        def->driver.virtio.host.ctrl_rx != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict host ctrl_rx mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.host.ctrl_rx = val;
+                }
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "ctrl_vlan"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown host ctrl_vlan mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.host.ctrl_vlan &&
+                        def->driver.virtio.host.ctrl_vlan != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict host ctrl_vlan mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.host.ctrl_vlan = val;
+                }
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "ctrl_rx_extra"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown host ctrl_rx_extra mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.host.ctrl_rx_extra &&
+                        def->driver.virtio.host.ctrl_rx_extra != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict host ctrl_rx_extra mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.host.ctrl_rx_extra = val;
+                }
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "ctrl_mac_addr"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown host ctrl_mac_addr mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.host.ctrl_mac_addr &&
+                        def->driver.virtio.host.ctrl_mac_addr != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict host ctrl_mac_addr mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.host.ctrl_mac_addr = val;
+                }
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "ctrl_guest_offloads"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown host ctrl_guest_offloads mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.host.ctrl_guest_offloads &&
+                        def->driver.virtio.host.ctrl_guest_offloads != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict host ctrl_guest_offloads mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.host.ctrl_guest_offloads = val;
+                }
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "status"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown host status mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.host.status &&
+                        def->driver.virtio.host.status != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict host status mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.host.status = val;
+                }
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "mq"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown host mq mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.host.mq &&
+                        def->driver.virtio.host.mq != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict host mq mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.host.mq = val;
+                }
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "vectors"))) {
+                    unsigned int vectors;
+                    if (virStrToLong_uip(str, NULL, 10, &vectors) < 0 || !vectors) {
+                        virReportError(VIR_ERR_XML_DETAIL,
+                                       _("'vectors' attribute must be positive number: %s"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.host.vectors &&
+                        def->driver.virtio.host.vectors != vectors) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict host vectors value '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.host.vectors = vectors;
+                }
+                VIR_FREE(str);
             }
-            VIR_FREE(str);
         }
 
-        if ((tmpNode = virXPathNode("./driver/guest", ctxt))) {
-            if ((str = virXMLPropString(tmpNode, "csum"))) {
-                if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
-                    virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
-                                   _("unknown guest csum mode '%s'"),
-                                   str);
-                    goto error;
+        if ((n = virXPathNodeSet("./driver/guest", ctxt, &tmpNodes)) > 0) {
+            for (i = 0; i < n; i++) {
+                tmpNode = tmpNodes[i];
+                if ((str = virXMLPropString(tmpNode, "csum"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown guest csum mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.guest.csum &&
+                        def->driver.virtio.guest.csum != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict guest csum mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.guest.csum = val;
                 }
-                def->driver.virtio.guest.csum = val;
-            }
-            VIR_FREE(str);
-            if ((str = virXMLPropString(tmpNode, "tso4"))) {
-                if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
-                    virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
-                                   _("unknown guest tso4 mode '%s'"),
-                                   str);
-                    goto error;
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "tso4"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown guest tso4 mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.guest.tso4 &&
+                        def->driver.virtio.guest.tso4 != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict guest tso4 mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.guest.tso4 = val;
                 }
-                def->driver.virtio.guest.tso4 = val;
-            }
-            VIR_FREE(str);
-            if ((str = virXMLPropString(tmpNode, "tso6"))) {
-                if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
-                    virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
-                                   _("unknown guest tso6 mode '%s'"),
-                                   str);
-                    goto error;
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "tso6"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown guest tso6 mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.guest.tso6 &&
+                        def->driver.virtio.guest.tso6 != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict guest tso6 mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.guest.tso6 = val;
                 }
-                def->driver.virtio.guest.tso6 = val;
-            }
-            VIR_FREE(str);
-            if ((str = virXMLPropString(tmpNode, "ecn"))) {
-                if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
-                    virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
-                                   _("unknown guest ecn mode '%s'"),
-                                   str);
-                    goto error;
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "ecn"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown guest ecn mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.guest.ecn &&
+                        def->driver.virtio.guest.ecn != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict guest ecn mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.guest.ecn = val;
                 }
-                def->driver.virtio.guest.ecn = val;
-            }
-            VIR_FREE(str);
-            if ((str = virXMLPropString(tmpNode, "ufo"))) {
-                if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
-                    virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
-                                   _("unknown guest ufo mode '%s'"),
-                                   str);
-                    goto error;
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "ufo"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown guest ufo mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.guest.ufo &&
+                        def->driver.virtio.guest.ufo != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict guest ufo mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.guest.ufo = val;
                 }
-                def->driver.virtio.guest.ufo = val;
+                VIR_FREE(str);
             }
         }
         def->backend.vhost = g_steal_pointer(&vhost_path);
@@ -27595,73 +27841,104 @@ virDomainActualNetDefFormat(virBufferPtr buf,
 
 
 static int
-virDomainVirtioNetGuestOptsFormat(char **outstr,
+virDomainVirtioNetGuestOptsFormat(virBufferPtr buf,
                                   virDomainNetDefPtr def)
 {
-    g_auto(virBuffer) buf = VIR_BUFFER_INITIALIZER;
     if (def->driver.virtio.guest.csum) {
-        virBufferAsprintf(&buf, "csum='%s' ",
+        virBufferAsprintf(buf, "<guest csum='%s'/>\n",
                           virTristateSwitchTypeToString(def->driver.virtio.guest.csum));
     }
     if (def->driver.virtio.guest.tso4) {
-        virBufferAsprintf(&buf, "tso4='%s' ",
+        virBufferAsprintf(buf, "<guest tso4='%s'/>\n",
                           virTristateSwitchTypeToString(def->driver.virtio.guest.tso4));
     }
     if (def->driver.virtio.guest.tso6) {
-        virBufferAsprintf(&buf, "tso6='%s' ",
+        virBufferAsprintf(buf, "<guest tso6='%s'/>\n",
                           virTristateSwitchTypeToString(def->driver.virtio.guest.tso6));
     }
     if (def->driver.virtio.guest.ecn) {
-        virBufferAsprintf(&buf, "ecn='%s' ",
+        virBufferAsprintf(buf, "<guest ecn='%s'/>\n",
                           virTristateSwitchTypeToString(def->driver.virtio.guest.ecn));
     }
     if (def->driver.virtio.guest.ufo) {
-        virBufferAsprintf(&buf, "ufo='%s' ",
+        virBufferAsprintf(buf, "<guest ufo='%s'/>\n",
                           virTristateSwitchTypeToString(def->driver.virtio.guest.ufo));
     }
-    virBufferTrim(&buf, " ");
+    virBufferTrim(buf, " ");
 
-    *outstr = virBufferContentAndReset(&buf);
     return 0;
 }
 
 
 static int
-virDomainVirtioNetHostOptsFormat(char **outstr,
+virDomainVirtioNetHostOptsFormat(virBufferPtr buf,
                                  virDomainNetDefPtr def)
 {
-    g_auto(virBuffer) buf = VIR_BUFFER_INITIALIZER;
     if (def->driver.virtio.host.csum) {
-        virBufferAsprintf(&buf, "csum='%s' ",
+        virBufferAsprintf(buf, "<host csum='%s'/>\n",
                           virTristateSwitchTypeToString(def->driver.virtio.host.csum));
     }
     if (def->driver.virtio.host.gso) {
-        virBufferAsprintf(&buf, "gso='%s' ",
+        virBufferAsprintf(buf, "<host gso='%s'/>\n",
                           virTristateSwitchTypeToString(def->driver.virtio.host.gso));
     }
     if (def->driver.virtio.host.tso4) {
-        virBufferAsprintf(&buf, "tso4='%s' ",
+        virBufferAsprintf(buf, "<host tso4='%s'/>\n",
                           virTristateSwitchTypeToString(def->driver.virtio.host.tso4));
     }
     if (def->driver.virtio.host.tso6) {
-        virBufferAsprintf(&buf, "tso6='%s' ",
+        virBufferAsprintf(buf, "<host tso6='%s'/>\n",
                           virTristateSwitchTypeToString(def->driver.virtio.host.tso6));
     }
     if (def->driver.virtio.host.ecn) {
-        virBufferAsprintf(&buf, "ecn='%s' ",
+        virBufferAsprintf(buf, "<host ecn='%s'/>\n",
                           virTristateSwitchTypeToString(def->driver.virtio.host.ecn));
     }
     if (def->driver.virtio.host.ufo) {
-        virBufferAsprintf(&buf, "ufo='%s' ",
+        virBufferAsprintf(buf, "<host ufo='%s'/>\n",
                           virTristateSwitchTypeToString(def->driver.virtio.host.ufo));
     }
     if (def->driver.virtio.host.mrg_rxbuf) {
-        virBufferAsprintf(&buf, "mrg_rxbuf='%s' ",
+        virBufferAsprintf(buf, "<host mrg_rxbuf='%s'/>\n",
                           virTristateSwitchTypeToString(def->driver.virtio.host.mrg_rxbuf));
     }
-    virBufferTrim(&buf, " ");
+    if (def->driver.virtio.host.ctrl_vq) {
+        virBufferAsprintf(buf, "<host ctrl_vq='%s'/>\n",
+                          virTristateSwitchTypeToString(def->driver.virtio.host.ctrl_vq));
+    }
+    if (def->driver.virtio.host.ctrl_rx) {
+        virBufferAsprintf(buf, "<host ctrl_rx='%s'/>\n",
+                          virTristateSwitchTypeToString(def->driver.virtio.host.ctrl_rx));
+    }
+    if (def->driver.virtio.host.ctrl_vlan) {
+        virBufferAsprintf(buf, "<host ctrl_vlan='%s'/>\n",
+                          virTristateSwitchTypeToString(def->driver.virtio.host.ctrl_vlan));
+    }
+    if (def->driver.virtio.host.ctrl_rx_extra) {
+        virBufferAsprintf(buf, "<host ctrl_rx_extra='%s'/>\n",
+                          virTristateSwitchTypeToString(def->driver.virtio.host.ctrl_rx_extra));
+    }
+    if (def->driver.virtio.host.ctrl_mac_addr) {
+        virBufferAsprintf(buf, "<host ctrl_mac_addr='%s'/>\n",
+                          virTristateSwitchTypeToString(def->driver.virtio.host.ctrl_mac_addr));
+    }
+    if (def->driver.virtio.host.ctrl_guest_offloads) {
+        virBufferAsprintf(buf, "<host ctrl_guest_offloads='%s'/>\n",
+                          virTristateSwitchTypeToString(def->driver.virtio.host.ctrl_guest_offloads));
+    }
+    if (def->driver.virtio.host.status) {
+        virBufferAsprintf(buf, "<host status='%s'/>\n",
+                          virTristateSwitchTypeToString(def->driver.virtio.host.status));
+    }
+    if (def->driver.virtio.host.mq) {
+        virBufferAsprintf(buf, "<host mq='%s'/>\n",
+                          virTristateSwitchTypeToString(def->driver.virtio.host.mq));
+    }
+    if (def->driver.virtio.host.vectors) {
+        virBufferAsprintf(buf, "<host vectors='%u'/>\n", def->driver.virtio.host.vectors);
+    }
+    virBufferTrim(buf, " ");
 
-    *outstr = virBufferContentAndReset(&buf);
     return 0;
 }
 
@@ -28036,15 +28313,15 @@ virDomainNetDefFormat(virBufferPtr buf,
         if (virDomainNetIsVirtioModel(def)) {
             int rc = 0;
             g_autofree char *str = NULL;
-            g_autofree char *gueststr = NULL;
-            g_autofree char *hoststr = NULL;
+            g_auto(virBuffer) guestbuf = VIR_BUFFER_INIT_CHILD(buf);
+            g_auto(virBuffer) hostbuf = VIR_BUFFER_INIT_CHILD(buf);
 
             if (virDomainVirtioNetDriverFormat(&str, def) < 0 ||
-                virDomainVirtioNetGuestOptsFormat(&gueststr, def) < 0 ||
-                virDomainVirtioNetHostOptsFormat(&hoststr, def) < 0)
+                virDomainVirtioNetGuestOptsFormat(&guestbuf, def) < 0 ||
+                virDomainVirtioNetHostOptsFormat(&hostbuf, def) < 0)
                 rc = -1;
 
-            if (!gueststr && !hoststr) {
+            if (!virBufferUse(&guestbuf) && !virBufferUse(&hostbuf)) {
                 if (str)
                     virBufferAsprintf(buf, "<driver%s/>\n", str);
             } else {
@@ -28052,12 +28329,10 @@ virDomainNetDefFormat(virBufferPtr buf,
                     virBufferAsprintf(buf, "<driver%s>\n", str);
                 else
                     virBufferAddLit(buf, "<driver>\n");
-                virBufferAdjustIndent(buf, 2);
-                if (hoststr)
-                    virBufferAsprintf(buf, "<host %s/>\n", hoststr);
-                if (gueststr)
-                    virBufferAsprintf(buf, "<guest %s/>\n", gueststr);
-                virBufferAdjustIndent(buf, -2);
+                if (virBufferUse(&hostbuf))
+                    virBufferAddBuffer(buf, &hostbuf);
+                if (virBufferUse(&guestbuf))
+                    virBufferAddBuffer(buf, &guestbuf);
                 virBufferAddLit(buf, "</driver>\n");
             }
 

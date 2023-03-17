@@ -4934,8 +4934,27 @@ Setting NIC driver-specific options
        <target dev='vnet1'/>
        <model type='virtio'/>
        <driver name='vhost' txmode='iothread' ioeventfd='on' event_idx='off' queues='5' rx_queue_size='256' tx_queue_size='256'>
-         <host csum='off' gso='off' tso4='off' tso6='off' ecn='off' ufo='off' mrg_rxbuf='off'/>
-         <guest csum='off' tso4='off' tso6='off' ecn='off' ufo='off'/>
+         <host csum='off'/>
+         <host gso='off'/>
+         <host tso4='off'/>
+         <host tso6='off'/>
+         <host ecn='off'/>
+         <host ufo='off'/>
+         <host mrg_rxbuf='off'/>
+         <host ctrl_vq='off'/>
+         <host ctrl_rx='off'/>
+         <host ctrl_vlan='off'/>
+         <host ctrl_rx_extra='off'/>
+         <host ctrl_mac_addr='off'/>
+         <host ctrl_guest_offloads='off'/>
+         <host status='off'/>
+         <host mq='on'/>
+         <host vectors='12'/>
+         <guest csum='off'/>
+         <guest tso4='off'/>
+         <guest tso6='off'/>
+         <guest ecn='off'/>
+         <guest ufo='off'/>
        </driver>
        </interface>
    </devices>
@@ -5036,10 +5055,13 @@ Offloading options for the host and guest can be configured using the following
 sub-elements:
 
 ``host``
-   The ``csum``, ``gso``, ``tso4``, ``tso6``, ``ecn`` and ``ufo`` attributes
-   with possible values ``on`` and ``off`` can be used to turn off host
-   offloading options. By default, the supported offloads are enabled by QEMU.
-   :since:`Since 1.2.9 (QEMU only)` The ``mrg_rxbuf`` attribute can be used to
+   The ``csum``, ``gso``, ``tso4``, ``tso6``, ``ecn``, ``ufo``, ``ctrl_vq``,
+   ``ctrl_rx``, ``ctrl_vlan``, ``ctrl_rx_extra``, ``ctrl_mac_addr``, ``status``,
+   ``mq`` and ``ctrl_guest_offloads`` attributes with possible values ``on`` and
+   ``off`` can be used to turn off host offloading options. The ``vectors`` attribute
+   controls the msi/msix vectors number. By default, the supported offloads are
+   enabled by QEMU. :since:`Since 1.2.9 (QEMU only)`
+   The ``mrg_rxbuf`` attribute can be used to
    control mergeable rx buffers on the host side. Possible values are ``on``
    (default) and ``off``. :since:`Since 1.2.13 (QEMU only)`
 ``guest``

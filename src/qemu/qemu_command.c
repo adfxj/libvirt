@@ -3425,6 +3425,34 @@ qemuBuildNicDevStr(virDomainDefPtr def,
             virBufferAsprintf(&buf, ",mrg_rxbuf=%s",
                               virTristateSwitchTypeToString(net->driver.virtio.host.mrg_rxbuf));
         }
+        if (net->driver.virtio.host.ctrl_vq) {
+            virBufferAsprintf(&buf, ",ctrl_vq=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.host.ctrl_vq));
+        }
+        if (net->driver.virtio.host.ctrl_rx) {
+            virBufferAsprintf(&buf, ",ctrl_rx=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.host.ctrl_rx));
+        }
+        if (net->driver.virtio.host.ctrl_vlan) {
+            virBufferAsprintf(&buf, ",ctrl_vlan=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.host.ctrl_vlan));
+        }
+        if (net->driver.virtio.host.ctrl_rx_extra) {
+            virBufferAsprintf(&buf, ",ctrl_rx_extra=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.host.ctrl_rx_extra));
+        }
+        if (net->driver.virtio.host.ctrl_mac_addr) {
+            virBufferAsprintf(&buf, ",ctrl_mac_addr=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.host.ctrl_mac_addr));
+        }
+        if (net->driver.virtio.host.ctrl_guest_offloads) {
+            virBufferAsprintf(&buf, ",ctrl_guest_offloads=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.host.ctrl_guest_offloads));
+        }
+        if (net->driver.virtio.host.status) {
+            virBufferAsprintf(&buf, ",status=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.host.status));
+        }
         if (net->driver.virtio.guest.csum) {
             virBufferAsprintf(&buf, ",guest_csum=%s",
                               virTristateSwitchTypeToString(net->driver.virtio.guest.csum));
@@ -3446,18 +3474,26 @@ qemuBuildNicDevStr(virDomainDefPtr def,
                               virTristateSwitchTypeToString(net->driver.virtio.guest.ufo));
         }
 
-        if (vhostfdSize > 1) {
-            if (net->info.type == VIR_DOMAIN_DEVICE_ADDRESS_TYPE_CCW) {
+        if (net->info.type == VIR_DOMAIN_DEVICE_ADDRESS_TYPE_CCW) {
+            if (vhostfdSize > 1) {
                 /* ccw provides a one to one relation of fds to queues and
                  * does not support the vectors option
                  */
                 virBufferAddLit(&buf, ",mq=on");
-            } else {
-                /* As advised at https://www.linux-kvm.org/page/Multiqueue
-                 * we should add vectors=2*N+2 where N is the vhostfdSize
-                 */
-                virBufferAsprintf(&buf, ",mq=on,vectors=%zu", 2 * vhostfdSize + 2);
             }
+        } else if (net->driver.virtio.host.mq || net->driver.virtio.host.vectors) {
+            if (net->driver.virtio.host.mq) {
+                virBufferAsprintf(&buf, ",mq=%s",
+                                  virTristateSwitchTypeToString(net->driver.virtio.host.mq));
+            }
+            if (net->driver.virtio.host.vectors) {
+                virBufferAsprintf(&buf, ",vectors=%u", net->driver.virtio.host.vectors);
+            }
+        } else if (vhostfdSize > 1) {
+            /* As advised at https://www.linux-kvm.org/page/Multiqueue
+             * we should add vectors=2*N+2 where N is the vhostfdSize
+             */
+            virBufferAsprintf(&buf, ",mq=on,vectors=%zu", 2 * vhostfdSize + 2);
         }
 
         if (net->driver.virtio.rx_queue_size)

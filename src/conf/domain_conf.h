@@ -1020,6 +1020,15 @@ struct _virDomainNetDef {
                 virTristateSwitch ecn;
                 virTristateSwitch ufo;
                 virTristateSwitch mrg_rxbuf;
+                virTristateSwitch ctrl_vq;
+                virTristateSwitch ctrl_rx;
+                virTristateSwitch ctrl_vlan;
+                virTristateSwitch ctrl_rx_extra;
+                virTristateSwitch ctrl_mac_addr;
+                virTristateSwitch ctrl_guest_offloads;
+                virTristateSwitch status;
+                virTristateSwitch mq;
+                unsigned int vectors;
             } host;
             struct {
                 virTristateSwitch csum;

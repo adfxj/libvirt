@@ -3666,6 +3666,15 @@ qemuDomainChangeNet(virQEMUDriverPtr driver,
          olddev->driver.virtio.host.ecn != newdev->driver.virtio.host.ecn ||
          olddev->driver.virtio.host.ufo != newdev->driver.virtio.host.ufo ||
          olddev->driver.virtio.host.mrg_rxbuf != newdev->driver.virtio.host.mrg_rxbuf ||
+         olddev->driver.virtio.host.ctrl_vq != newdev->driver.virtio.host.ctrl_vq ||
+         olddev->driver.virtio.host.ctrl_rx != newdev->driver.virtio.host.ctrl_rx ||
+         olddev->driver.virtio.host.ctrl_vlan != newdev->driver.virtio.host.ctrl_vlan ||
+         olddev->driver.virtio.host.ctrl_rx_extra != newdev->driver.virtio.host.ctrl_rx_extra ||
+         olddev->driver.virtio.host.ctrl_mac_addr != newdev->driver.virtio.host.ctrl_mac_addr ||
+         olddev->driver.virtio.host.ctrl_guest_offloads != newdev->driver.virtio.host.ctrl_guest_offloads ||
+         olddev->driver.virtio.host.status != newdev->driver.virtio.host.status ||
+         olddev->driver.virtio.host.mq != newdev->driver.virtio.host.mq ||
+         olddev->driver.virtio.host.vectors != newdev->driver.virtio.host.vectors ||
          olddev->driver.virtio.guest.csum != newdev->driver.virtio.guest.csum ||
          olddev->driver.virtio.guest.tso4 != newdev->driver.virtio.guest.tso4 ||
          olddev->driver.virtio.guest.tso6 != newdev->driver.virtio.guest.tso6 ||
