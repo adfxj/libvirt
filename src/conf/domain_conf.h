@@ -1012,6 +1012,7 @@ struct _virDomainNetDef {
             unsigned int queues; /* Multiqueue virtio-net */
             unsigned int rx_queue_size;
             unsigned int tx_queue_size;
+            virTristateSwitch vhostforce;
             struct {
                 virTristateSwitch csum;
                 virTristateSwitch gso;

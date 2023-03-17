@@ -3702,6 +3702,11 @@ qemuBuildHostNetStr(virDomainNetDefPtr net,
             virJSONValueObjectAppendStringPrintf(netprops, "chardev", "char%s", net->info.alias) < 0)
             return NULL;
 
+        if (net->driver.virtio.vhostforce &&
+            virJSONValueObjectAppendBoolean(netprops, "vhostforce", VIR_TRISTATE_SWITCH_ON ==
+                                            net->driver.virtio.vhostforce) < 0)
+            return NULL;
+
         if (net->driver.virtio.queues > 1 &&
             virJSONValueObjectAppendNumberUlong(netprops, "queues", net->driver.virtio.queues) < 0)
             return NULL;
@@ -3745,6 +3750,10 @@ qemuBuildHostNetStr(virDomainNetDefPtr net,
                     return NULL;
             }
         }
+        if (net->driver.virtio.vhostforce &&
+            virJSONValueObjectAppendBoolean(netprops, "vhostforce", VIR_TRISTATE_SWITCH_ON ==
+                                            net->driver.virtio.vhostforce) < 0)
+            return NULL;
 
         if (net->tune.sndbuf_specified &&
             virJSONValueObjectAppendNumberUlong(netprops, "sndbuf", net->tune.sndbuf) < 0)

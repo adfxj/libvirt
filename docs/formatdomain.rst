@@ -4954,7 +4954,7 @@ Setting NIC driver-specific options
        <source network='default'/>
        <target dev='vnet1'/>
        <model type='virtio'/>
-       <driver name='vhost' txmode='iothread' ioeventfd='on' event_idx='off' queues='5' rx_queue_size='256' tx_queue_size='256'>
+       <driver name='vhost' txmode='iothread' ioeventfd='on' event_idx='off' queues='5' rx_queue_size='256' tx_queue_size='256' vhostforce='on'>
          <host csum='off'/>
          <host gso='off'/>
          <host tso4='off'/>
@@ -5070,6 +5070,10 @@ following attributes are available for the ``"virtio"`` NIC driver:
    only for ``vhostuser`` type. :since:`Since 3.7.0 (QEMU and KVM only)`
    **In general you should leave this option alone, unless you are very certain
    you know what you are doing.**
+``vhostforce``
+   The ``vhostforce`` attribute controls the virtio-net vhostforce property.
+   The value can be either 'on' or 'off'. If it is on, it will force vhost on
+   for non-MSIX virtio guests, default is 'off'. :since:`Since 6.9.1`
 virtio options
    For virtio interfaces, `Virtio-specific options <#elementsVirtio>`__ can also
    be set. ( :since:`Since 3.5.0` )

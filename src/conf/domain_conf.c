@@ -12652,6 +12652,7 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
     g_autofree char *queues = NULL;
     g_autofree char *rx_queue_size = NULL;
     g_autofree char *tx_queue_size = NULL;
+    g_autofree char *vhostforce = NULL;
     g_autofree char *str = NULL;
     g_autofree char *filter = NULL;
     g_autofree char *internal = NULL;
@@ -12837,6 +12838,7 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
                 queues = virXMLPropString(cur, "queues");
                 rx_queue_size = virXMLPropString(cur, "rx_queue_size");
                 tx_queue_size = virXMLPropString(cur, "tx_queue_size");
+                vhostforce = virXMLPropString(cur, "vhostforce");
 
                 if (virDomainVirtioOptionsParseXML(cur, &def->virtio) < 0)
                     goto error;
@@ -13374,6 +13376,15 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
                 goto error;
             }
             def->driver.virtio.tx_queue_size = q;
+        }
+        if (vhostforce) {
+            if ((val = virTristateSwitchTypeFromString(vhostforce)) <= 0) {
+                virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                               _("unknown interface vhostforce mode '%s'"),
+                               vhostforce);
+                goto error;
+            }
+            def->driver.virtio.vhostforce = val;
         }
 
         if ((n = virXPathNodeSet("./driver/host", ctxt, &tmpNodes)) > 0) {
@@ -28177,6 +28188,10 @@ virDomainVirtioNetDriverFormat(char **outstr,
     if (def->driver.virtio.tx_queue_size)
         virBufferAsprintf(&buf, " tx_queue_size='%u'",
                           def->driver.virtio.tx_queue_size);
+    if (def->driver.virtio.vhostforce) {
+        virBufferAsprintf(&buf, " vhostforce='%s'",
+                          virTristateSwitchTypeToString(def->driver.virtio.vhostforce));
+    }
 
     virDomainVirtioOptionsFormat(&buf, def->virtio);
 
