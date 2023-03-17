@@ -65,6 +65,8 @@ virSnicDevObjDispose(void *opaque)
     virSnicDevObjPtr obj = opaque;
     if (obj->dev_type == SNIC_DEVICE_TYPE_NET) {
         virSNICNetDefFree(obj->u.def);
+    } else if (obj->dev_type == SNIC_DEVICE_TYPE_BLK) {
+        virSNICDiskDefFree(obj->u.diskdef);
     }
 }
 
@@ -146,7 +148,12 @@ virSnicDevObjListFree(virSnicDevObjListPtr list)
 static const char *
 virSnicDevObjGetUUID(virSnicDevObjPtr obj)
 {
-    return obj->u.def->port_uuid;
+    if (obj->dev_type == SNIC_DEVICE_TYPE_NET) {
+        return obj->u.def->port_uuid;
+    } else if (obj->dev_type == SNIC_DEVICE_TYPE_BLK) {
+        return obj->u.diskdef->attachmentid;
+    }
+    return NULL;
 }
 
 
@@ -330,6 +337,10 @@ virSnicDevObjListGetStatCallback(void *payload,
         virPCIDeviceAddressCopy(&stats->vf_addr,
                                 &(obj->u.def->vf_addr));
         stats->queue_num = obj->u.def->queue_num;
+    } else if (obj->dev_type == SNIC_DEVICE_TYPE_BLK) {
+        virPCIDeviceAddressCopy(&stats->vf_addr,
+                                &(obj->u.diskdef->vf_addr));
+        stats->queue_num = obj->u.diskdef->queue_num;
     }
     statslist->devs[statslist->ndevs] = stats;
     statslist->ndevs++;
