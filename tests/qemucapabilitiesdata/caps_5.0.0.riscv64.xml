@@ -200,6 +200,8 @@
   <flag name='chardev.qemu-vdagent'/>
   <flag name='vhost-user-blk'/>
   <flag name='accel'/>
+  <flag name='virtio-blk.queue-size'/>
+  <flag name='virtio-net.guest_rsc_ext'/>
   <version>5000000</version>
   <kvmVersion>0</kvmVersion>
   <microcodeVersion>0</microcodeVersion>

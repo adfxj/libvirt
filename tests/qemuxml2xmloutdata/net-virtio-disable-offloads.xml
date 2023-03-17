@@ -52,6 +52,8 @@
         <guest tso6='off'/>
         <guest ecn='off'/>
         <guest ufo='off'/>
+        <guest announce='off'/>
+        <guest rsc_ext='on'/>
       </driver>
       <address type='pci' domain='0x0000' bus='0x00' slot='0x03' function='0x0'/>
     </interface>

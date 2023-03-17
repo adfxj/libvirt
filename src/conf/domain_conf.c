@@ -13629,6 +13629,40 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
                     def->driver.virtio.guest.ufo = val;
                 }
                 VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "announce"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown guest announce mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.guest.announce &&
+                        def->driver.virtio.guest.announce != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict guest announce mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.guest.announce = val;
+                }
+                VIR_FREE(str);
+                if ((str = virXMLPropString(tmpNode, "rsc_ext"))) {
+                    if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("unknown guest rsc_ext mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    if (def->driver.virtio.guest.rsc_ext &&
+                        def->driver.virtio.guest.rsc_ext != val) {
+                        virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
+                                       _("conflict guest rsc_ext mode '%s'"),
+                                       str);
+                        goto error;
+                    }
+                    def->driver.virtio.guest.rsc_ext = val;
+                }
+                VIR_FREE(str);
             }
         }
         def->backend.vhost = g_steal_pointer(&vhost_path);
@@ -27864,6 +27898,15 @@ virDomainVirtioNetGuestOptsFormat(virBufferPtr buf,
         virBufferAsprintf(buf, "<guest ufo='%s'/>\n",
                           virTristateSwitchTypeToString(def->driver.virtio.guest.ufo));
     }
+    if (def->driver.virtio.guest.announce) {
+        virBufferAsprintf(buf, "<guest announce='%s'/>\n",
+                          virTristateSwitchTypeToString(def->driver.virtio.guest.announce));
+    }
+    if (def->driver.virtio.guest.rsc_ext) {
+        virBufferAsprintf(buf, "<guest rsc_ext='%s'/>\n",
+                          virTristateSwitchTypeToString(def->driver.virtio.guest.rsc_ext));
+    }
+
     virBufferTrim(buf, " ");
 
     return 0;

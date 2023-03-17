@@ -4955,6 +4955,8 @@ Setting NIC driver-specific options
          <guest tso6='off'/>
          <guest ecn='off'/>
          <guest ufo='off'/>
+         <guest announce='off'/>
+         <guest rsc_ext='on'/>
        </driver>
        </interface>
    </devices>
@@ -5065,10 +5067,10 @@ sub-elements:
    control mergeable rx buffers on the host side. Possible values are ``on``
    (default) and ``off``. :since:`Since 1.2.13 (QEMU only)`
 ``guest``
-   The ``csum``, ``tso4``, ``tso6``, ``ecn`` and ``ufo`` attributes with
-   possible values ``on`` and ``off`` can be used to turn off guest offloading
-   options. By default, the supported offloads are enabled by QEMU.
-   :since:`Since 1.2.9 (QEMU only)`
+   The ``csum``, ``tso4``, ``tso6``, ``ecn``, ``ufo``, ``announce`` and ``rsc_ext``
+   attributes with possible values ``on`` and ``off`` can be used to turn off
+   guest offloading options. By default, the supported offloads are enabled by
+   QEMU. :since:`Since 1.2.9 (QEMU only)`
 
 :anchor:`<a id="elementsBackendOptions"/>`
 

@@ -596,6 +596,8 @@ typedef enum { /* virQEMUCapsFlags grouping marker for syntax-check */
     QEMU_CAPS_DEVICE_VHOST_USER_BLK, /* -device vhost-user-blk */
     QEMU_CAPS_ACCEL, /* -accel kvm|tcg */
     QEMU_CAPS_OBJECT_MEMORY_FILE_ASYNC, /* -object memory-backend-file,prealloc_async */
+    QEMU_CAPS_VIRTIO_BLK_QUEUE_SIZE, /* virtio-blk-*.queue-size */
+    QEMU_CAPS_VIRTIO_NET_GUEST_RSC_EXT, /* virtio-net-*.guest_rsc_ext */
 
     QEMU_CAPS_LAST /* this must always be the last item */
 } virQEMUCapsFlags;

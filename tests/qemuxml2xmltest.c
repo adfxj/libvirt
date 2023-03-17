@@ -469,7 +469,8 @@ mymain(void)
     DO_TEST("net-user-addr", NONE);
     DO_TEST("net-virtio", NONE);
     DO_TEST("net-virtio-device", QEMU_CAPS_VIRTIO_TX_ALG);
-    DO_TEST("net-virtio-disable-offloads", NONE);
+    DO_TEST("net-virtio-disable-offloads",
+            QEMU_CAPS_VIRTIO_NET_GUEST_RSC_EXT);
     DO_TEST("net-eth", NONE);
     DO_TEST("net-eth-ifname", NONE);
     DO_TEST("net-eth-hostip", NONE);

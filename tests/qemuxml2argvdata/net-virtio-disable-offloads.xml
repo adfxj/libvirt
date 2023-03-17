@@ -47,6 +47,8 @@
         <guest tso6='off'/>
         <guest ecn='off'/>
         <guest ufo='off'/>
+        <guest announce='off'/>
+        <guest rsc_ext='on'/>
       </driver>
     </interface>
     <input type='mouse' bus='ps2'/>

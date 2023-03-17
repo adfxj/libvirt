@@ -1036,6 +1036,8 @@ struct _virDomainNetDef {
                 virTristateSwitch tso6;
                 virTristateSwitch ecn;
                 virTristateSwitch ufo;
+                virTristateSwitch announce;
+                virTristateSwitch rsc_ext;
             } guest;
         } virtio;
     } driver;

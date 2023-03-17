@@ -3473,6 +3473,14 @@ qemuBuildNicDevStr(virDomainDefPtr def,
             virBufferAsprintf(&buf, ",guest_ufo=%s",
                               virTristateSwitchTypeToString(net->driver.virtio.guest.ufo));
         }
+        if (net->driver.virtio.guest.announce) {
+            virBufferAsprintf(&buf, ",guest_announce=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.guest.announce));
+        }
+        if (net->driver.virtio.guest.rsc_ext) {
+            virBufferAsprintf(&buf, ",guest_rsc_ext=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.guest.rsc_ext));
+        }
 
         if (net->info.type == VIR_DOMAIN_DEVICE_ADDRESS_TYPE_CCW) {
             if (vhostfdSize > 1) {

@@ -240,6 +240,8 @@
   <flag name='blockdev-mirror'/>
   <flag name='vhost-user-blk'/>
   <flag name='accel'/>
+  <flag name='virtio-blk.queue-size'/>
+  <flag name='virtio-net.guest_rsc_ext'/>
   <version>4002000</version>
   <kvmVersion>0</kvmVersion>
   <microcodeVersion>43100242</microcodeVersion>
