@@ -268,23 +268,23 @@ SnicBF2GetDescXMLIterater(virSnicDevObjPtr snicdev,
     return 0;
 }
 
-static char *
-virSnicBF2FormatXML(virSnicDataPtr snic, unsigned int flags)
+static int
+virSnicBF2FormatXML(virBufferPtr buf, virSnicDataPtr snic, unsigned int flags)
 {
     size_t i = 0;
     size_t j = 0;
     size_t count = 0;
-    g_auto(virBuffer) buf = VIR_BUFFER_INITIALIZER;
     int vf = flags & VIR_NODE_GET_DPU_STATS_VF;
 
-    if (!snic)
-        return NULL;
+    if (!snic || !buf)
+        return -1;
 
-    virBufferAsprintf(&buf, "<snic type='%s'>\n", snicDriverBF2.name);
-    virBufferAdjustIndent(&buf, 2);
+    virBufferAsprintf(buf, "<snic type='dpu'>\n");
+    virBufferAdjustIndent(buf, 2);
 
-    virBufferAsprintf(&buf, "<numa>%u</numa>\n", snic->numa);
-    virBufferAsprintf(&buf, "<queue maxCount='%u' availCount='%u'/>\n",
+    virBufferAsprintf(buf, "<model>%s</model>\n", snicDriverBF2.name);
+    virBufferAsprintf(buf, "<numa>%u</numa>\n", snic->numa);
+    virBufferAsprintf(buf, "<queue maxCount='%u' availCount='%u'/>\n",
                        snic->queue_max, snic->queue_avail);
     for (i = 0; snic->pfs && i < snic->num_pfs; i++) {
         virSnicPFDataPtr pfdata = (snic->pfs)[i];
@@ -294,7 +294,7 @@ virSnicBF2FormatXML(virSnicDataPtr snic, unsigned int flags)
                 count++;
             }
         }
-        virBufferAsprintf(&buf, "<physical_function domain='0x%04x' "
+        virBufferAsprintf(buf, "<physical_function domain='0x%04x' "
                           "bus='0x%02x' slot='0x%02x' function='0x%d' "
                           "type='%s' vfCount='%zu' vfAvail='%zu'%s>\n",
                            pfdata->domain, pfdata->bus, pfdata->slot, pfdata->function,
@@ -302,13 +302,13 @@ virSnicBF2FormatXML(virSnicDataPtr snic, unsigned int flags)
                            pfdata->num_virtual_functions, count, vf ? "" : "/");
         if (!vf)
             continue;
-        virBufferAdjustIndent(&buf, 2);
+        virBufferAdjustIndent(buf, 2);
         for (j = 0; j < pfdata->num_virtual_functions; j++) {
             SnicBF2GetDescXMLParams param = {0};
             const char *type = pfdata->type == SNIC_DEVICE_TYPE_NET ? "virt-net" : "virt-blk";
             const char *used = pfdata->virtual_functions_used[j] ? "yes" : "no";
             virPCIDeviceAddressPtr vfaddr = pfdata->virtual_functions[j];
-            virBufferAsprintf(&buf, "<virtualfunction domain='0x%04x' "
+            virBufferAsprintf(buf, "<virtualfunction domain='0x%04x' "
                               "bus='0x%02x' slot='0x%02x' function='0x%d' "
                               "type='%s' vfIndex='%zu' used='%s'%s>\n",
                                vfaddr->domain, vfaddr->bus, vfaddr->slot, vfaddr->function,
@@ -318,21 +318,21 @@ virSnicBF2FormatXML(virSnicDataPtr snic, unsigned int flags)
 
             virPCIDeviceAddressCopy(&param.stats.vf_addr, vfaddr);
             param.stats.dev_type = pfdata->type;
-            param.buf = &buf;
+            param.buf = buf;
             virSnicDevObjListForEach(bf2State.snic_devs, SnicBF2GetDescXMLIterater, &param);
             if (param.ndevs == 0)
                 VIR_INFO("No snicdevobj found for vf addr %04x:%02x:%02x.%d",
                           vfaddr->domain, vfaddr->bus, vfaddr->slot, vfaddr->function);
-            virBufferAddLit(&buf, "</virtualfunction>\n");
+            virBufferAddLit(buf, "</virtualfunction>\n");
         }
-        virBufferAdjustIndent(&buf, -2);
-        virBufferAddLit(&buf, "</physical_function>\n");
+        virBufferAdjustIndent(buf, -2);
+        virBufferAddLit(buf, "</physical_function>\n");
     }
 
-    virBufferAdjustIndent(&buf, -2);
-    virBufferAddLit(&buf, "</snic>\n");
+    virBufferAdjustIndent(buf, -2);
+    virBufferAddLit(buf, "</snic>\n");
 
-    return virBufferContentAndReset(&buf);
+    return 0;
 }
 
 static virSnicPFDataPtr
@@ -509,21 +509,21 @@ virSnicBF2GetStats(void)
 }
 
 
-static char *
-virSnicBF2GetXMLDesc(unsigned int flags)
+static int
+virSnicBF2GetXMLDesc(virBufferPtr buf, unsigned int flags)
 {
 
     virSnicDataPtr snicData = NULL;
-    char *desc = NULL;
+    int ret = -1;
 
     snicData = virSnicBF2GetStats();
     if (!snicData) {
-        return NULL;
+        return ret;
     }
 
-    desc = virSnicBF2FormatXML(snicData, flags);
+    ret = virSnicBF2FormatXML(buf, snicData, flags);
     virSnicDataFree(snicData);
-    return desc;
+    return ret;
 }
 
 

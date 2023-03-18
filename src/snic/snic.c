@@ -198,19 +198,33 @@ virSnicCleanup(void)
 char*
 virSnicGetXMLDesc(unsigned int flags)
 {
-    const char *defaultName = SNIC_DRIVER_BF2_NAME;
-    struct snicDriver *driver;
 
-    driver = virSnicGetDriver(defaultName);
-    if (!driver) {
-        return NULL;
+    int i = 0, snic_cnt = 0;
+    g_auto(virBuffer) buf = VIR_BUFFER_INITIALIZER;
+
+    virBufferAsprintf(&buf, "<snics>\n");
+    virBufferAdjustIndent(&buf, 2);
+
+    for (i = 0; i < MAX_SNIC_DRIVERS; i++) {
+        struct snicDriver *driver = drivers[i].driver;
+        if (!drivers[i].active) {
+            break;
+        }
+        if (!driver || !driver->xmldesc) {
+            continue;
+        }
+        if (driver->xmldesc(&buf, flags) == 0) {
+            snic_cnt++;
+        }
     }
 
-    if (!driver->xmldesc) {
+    if (!snic_cnt) {
         return NULL;
     }
+    virBufferAdjustIndent(&buf, -2);
+    virBufferAddLit(&buf, "</snics>\n");
 
-    return driver->xmldesc(flags);
+    return virBufferContentAndReset(&buf);
 }
 
 

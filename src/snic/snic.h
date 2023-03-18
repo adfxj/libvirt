@@ -66,8 +66,8 @@ struct _virSnicData {
 void virSnicDataFree(virSnicDataPtr snicData);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSnicData, virSnicDataFree);
 
-typedef char *
-(*virSnicGetXMLDescCB)(unsigned int flags);
+typedef int
+(*virSnicGetXMLDescCB)(virBufferPtr buf, unsigned int flags);
 
 typedef int
 (*virSnicInterfaceAttachCB)(virDomainDefPtr def, virDomainNetDefPtr net);
