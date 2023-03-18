@@ -66,8 +66,6 @@
 
 #define VIR_FROM_THIS VIR_FROM_DOMAIN
 
-#define SNIC_VHU_PRIFIX "/var/run/dpdk-vdpa/"
-
 VIR_LOG_INIT("conf.domain_conf");
 
 /* This structure holds various callbacks and data needed
@@ -10177,7 +10175,6 @@ virDomainDiskSourceSnicParse(xmlNodePtr node,
     g_autofree char *type = virXMLPropString(node, "type");
     g_autofree char *path = virXMLPropString(node, "path");
     g_autofree char *mode = virXMLPropString(node, "mode");
-    char attachidstr[VIR_UUID_STRING_BUFLEN];
     virDomainChrSourceDefPtr vhu = NULL;
     xmlNodePtr tmp = NULL;
 
@@ -10193,11 +10190,18 @@ virDomainDiskSourceSnicParse(xmlNodePtr node,
         return -1;
     }
 
+    if (!path) {
+        virReportError(VIR_ERR_XML_ERROR, "%s",
+                       _("missing 'path' attribute for snic disk source"));
+        return -1;
+    }
+
     if (!(vhu = virDomainChrSourceDefNew(xmlopt)))
         return -1;
 
     src->vhostuser = vhu;
     vhu->type = virDomainChrTypeFromString(type);
+    vhu->data.nix.path = g_steal_pointer(&path);
 
     if (virDomainChrSourceReconnectDefParseXML(&vhu->data.nix.reconnect,
                                                node, ctxt) < 0) {
@@ -10233,14 +10237,6 @@ virDomainDiskSourceSnicParse(xmlNodePtr node,
     if ((tmp = virXPathNode("./virtual_function", ctxt)) &&
         virDomainSincDeviceInfoParseXML(tmp, &src->snic->vf_addr, &src->snic->state) < 0) {
         return -1;
-    }
-
-    if (path) {
-        vhu->data.nix.path = g_steal_pointer(&path);
-    } else {
-        virUUIDFormat(src->snic->attachmentid, attachidstr);
-        vhu->data.nix.path = g_strdup_printf(SNIC_VHU_PRIFIX"%s.blk",
-                                             attachidstr);
     }
 
     return 0;
