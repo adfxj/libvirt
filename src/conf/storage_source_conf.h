@@ -262,6 +262,7 @@ struct _virStorageSourceSNICDef {
     virPCIDeviceAddressPtr vf_addr;
     virSNICVirtualFuncitonState state;
     unsigned char attachmentid[VIR_UUID_BUFLEN]; /* attachment id for snic volume */
+    unsigned char clusterid[VIR_UUID_BUFLEN]; /* cluster id for snic volume */
     char *pool;
     char *volume;
 

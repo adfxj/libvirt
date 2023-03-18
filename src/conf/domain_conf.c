@@ -10118,6 +10118,7 @@ virDomainDiskSourceSnicBackendParse(xmlNodePtr node,
     VIR_XPATH_NODE_AUTORESTORE(ctxt)
     g_autofree char *type = virXMLPropString(node, "type");
     g_autofree char *attach = NULL;
+    g_autofree char *cluster = NULL;
     g_autoptr(virStorageSourceSNICDef) snic = NULL;
 
     ctxt->node = node;
@@ -10146,6 +10147,19 @@ virDomainDiskSourceSnicBackendParse(xmlNodePtr node,
     if (virUUIDParse(attach, snic->attachmentid) < 0) {
         virReportError(VIR_ERR_XML_ERROR, "%s",
                        _("malformed 'attachment' element for snic disk source backend"));
+        return NULL;
+    }
+
+    cluster = virXPathString("string(./clusterid)", ctxt);
+    if (!cluster) {
+        virReportError(VIR_ERR_XML_ERROR, "%s",
+                       _("missing 'clusterid' element for snic disk source backend"));
+        return NULL;
+    }
+
+    if (virUUIDParse(cluster, snic->clusterid) < 0) {
+        virReportError(VIR_ERR_XML_ERROR, "%s",
+                       _("malformed 'clusterid' element for snic disk source backend"));
         return NULL;
     }
 
@@ -26657,7 +26671,7 @@ virDomainDiskSourceFormatSnic(virBufferPtr attrBuf,
                               unsigned int flags)
 {
     g_autofree char *path = NULL;
-    char attachidstr[VIR_UUID_STRING_BUFLEN];
+    char uuidstr[VIR_UUID_STRING_BUFLEN];
     virDomainChrSourceDefPtr vhostuser = src->vhostuser;
     virStorageSourceSNICDefPtr snic = src->snic;
 
@@ -26675,10 +26689,12 @@ virDomainDiskSourceFormatSnic(virBufferPtr attrBuf,
 
     virBufferAddLit(childBuf, "<backend type='rbd'>\n");
     virBufferAdjustIndent(childBuf, 2);
-    virUUIDFormat(snic->attachmentid, attachidstr);
-    virBufferEscapeString(childBuf, "<attachment>%s</attachment>\n", attachidstr);
+    virUUIDFormat(snic->attachmentid, uuidstr);
+    virBufferEscapeString(childBuf, "<attachment>%s</attachment>\n", uuidstr);
     virBufferEscapeString(childBuf, "<volume>%s</volume>\n", snic->volume);
     virBufferEscapeString(childBuf, "<pool>%s</pool>\n", snic->pool);
+    virUUIDFormat(snic->clusterid, uuidstr);
+    virBufferEscapeString(childBuf, "<clusterid>%s</clusterid>\n", uuidstr);
     virBufferAdjustIndent(childBuf, -2);
     virBufferAddLit(childBuf, "</backend>\n");
 

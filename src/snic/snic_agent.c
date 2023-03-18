@@ -431,7 +431,7 @@ SnicAgentCreateVolumeJSON(virSNICDiskDefPtr config)
                                  "s:rbd_image_id", config->rbd_name,
                                  "b:encrypted", false,
                                  "s:driver_volume_type", "rbd",
-                                 "s:secret_uuid", config->secret_uuid,
+                                 "s:secret_uuid", config->cluster_uuid,
                                  "b:bootable", false,
                                  NULL) < 0) {
         return NULL;

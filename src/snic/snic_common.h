@@ -83,7 +83,7 @@ struct _virSNICDiskDef {
     char *serial;
     char *pool_name;
     char *rbd_name;
-    char secret_uuid[VIR_UUID_STRING_BUFLEN];
+    char cluster_uuid[VIR_UUID_STRING_BUFLEN];
 
     uint32_t queue_num;
     uint32_t queue_size;

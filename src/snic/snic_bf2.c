@@ -257,7 +257,7 @@ SnicBF2GetDescXMLIterater(virSnicDevObjPtr snicdev,
         virBufferAsprintf(buf, "<attachid>%s</attachid>\n", diskdef->attachmentid);
         virBufferAsprintf(buf, "<pool>%s</pool>\n", diskdef->pool_name);
         virBufferAsprintf(buf, "<volume>%s</volume>\n", diskdef->rbd_name);
-        virBufferAsprintf(buf, "<cluster>%s</cluster>\n", diskdef->secret_uuid);
+        virBufferAsprintf(buf, "<cluster>%s</cluster>\n", diskdef->cluster_uuid);
         virBufferAsprintf(buf, "<queue>%d</queue>\n", diskdef->queue_num);
         virBufferAsprintf(buf, "<queuesz>%d</queuesz>\n", diskdef->queue_size);
         virBufferAsprintf(buf, "<socket>%s</socket>\n", diskdef->unix_path);

@@ -204,7 +204,7 @@ virSNICCreateSNICDiskDef(virDomainDiskDefPtr disk)
     snicblk->serial = g_strdup(disk->serial);
     snicblk->pool_name = g_strdup(snic->pool);
     snicblk->rbd_name = g_strdup(snic->volume);
-    virUUIDFormat(disk->src->auth->seclookupdef.u.uuid, snicblk->secret_uuid);
+    virUUIDFormat(snic->clusterid, snicblk->cluster_uuid);
 
     snicblk->queue_num = disk->queues;
     snicblk->queue_size = disk->queue_size;

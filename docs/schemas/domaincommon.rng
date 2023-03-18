@@ -2176,21 +2176,18 @@
             </choice>
           </attribute>
           <interleave>
-            <optional>
-              <element name="attachment">
-                <ref name="UUID"/>
-              </element>
-            </optional>
-            <optional>
-              <element name="volume">
-                <text/>
-              </element>
-            </optional>
-            <optional>
-              <element name="pool">
-                <text/>
-              </element>
-            </optional>
+            <element name="attachment">
+              <ref name="UUID"/>
+            </element>
+            <element name="volume">
+              <text/>
+            </element>
+            <element name="pool">
+              <text/>
+            </element>
+            <element name="clusterid">
+              <ref name="UUID"/>
+            </element>
           </interleave>
         </element>
         <optional>

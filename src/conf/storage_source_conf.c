@@ -323,6 +323,7 @@ virStorageSourceSNICDefCopy(const virStorageSourceSNICDef *src)
     snic = g_new0(virStorageSourceSNICDef, 1);
 
     memcpy(snic->attachmentid, src->attachmentid, VIR_UUID_BUFLEN);
+    memcpy(snic->clusterid, src->clusterid, VIR_UUID_BUFLEN);
     snic->volume = g_strdup(src->volume);
     snic->pool = g_strdup(src->pool);
     snic->state = src->state;

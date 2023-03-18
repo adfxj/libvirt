@@ -2419,14 +2419,14 @@ paravirtualized driver is specified via the ``disk`` element.
        <target dev='vdf' bus='virtio'/>
      </disk>
      <disk type='snic' device='disk'>
-       <driver name='qemu' type='raw'/>
-       <attachment id='a11573a1-0031-4f50-b264-dade70cc37fb'/>
-       <auth username='cinder'>
-         <secret uuid='817cf80b-d3c5-47b2-9a70-aa578e539107'/>
-       </auth>
-       <source protocol="rbd">
-         <volume id='a11573a1-0031-4f50-b264-dade70cc37fa'/>
-         <pool name="volumes"/>
+       <driver name='qemu' type='raw' queues='4' queue_size='256'/>
+       <source type='unix' path='/var/run/dpdk-vdpa/vhost-blk.sock' mode='server'>
+         <backend type='rbd'>
+           <attachment>a11573a1-0031-4f50-b264-dade70cc37fa</attachment>
+           <volume>testvolume</volume>
+           <pool>volumes</pool>
+           <clusterid>a11573a1-0031-4f50-b264-dade70cc3123</clusterid>
+         </backend>
        </source>
        <target dev='vdg' bus='virtio'/>
      </disk>
@@ -2596,10 +2596,14 @@ paravirtualized driver is specified via the ``disk`` element.
       To specify disk source for snic disk the ``source`` element has the
       following attributes:
 
+      ``attachment``
+         Attachment uuid.
       ``volume``
          Volume path.
       ``pool``
          Volume pool.
+      ``clusterid``
+         Cluster uuid.
 
    ``vhostuser``
       Enables the hypervisor to connect to another process using vhost-user
