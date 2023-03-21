@@ -197,9 +197,11 @@ SnicAgentIterateSnicDevs(virSnicDevObjPtr snicdev,
 /*
  * Return 0 if sync successfully, otherwise -1
  */
-static int
-SnicAgentSyncState(void *apaque G_GNUC_UNUSED)
+int
+SnicAgentSyncState(void *opaque)
 {
+    int syncflags = SNIC_RPC_SYNC_VF_ALL;
+    SnicAgentSyncCtl *ctl = opaque;
     const char *method = "SyncSmartNICVirt";
     SnicAgentSyncStateParams syncParams = { 0 };
     virJSONValuePtr params = NULL;
@@ -208,7 +210,12 @@ SnicAgentSyncState(void *apaque G_GNUC_UNUSED)
     if (!bf2_snic_devs) {
         return 0;
     }
-    VIR_WARN("Start synchronizing state with snic-agent");
+
+    if (ctl) {
+        syncflags = ctl->flags & SNIC_RPC_SYNC_VF_MASK;
+    }
+
+    VIR_WARN("Start synchronizing state with snic-agent flags %x", syncflags);
     syncParams.interfaces = virJSONValueNewArray();
     syncParams.volumes = virJSONValueNewArray();
     virSnicDevObjListForEach(bf2_snic_devs,
@@ -217,6 +224,7 @@ SnicAgentSyncState(void *apaque G_GNUC_UNUSED)
 
     if (virJSONValueObjectCreate(&params,
                                  "s:action", method,
+                                 "u:flags", syncflags,
                                  "a:interfaces", &syncParams.interfaces,
                                  "a:volumes", &syncParams.volumes,
                                  NULL) < 0) {
@@ -227,6 +235,10 @@ SnicAgentSyncState(void *apaque G_GNUC_UNUSED)
     }
     if (SnicAgentRequest(method, params, &resp) < 0) {
         goto fail;
+    }
+
+    if (ctl && !resp->code) {
+        ctl->rpc_ok = 1;
     }
 
     if (SnicAgentCheckError(method, resp) < 0) {

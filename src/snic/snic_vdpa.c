@@ -25,6 +25,7 @@
 #include "virjson.h"
 #include "jsonrpc_client.h"
 #include "snic_heartbeat.h"
+#include "snic_agent.h"
 #include "snic_event.h"
 
 #define VIR_FROM_THIS VIR_FROM_SNIC
@@ -151,10 +152,17 @@ SnicVdpaStateChanged(void *apaque G_GNUC_UNUSED,
 }
 
 
+typedef struct SnicVdpaSyncStateParams {
+    virJSONValuePtr params;
+    size_t ndev_net;
+    size_t ndev_blk;
+} SnicVdpaSyncStateParams;
+
 static int SnicVdpaIterateSnicDevs(virSnicDevObjPtr snicdev,
                                    void *opaque)
 {
-    virJSONValuePtr syncParams = opaque;
+    SnicVdpaSyncStateParams *syncParams = opaque;
+    virJSONValuePtr params = syncParams->params;
     g_autoptr(virJSONValue) vfparam = NULL;
     virSNICNetDefPtr netdef = snicdev->u.def;
     virSNICDiskDefPtr diskdef = snicdev->u.diskdef;
@@ -165,16 +173,17 @@ static int SnicVdpaIterateSnicDevs(virSnicDevObjPtr snicdev,
         if (virJSONValueObjectCreate(&vfparam,
                                      "s:vfdev", bdf_str,
                                      "s:socket_file", netdef->unix_path,
-                                     "b:type", true,
+                                     "b:type", false,
                                      NULL) < 0) {
             VIR_WARN("Failed to create vdpa vf param for port '%s'",
                      netdef->port_name);
         }
-        if (virJSONValueArrayAppend(syncParams, vfparam) < 0) {
+        if (virJSONValueArrayAppend(params, vfparam) < 0) {
             VIR_WARN("Failed to append vdpa vf param for port '%s'",
                      netdef->port_name);
             return -1;
         }
+        syncParams->ndev_net++;
         vfparam = NULL;
         VIR_WARN("sync vdpa vf %s %s for port '%s'",
                   bdf_str, netdef->unix_path, netdef->port_name);
@@ -183,16 +192,17 @@ static int SnicVdpaIterateSnicDevs(virSnicDevObjPtr snicdev,
         if (virJSONValueObjectCreate(&vfparam,
                                      "s:vfdev", bdf_str,
                                      "s:socket_file", diskdef->unix_path,
-                                     "b:type", false,
+                                     "b:type", true,
                                      NULL) < 0) {
             VIR_WARN("Failed to create vdpa vf param for attach '%s'",
                      diskdef->attachmentid);
         }
-        if (virJSONValueArrayAppend(syncParams, vfparam) < 0) {
+        if (virJSONValueArrayAppend(params, vfparam) < 0) {
             VIR_WARN("Failed to append vdpa vf param for attach '%s'",
                      diskdef->attachmentid);
             return -1;
         }
+        syncParams->ndev_blk++;
         vfparam = NULL;
         VIR_WARN("sync vdpa vf %s %s for attach '%s'",
                   bdf_str, diskdef->unix_path, diskdef->attachmentid);
@@ -208,27 +218,37 @@ static int
 SnicVdpaSyncState(void *opaque G_GNUC_UNUSED)
 {
     const char *method = "vf";
+    SnicAgentSyncCtl ctl = {0};
+    int syncflags = SNIC_RPC_SYNC_VF_ALL;
     virJSONValuePtr params = NULL;
-    virJSONValuePtr syncParams = NULL;
+    SnicVdpaSyncStateParams syncParams = {0};
     g_autoptr(virJSONRPCResponse) resp = NULL;
 
     if (!snic_devs) {
         return 0;
     }
     VIR_WARN("Start synchronizing state with vdpa");
-    syncParams = virJSONValueNewArray();
+    syncParams.params = virJSONValueNewArray();
     virSnicDevObjListForEach(snic_devs,
                              SnicVdpaIterateSnicDevs,
-                             syncParams);
+                             &syncParams);
 
-    if (!virJSONValueArraySize(syncParams)) {
-        virJSONValueFree(syncParams);
+    if (!syncParams.ndev_net && !syncParams.ndev_blk) {
+        virJSONValueFree(syncParams.params);
         VIR_WARN("Sync nothing with vdpa");
         return 0;
+    }
+    ctl.flags = SNIC_RPC_SYNC_VF_BLK;
+    if (syncParams.ndev_blk &&
+        SnicAgentSyncState((void *)&ctl) < 0) {
+        VIR_ERROR("Sync blk state to snic-agent failed with rpc %sok",
+                  !ctl.rpc_ok ? "not " : "");
+        syncflags = SNIC_RPC_SYNC_VF_NET;
     }
     if (virJSONValueObjectCreate(&params,
                                  "s:action", method,
                                  "b:sync", true,
+                                 "u:flags", syncflags,
                                  "a:vfdev", &syncParams,
                                  NULL) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
@@ -244,12 +264,17 @@ SnicVdpaSyncState(void *opaque G_GNUC_UNUSED)
         goto fail;
     }
 
-    VIR_WARN("Sync state with vdpa successfully");
+    if (syncflags == SNIC_RPC_SYNC_VF_NET && !ctl.rpc_ok) {
+        VIR_ERROR("Sync net state with vdpa ok but blk failed");
+        return -1;
+    }
+
+    VIR_WARN("Sync state flags %x with vdpa successfully", syncflags);
     return 0;
 fail:
     virReportError(VIR_ERR_INTERNAL_ERROR,
                    "Failed to sync state with vdpa");
-    virJSONValueFree(syncParams);
+    virJSONValueFree(syncParams.params);
     return -1;
 }
 

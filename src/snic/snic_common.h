@@ -26,6 +26,12 @@
 #include "conf/virconftypes.h"
 #include "snic_conf.h"
 
+#define SNIC_RPC_SYNC_VF_NONE  0x0
+#define SNIC_RPC_SYNC_VF_NET   0x1
+#define SNIC_RPC_SYNC_VF_BLK   0x2
+#define SNIC_RPC_SYNC_VF_ALL   0x3
+#define SNIC_RPC_SYNC_VF_MASK  0x3
+
 typedef struct _virSNICNetDefList virSNICNetDefList;
 typedef virSNICNetDefList *virSNICNetDefListPtr;
 struct _virSNICNetDefList {

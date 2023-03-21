@@ -26,6 +26,10 @@
 #include "object_event_private.h"
 #include "virsnicdevobjlist.h"
 
+typedef struct SnicAgentSyncCtl {
+    int flags;
+    int rpc_ok;
+} SnicAgentSyncCtl;
 
 void
 SnicAgentInit(const char *ip, 
@@ -39,6 +43,9 @@ SnicAgentDeinit(void);
 
 void
 SnicAgentSetSnicDevList(virSnicDevObjListPtr snic_devs);
+
+int
+SnicAgentSyncState(void *apaque);
 
 int
 SnicAgentAttachUserNetwork(virSNICNetDefPtr config);
