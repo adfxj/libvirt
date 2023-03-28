@@ -4734,6 +4734,10 @@ qemuDomainRemoveNetDevice(virQEMUDriverPtr driver,
              * to just ignore the error and carry on.
              */
         }
+        if (actualType == VIR_DOMAIN_NET_TYPE_SNIC &&
+            virSnicInterfaceDetach(vm->def, net)) {
+                VIR_WARN("failed to detach snic interface");
+        }
     } else if (actualType == VIR_DOMAIN_NET_TYPE_VDPA) {
         int vdpafdset = -1;
         g_autoptr(qemuMonitorFdsets) fdsets = NULL;
