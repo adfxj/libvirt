@@ -10156,8 +10156,7 @@ qemuDomainBlockResize(virDomainPtr dom,
         goto endjob;
     }
 
-    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
-        virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
         virReportError(VIR_ERR_OPERATION_UNSUPPORTED, "%s",
                        _("block resize is not supported for vhostuser disk"));
         goto endjob;
