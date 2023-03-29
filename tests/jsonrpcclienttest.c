@@ -107,7 +107,7 @@ mymain(void)
 
     virEventRegisterDefaultImpl();
 
-    client = virJSONRPCClientNew("127.0.0.1", 32123);
+    client = virJSONRPCClientNew("jsonrpcclienttest", "127.0.0.1", 32123);
 
     VIR_WARNINGS_NO_DECLARATION_AFTER_STATEMENT
     struct testJSONRPCData data = {

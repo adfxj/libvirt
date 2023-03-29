@@ -106,7 +106,7 @@ virJSONRPCClientDispose(void *obj)
 }
 
 virJSONRPCClientPtr
-virJSONRPCClientNew(const char *ip, uint16_t port)
+virJSONRPCClientNew(const char *name, const char *ip, uint16_t port)
 {
     virJSONRPCClientPtr val;
 
@@ -116,6 +116,7 @@ virJSONRPCClientNew(const char *ip, uint16_t port)
     if (!(val = virObjectLockableNew(virJSONRPCClientClass)))
         return NULL;
 
+    val->name = g_strdup(name);
     val->ip = g_strdup(ip);
     val->port = g_strdup_printf("%u", port);
     val->heartbeat = NULL;
@@ -147,7 +148,7 @@ virJSONRPCClientSyncStateInternal(void *opaque)
     virJSONRPCClientPtr client = opaque;
 
     if (client->syncState && client->syncState(client->syncStateOpaque) < 0) {
-        VIR_ERROR(_("Failed to sync snic state for client %p"), client);
+        VIR_ERROR(_("Failed to sync snic state for %s"), client->name);
         client->state = VIR_JSONRPC_CLIENT_STATE_HEARTBEAT_ALIVE;
     } else {
         client->state = VIR_JSONRPC_CLIENT_STATE_OK;
@@ -174,7 +175,7 @@ virJSONRPCClientSyncStateAsync(virJSONRPCClientPtr client)
                             "syncstate",
                             false,
                             client) < 0) {
-        VIR_ERROR(_("Failed to create syncstate thread for client %p"), client);
+        VIR_ERROR(_("Failed to create syncstate thread for client %s"), client->name);
         return -1;
     }
     return 0;
@@ -243,7 +244,7 @@ int virJSONRPCClientEnableHeartbeat(virJSONRPCClientPtr client,
                                     virJSONRPCClientHanldeHeartbeat,
                                     virJSONRPCClientStateChangedCallback,
                                     virObjectFreeCallback))) {
-        virReportError(VIR_ERR_INTERNAL_ERROR, "Register heartbeat failed for client:{%p}", client);
+        virReportError(VIR_ERR_INTERNAL_ERROR, "Register heartbeat failed for %s", client->name);
         return -1;
     }
 
@@ -257,9 +258,7 @@ int virJSONRPCClientEnableHeartbeat(virJSONRPCClientPtr client,
     virObjectRef(client);
 
     if (virSnicHeartbeatStart(client->heartbeat) < 0) {
-        virReportError(VIR_ERR_INTERNAL_ERROR, "Snic agent {ip:%s, port:%s} heartbeat start failed",
-                client->ip,
-                client->port);
+        virReportError(VIR_ERR_INTERNAL_ERROR, "%s heartbeat start failed", client->name);
         goto cleanup;
     }
 

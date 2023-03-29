@@ -52,6 +52,7 @@ typedef virJSONRPCClient *virJSONRPCClientPtr;
 struct _virJSONRPCClient{
     virObjectLockable parent;
 
+    char *name;
     char *ip;
     char *port;
     virSnicHeartbeatPtr heartbeat;
@@ -93,7 +94,7 @@ void virJSONRPCResponseFree(virJSONRPCResponsePtr resp);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(virJSONRPCResponse,
                               virJSONRPCResponseFree);
 
-virJSONRPCClientPtr virJSONRPCClientNew(const char *ip, uint16_t port);
+virJSONRPCClientPtr virJSONRPCClientNew(const char *name, const char *ip, uint16_t port);
 void virJSONRPCClientFree(virJSONRPCClientPtr client);
 void virJSONRPCClientEnableAutoSyncState(virJSONRPCClientPtr client,
                                          virJSONRPCClientSyncStateCB syncState,
