@@ -10162,7 +10162,7 @@ qemuDomainBlockResize(virDomainPtr dom,
         goto endjob;
     } else if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
         if (virSnicStorageResize(vm->def, disk, size)) {
-            virReportError(VIR_ERR_OPERATION_UNSUPPORTED, "%s",
+            virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
                            _("Failed to resize snic disk"));
         } else {
             ret = 0;
