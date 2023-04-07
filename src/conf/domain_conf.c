@@ -11342,6 +11342,12 @@ virDomainDiskDefParseXML(virDomainXMLOptionPtr xmlopt,
     if (!source)
         def->src->type = VIR_STORAGE_TYPE_FILE;
 
+    if (def->device == VIR_DOMAIN_DISK_DEVICE_DISK &&
+        def->src->type == VIR_STORAGE_TYPE_SNIC &&
+        def->virtio->page_per_vq == VIR_TRISTATE_SWITCH_ABSENT) {
+        def->virtio->page_per_vq = VIR_TRISTATE_SWITCH_ON;
+    }
+
     /* Only CDROM and Floppy devices are allowed missing source path
      * to indicate no media present. LUN is for raw access CD-ROMs
      * that are not attached to a physical device presently */
@@ -12922,6 +12928,11 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
             }
         }
         cur = cur->next;
+    }
+
+    if (def->type == VIR_DOMAIN_NET_TYPE_SNIC &&
+        def->virtio->page_per_vq == VIR_TRISTATE_SWITCH_ABSENT) {
+        def->virtio->page_per_vq = VIR_TRISTATE_SWITCH_ON;
     }
 
     if (macaddr) {
