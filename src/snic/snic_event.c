@@ -80,6 +80,39 @@ SnicEventSetEventState(virObjectEventStatePtr eventState)
 }
 
 
+
+int
+SnicEventRegister(virSnicEventID eventID,
+                  SnicEventGenericCallback callback,
+                  void *opaque,
+                  virFreeCallback freecb)
+{
+    int callbackID;
+
+    if (virSnicEventInitialize() < 0)
+        return -1;
+
+    return virObjectEventStateRegisterID(NULL, snicEventState, NULL,
+                                         NULL, NULL, virSnicEventClass,
+                                         eventID,
+                                         VIR_OBJECT_EVENT_CALLBACK(callback),
+                                         opaque, freecb,
+                                         true, &callbackID, false);
+}
+
+
+int
+SnicEventDeregister(int callbackID)
+{
+    if (virObjectEventStateDeregisterID(NULL,
+                                        snicEventState,
+                                        callbackID, true) < 0)
+        return -1;
+
+    return 0;
+}
+
+
 virObjectEventPtr
 SnicAgentEventNew(int type, char *ip, char *port)
 {

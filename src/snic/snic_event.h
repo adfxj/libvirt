@@ -62,7 +62,7 @@ typedef virSnicEvent *virSnicEventPtr;
 
 
 
-typedef void (*SnicEventGenericCallback)(int event_id,
+typedef void (*SnicEventGenericCallback)(int eventID,
                                          int type,
                                          const char *ip,
                                          const char *port,
@@ -75,5 +75,13 @@ void SnicEventDispatchDefaultFunc(virConnectPtr conn G_GNUC_UNUSED,
                                   virConnectObjectEventGenericCallback cb,
                                   void *cbopaque);
 void SnicEventSetEventState(virObjectEventStatePtr eventState);
+int
+SnicEventRegister(virSnicEventID eventID,
+                  SnicEventGenericCallback callback,
+                  void *opaque,
+                  virFreeCallback freecb);
+int
+SnicEventDeregister(int callbackID);
+
 virObjectEventPtr SnicAgentEventNew(int type, char *ip, char *port);
 virObjectEventPtr SnicVdpaEventNew(int type, char *ip, char *port);
