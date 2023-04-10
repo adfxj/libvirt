@@ -137,7 +137,7 @@ SnicVdpaStateChanged(void *apaque G_GNUC_UNUSED,
 {
     virObjectEventPtr event;
 
-    event = SnicVdpaEventNew(isDead ? VIR_SNIC_VDPA_TYPE_DISCONNECTED: VIR_SNIC_VDPA_TYPE_CONNECTED,
+    event = SnicVdpaEventNew(isDead ? VIR_SNIC_VDPA_EVENT_TYPE_DISCONNECTED: VIR_SNIC_VDPA_EVENT_TYPE_CONNECTED,
                              rpcClient->ip,
                              rpcClient->port);
     if (event) {

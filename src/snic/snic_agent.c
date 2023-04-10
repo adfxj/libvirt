@@ -146,7 +146,7 @@ SnicAgentStateChanged(void *apaque G_GNUC_UNUSED, bool isDead)
 {
     virObjectEventPtr event;
 
-    event = SnicAgentEventNew(isDead ? VIR_SNIC_AGENT_TYPE_DISCONNECTED: VIR_SNIC_AGENT_TYPE_CONNECTED,
+    event = SnicAgentEventNew(isDead ? VIR_SNIC_AGENT_EVENT_TYPE_DISCONNECTED: VIR_SNIC_AGENT_EVENT_TYPE_CONNECTED,
                               rpcClient->ip,
                               rpcClient->port);
     if (event) {

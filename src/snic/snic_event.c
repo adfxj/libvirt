@@ -26,11 +26,7 @@
 VIR_LOG_INIT("snic.snic_event");
 
 static virClassPtr virSnicEventClass;
-static virClassPtr virSnicAgentEventClass;
-static virClassPtr virSnicVdpaEventClass;
 static void virSnicEventDispose(void *obj);
-static void virSnicAgentEventDispose(void *obj);
-static void virSnicVdpaEventDispose(void *obj);
 
 static virObjectEventStatePtr snicEventState;
 
@@ -38,10 +34,6 @@ static int
 virSnicEventOnceInit(void)
 {
     if (!VIR_CLASS_NEW(virSnicEvent, virClassForObjectEvent()))
-        return -1;
-    if (!VIR_CLASS_NEW(virSnicAgentEvent, virSnicEventClass))
-        return -1;
-    if (!VIR_CLASS_NEW(virSnicVdpaEvent, virSnicEventClass))
         return -1;
 
     return 0;
@@ -56,52 +48,27 @@ virSnicEventDispose(void *obj)
     VIR_DEBUG("obj=%p", event);
 }
 
-static void
-virSnicAgentEventDispose(void *obj)
-{
-    virSnicAgentEventPtr event = obj;
-    VIR_DEBUG("obj=%p", event);
-}
-
-static void
-virSnicVdpaEventDispose(void *obj)
-{
-    virSnicVdpaEventPtr event = obj;
-    VIR_DEBUG("obj=%p", event);
-}
-
 void
 SnicEventDispatchDefaultFunc(virConnectPtr conn G_GNUC_UNUSED,
                              virObjectEventPtr event,
                              virConnectObjectEventGenericCallback cb,
-                             void *cbopaque G_GNUC_UNUSED)
+                             void *cbopaque)
 {
     switch ((virSnicEventID)(event->eventID)) {
     case VIR_EVENT_ID_SNIC_AGENT:
-        {
-            virSnicAgentEventPtr snicAgentEvent;
-
-            snicAgentEvent = (virSnicAgentEventPtr)event;
-            ((SnicAgentEventGenericCallback)cb)(snicAgentEvent->type,
-                                                snicAgentEvent->ip,
-                                                snicAgentEvent->port);
-            break;
-        }
     case VIR_EVENT_ID_SNIC_VDPA:
         {
-            virSnicVdpaEventPtr snicVdpaEvent;
+            virSnicEventPtr snicEvent;
 
-            snicVdpaEvent = (virSnicVdpaEventPtr)event;
-            ((SnicVdpaEventGenericCallback)cb)(snicVdpaEvent->type,
-                                               snicVdpaEvent->ip,
-                                               snicVdpaEvent->port);
+            snicEvent = (virSnicEventPtr)event;
+            ((SnicEventGenericCallback)cb)(event->eventID, snicEvent->type,
+                                           snicEvent->ip, snicEvent->port, cbopaque);
             break;
         }
     case VIR_EVENT_ID_SNIC_LAST:
         break;
     }
 
-    VIR_WARN("Unexpected event ID %d", event->eventID);
     return;
 }
 
@@ -116,19 +83,18 @@ SnicEventSetEventState(virObjectEventStatePtr eventState)
 virObjectEventPtr
 SnicAgentEventNew(int type, char *ip, char *port)
 {
-    virSnicAgentEventPtr ev = NULL;
+    virSnicEventPtr ev = NULL;
 
     if (virSnicEventInitialize() < 0)
         return NULL;
 
-    if (!(ev = virObjectEventNew(virSnicAgentEventClass,
+    if (!(ev = virObjectEventNew(virSnicEventClass,
                                  SnicEventDispatchDefaultFunc,
                                  VIR_EVENT_ID_SNIC_AGENT,
                                  0, NULL, NULL, NULL))) {
         virReportError(VIR_ERR_INTERNAL_ERROR, "Failed to create snic agent event");
         return NULL;
     }
-
     ev->type = type;
     ev->ip = g_strdup(ip);
     ev->port = g_strdup(port);
@@ -139,12 +105,12 @@ SnicAgentEventNew(int type, char *ip, char *port)
 virObjectEventPtr
 SnicVdpaEventNew(int type, char *ip, char *port)
 {
-    virSnicVdpaEventPtr ev = NULL;
+    virSnicEventPtr ev = NULL;
 
     if (virSnicEventInitialize() < 0)
         return NULL;
 
-    if (!(ev = virObjectEventNew(virSnicVdpaEventClass,
+    if (!(ev = virObjectEventNew(virSnicEventClass,
                                  SnicEventDispatchDefaultFunc,
                                  VIR_EVENT_ID_SNIC_VDPA,
                                  0, NULL, NULL, NULL))) {

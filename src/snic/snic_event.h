@@ -36,52 +36,37 @@ typedef enum {
 } virSnicEventID;
 
 typedef enum {
-    VIR_SNIC_AGENT_TYPE_CONNECTED = 0,
-    VIR_SNIC_AGENT_TYPE_DISCONNECTED,
+    VIR_SNIC_AGENT_EVENT_TYPE_CONNECTED = 0,
+    VIR_SNIC_AGENT_EVENT_TYPE_DISCONNECTED,
 
-    VIR_SNIC_AGENT_TYPE_LAST
+    VIR_SNIC_AGENT_EVENT_TYPE_LAST
 } virSnicAgentEventType;
 
 typedef enum {
-    VIR_SNIC_VDPA_TYPE_CONNECTED = 0,
-    VIR_SNIC_VDPA_TYPE_DISCONNECTED,
-    VIR_SNIC_VDPA_TYPE_RESTARTED,
+    VIR_SNIC_VDPA_EVENT_TYPE_CONNECTED = 0,
+    VIR_SNIC_VDPA_EVENT_TYPE_DISCONNECTED,
+    VIR_SNIC_VDPA_EVENT_TYPE_RESTARTED,
 
-    VIR_SNIC_VDPA_TYPE_LAST
+    VIR_SNIC_VDPA_EVENT_TYPE_LAST
 } virSnicVdpaEventType;
 
 struct _virSnicEvent {
     virObjectEvent parent;
 
-    /* Unused attribute to allow for subclass creation */
-    bool dummy;
+    int type;
+    char *ip;
+    char *port;
 };
 typedef struct _virSnicEvent virSnicEvent;
 typedef virSnicEvent *virSnicEventPtr;
 
-struct _virSnicAgentEvent {
-    virSnicEvent parent;
 
-    int type;
-    char *ip;
-    char *port;
-};
-typedef struct _virSnicAgentEvent virSnicAgentEvent;
-typedef virSnicAgentEvent *virSnicAgentEventPtr;
 
-struct _virSnicVdpaEvent {
-    virSnicEvent parent;
-
-    int type;
-    char *ip;
-    char *port;
-};
-typedef struct _virSnicVdpaEvent virSnicVdpaEvent;
-typedef virSnicVdpaEvent *virSnicVdpaEventPtr;
-
-typedef void (*SnicEventGenericCallback)(int type);
-typedef void (*SnicAgentEventGenericCallback)(int type, const char *ip, const char *port);
-typedef void (*SnicVdpaEventGenericCallback)(int type, const char *ip, const char *port);
+typedef void (*SnicEventGenericCallback)(int event_id,
+                                         int type,
+                                         const char *ip,
+                                         const char *port,
+                                         void *opaque);
 
 # define VIR_SNIC_EVENT_CALLBACK(cb) ((SnicEventGenericCallback)(cb))
 
