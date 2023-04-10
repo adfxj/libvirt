@@ -141,7 +141,7 @@ SnicVdpaStateChanged(void *apaque G_GNUC_UNUSED,
                              rpcClient->ip,
                              rpcClient->port);
     if (event) {
-        // virObjectEventStateQueue(evState, event);
+        virObjectEventStateQueue(evState, event);
         VIR_WARN("Snic vdpa {ip:%s, port:%s} %s event",
                  rpcClient->ip, rpcClient->port,
                  isDead ? "disconnected": "connected");

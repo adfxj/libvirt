@@ -150,7 +150,7 @@ SnicAgentStateChanged(void *apaque G_GNUC_UNUSED, bool isDead)
                               rpcClient->ip,
                               rpcClient->port);
     if (event) {
-        // virObjectEventStateQueue(evState, event);
+        virObjectEventStateQueue(evState, event);
         VIR_INFO("Snic agent {ip:%s, port:%s} %s event",
                  rpcClient->ip, rpcClient->port,
                  isDead ? "disconnected": "connected");
