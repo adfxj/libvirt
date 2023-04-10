@@ -10,6 +10,7 @@ snic_sources = [
   'snic_agent.c',
   'snic_vdpa.c',
   'virsnicdevobjlist.c',
+  'snic_recovery.c',
 ]
 
 snic_lib = static_library(

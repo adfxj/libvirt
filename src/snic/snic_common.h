@@ -32,6 +32,8 @@
 #define SNIC_RPC_SYNC_VF_ALL   0x3
 #define SNIC_RPC_SYNC_VF_MASK  0x3
 
+#define SNIC_MAX_VFS            512
+
 typedef struct _virSNICNetDefList virSNICNetDefList;
 typedef virSNICNetDefList *virSNICNetDefListPtr;
 struct _virSNICNetDefList {

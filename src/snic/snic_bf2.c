@@ -26,6 +26,7 @@
 #include "snic_bf2.h"
 #include "snic_conf.h"
 #include "snic_event.h"
+#include "snic_recovery.h"
 #include "virsnicdevobjlist.h"
 #include "virstring.h"
 #include "virlog.h"
