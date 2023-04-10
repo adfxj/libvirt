@@ -32,6 +32,8 @@ static void virSnicEventDispose(void *obj);
 static void virSnicAgentEventDispose(void *obj);
 static void virSnicVdpaEventDispose(void *obj);
 
+static virObjectEventStatePtr snicEventState;
+
 static int
 virSnicEventOnceInit(void)
 {
@@ -103,6 +105,14 @@ SnicEventDispatchDefaultFunc(virConnectPtr conn G_GNUC_UNUSED,
     return;
 }
 
+
+void
+SnicEventSetEventState(virObjectEventStatePtr eventState)
+{
+    snicEventState = eventState;
+}
+
+
 virObjectEventPtr
 SnicAgentEventNew(int type, char *ip, char *port)
 {
@@ -124,6 +134,7 @@ SnicAgentEventNew(int type, char *ip, char *port)
     ev->port = g_strdup(port);
     return (virObjectEventPtr)ev;
 }
+
 
 virObjectEventPtr
 SnicVdpaEventNew(int type, char *ip, char *port)

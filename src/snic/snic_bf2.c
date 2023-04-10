@@ -25,6 +25,7 @@
 #include "snic.h"
 #include "snic_bf2.h"
 #include "snic_conf.h"
+#include "snic_event.h"
 #include "virsnicdevobjlist.h"
 #include "virstring.h"
 #include "virlog.h"
@@ -199,6 +200,7 @@ virSnicBF2Initialize(virQEMUDriverPtr qemu_driver)
     SnicVdpaInit(VDPA_RPC_ADDR, VDPA_RPC_PORT,
                  rpcServer->interval, rpcServer->countToDeath,
                  qemu_driver->domainEventState, bf2State.snic_devs);
+    SnicEventSetEventState(qemu_driver->domainEventState);
     return 0;
 }
 

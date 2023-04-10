@@ -89,6 +89,6 @@ void SnicEventDispatchDefaultFunc(virConnectPtr conn G_GNUC_UNUSED,
                                   virObjectEventPtr event,
                                   virConnectObjectEventGenericCallback cb,
                                   void *cbopaque);
-
+void SnicEventSetEventState(virObjectEventStatePtr eventState);
 virObjectEventPtr SnicAgentEventNew(int type, char *ip, char *port);
 virObjectEventPtr SnicVdpaEventNew(int type, char *ip, char *port);
