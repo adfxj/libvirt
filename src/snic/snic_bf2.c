@@ -1060,3 +1060,8 @@ int virSnicBF2RegisterDriver(void)
     }
     return virSnicRegisterDriver(&snicDriverBF2, &snicStateDriverBF2);
 }
+
+virSnicDevObjListPtr virSnicBF2GetSnicDevObjList(void)
+{
+    return bf2State.snic_devs;
+}
