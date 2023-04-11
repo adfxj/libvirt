@@ -27,12 +27,27 @@
 #include "snic_common.h"
 #include "snic_conf.h"
 
+
+typedef enum {
+    VIR_SNIC_DEV_STATUS_NORMAL = 0,
+    /* State abnormal in snic agent */
+    VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL = 0x01,
+    /* State abnormal in vdpa */
+    VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL = 0x10,
+    /* indicates that through the vf is not attached to any vm, we cannot delete it from snic-agent or vdpa */
+    VIR_SNIC_DEV_STATUS_DANGLING,
+
+    VIR_SNIC_DEV_STATUS_LAST
+} virSNICDevStatus;
+
+
 typedef struct _virSnicDevObj virSnicDevObj;
 typedef virSnicDevObj *virSnicDevObjPtr;
 struct _virSnicDevObj {
     virObjectLockable parent;
     char domain_uuid[VIR_UUID_STRING_BUFLEN];
     virSnicDeviceTyper dev_type;
+    virSNICDevStatus status;
     union {
         virSNICNetDefPtr def;
         virSNICDiskDefPtr diskdef;
