@@ -55,6 +55,6 @@ SnicAgentDetachUserNetwork(virSNICNetDefPtr config);
 int
 SnicAgentAttachVolume(virSNICDiskDefPtr config);
 int
-SnicAgentDetachVolume(virSNICDiskDefPtr config);
+SnicAgentDetachVolume(const char *bdfstr, const char *attachmentid);
 int
 SnicAgentResizeVolume(virSNICDiskDefPtr config, unsigned long long new_size);

@@ -827,21 +827,13 @@ static int
 virSnicBF2DetachVolume(const virDomainDefPtr def G_GNUC_UNUSED,
                        virDomainDiskDefPtr disk)
 {
-    virSnicDevObjPtr sdevObj = NULL;
     virStorageSourceSNICDefPtr snic = disk->src->snic;
+    g_autofree char *bdfstr = NULL;
     char uuid[VIR_UUID_STRING_BUFLEN];
-    int ret;
 
     virUUIDFormat(snic->attachmentid, uuid);
-    sdevObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, uuid);
-    if (!sdevObj) {
-        VIR_WARN(_("No snicdevobj exist for disk %s"), uuid);
-        return 0;
-    }
-
-    ret = SnicAgentDetachVolume(sdevObj->u.diskdef);
-    virSnicDevObjEndAPI(&sdevObj);
-    return ret;
+    bdfstr = virPCIDeviceAddressAsString(snic->vf_addr);
+    return SnicAgentDetachVolume(bdfstr , uuid);
 }
 
 

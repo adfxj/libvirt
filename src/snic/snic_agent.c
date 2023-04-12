@@ -524,17 +524,19 @@ SnicAgentAttachVolume(virSNICDiskDefPtr config)
 
 
 int
-SnicAgentDetachVolume(virSNICDiskDefPtr config)
+SnicAgentDetachVolume(const char *bdfstr, const char *attachmentid)
 {
     const char *method = "DetachSmartNICVolumeVirt";
     g_autoptr(virJSONValue) volume = NULL;
     virJSONValuePtr params = NULL;
     g_autoptr(virJSONRPCResponse) resp = NULL;
 
-    volume = SnicAgentCreateVolumeJSON(config);
-    if (!volume) {
+    if (virJSONValueObjectCreate(&volume,
+                                 "s:attachment_id", attachmentid,
+                                 "s:vf_bdf", bdfstr,
+                                 NULL) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
-                       "Failed to create volume parameters for json-rpc method '%s'",
+                       "Failed to create volume parameters for method '%s'",
                        method);
         return -1;
     }
