@@ -263,6 +263,35 @@ fail:
     return -1;
 }
 
+
+int
+SnicAgentSyncState2(void)
+{
+    const char *method = "SyncSmartNICStateVirt";
+    virJSONValuePtr params = NULL;
+    g_autoptr(virJSONRPCResponse) resp = NULL;
+
+    if (virJSONValueObjectCreate(&params,
+                                 "s:action", method,
+                                 NULL) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "Failed to create parameters for json-rpc method '%s'",
+                       method);
+        return -1;
+    }
+
+    if (SnicAgentRequest(method, params, &resp) < 0) {
+        return -1;
+    }
+
+    if (SnicAgentCheckError(method, resp) < 0) {
+        return -1;
+    }
+
+    return 0;
+}
+
+
 void
 SnicAgentInit(const char *ip, uint16_t port, uint32_t interval, uint32_t countToDeath, virObjectEventStatePtr eventState)
 {

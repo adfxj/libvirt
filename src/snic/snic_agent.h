@@ -48,6 +48,9 @@ int
 SnicAgentSyncState(void *apaque);
 
 int
+SnicAgentSyncState2(void);
+
+int
 SnicAgentAttachUserNetwork(virSNICNetDefPtr config);
 int
 SnicAgentDetachUserNetwork(virSNICNetDefPtr config);
@@ -61,3 +64,5 @@ SnicAgentResizeVolume(virSNICDiskDefPtr config, unsigned long long new_size);
 
 virSNICDevQueryListPtr
 SnicAgentQuery(void);
+
+
