@@ -215,3 +215,33 @@ virSNICCreateSNICDiskDef(virDomainDiskDefPtr disk)
 
     return snicblk;
 }
+
+
+void
+virSNICDevQueryItemFree(virSNICDevQueryItemPtr item)
+{
+    if (!item) {
+        return;
+    }
+
+    VIR_FREE(item->unix_path);
+    VIR_FREE(item);
+}
+
+
+void
+virSNICDevQueryListFree(virSNICDevQueryListPtr list)
+{
+    size_t i;
+
+    if (!list) {
+        return;
+    }
+
+    for (i = 0; i < list->nitems; i++) {
+        virSNICDevQueryItemFree(list->items[i]);
+    }
+
+    VIR_FREE(list->items);
+    VIR_FREE(list);
+}

@@ -138,3 +138,29 @@ virSNICCreateSNICNetDef(virDomainNetDefPtr net);
 
 virSNICDiskDefPtr
 virSNICCreateSNICDiskDef(virDomainDiskDefPtr disk);
+
+typedef struct _virSNICDevQueryItem virSNICDevQueryItem;
+typedef virSNICDevQueryItem *virSNICDevQueryItemPtr;
+struct _virSNICDevQueryItem {
+    virSnicDeviceTyper dev_type;
+    virPCIDeviceAddress vf_addr;
+    char uuid[VIR_UUID_STRING_BUFLEN];
+    char *unix_path;
+    int status; // 0: normal; 1: abnormal;
+    bool inuse;
+};
+
+void
+virSNICDevQueryItemFree(virSNICDevQueryItemPtr item);
+
+typedef struct _virSNICDevQueryList virSNICDevQueryList;
+typedef virSNICDevQueryList *virSNICDevQueryListPtr;
+struct _virSNICDevQueryList {
+    size_t nitems;
+    virSNICDevQueryItemPtr *items;
+};
+
+void
+virSNICDevQueryListFree(virSNICDevQueryListPtr list);
+G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICDevQueryList,
+                              virSNICDevQueryListFree);
