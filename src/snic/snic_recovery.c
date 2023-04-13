@@ -27,6 +27,7 @@
 #include "snic_event.h"
 #include "snic_common.h"
 #include "snic_agent.h"
+#include "snic_vdpa.h"
 #include "snic_bf2.h"
 
 #define VIR_FROM_THIS VIR_FROM_JSONRPC
@@ -35,6 +36,7 @@ VIR_LOG_INIT("snic.recovery");
 
 typedef struct SnicRecSyncStats
 {
+    bool isVdpaStats;
     virSNICDevQueryListPtr queryList;
     virSNICDevQueryListPtr abnormalList;
 } SnicRecSyncStats;
@@ -56,28 +58,35 @@ SnicRecIterateSnicDevs(virSnicDevObjPtr snicdev,
     virSNICDevQueryListPtr queryList = stats->queryList;
     virPCIDeviceAddressPtr vf_addr;
     const char *uuid;
+    const char *unix_path;
     virSNICDevQueryItemPtr item;
     int i;
+    virSNICDevStatus abnormalStatus = stats->isVdpaStats ?
+                                        VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL :
+                                        VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL;;
 
     if (snicdev->dev_type == SNIC_DEVICE_TYPE_NET) {
         vf_addr = &(snicdev->u.def->vf_addr);
         uuid = snicdev->u.def->port_uuid;
+        unix_path = snicdev->u.def->unix_path;
     } else {
         vf_addr = &(snicdev->u.diskdef->vf_addr);
         uuid = snicdev->u.diskdef->attachmentid;
+        unix_path = snicdev->u.diskdef->unix_path;
     }
-    snicdev->status |= VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL;
+    snicdev->status |= abnormalStatus;
     for(i = 0; i < queryList->nitems; i++) {
         if (virPCIDeviceAddressEqual(&queryList->items[i]->vf_addr, vf_addr) &&
-                !strcmp(queryList->items[i]->uuid, uuid)) {
+                ((!stats->isVdpaStats && !strcmp(queryList->items[i]->uuid, uuid)) ||
+                 (stats->isVdpaStats && !strcmp(queryList->items[i]->unix_path, unix_path)))) {
             queryList->items[i]->inuse = true;
             if (queryList->items[i]->status == VIR_SNIC_DEV_STATUS_NORMAL) {
-                snicdev->status &= ~VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL;
+                snicdev->status &= ~abnormalStatus;
             }
             break;
         }
     }
-    if (snicdev->status & VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL) {
+    if (snicdev->status & abnormalStatus) {
         item = g_new0(virSNICDevQueryItem, 1);
         item->dev_type = snicdev->dev_type;
         virPCIDeviceAddressCopy(&item->vf_addr, vf_addr);
@@ -155,9 +164,72 @@ static int SnicRecSyncAgentState(virSNICDevQueryListPtr abnormalList)
 }
 
 
+static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList)
+{
+    virSNICDevQueryItemPtr item;
+    char *vf_str;
+    int i;
+
+    for (i = 0; i < queryList->nitems; i++) {
+        item = queryList->items[i];
+        if (!item->inuse) {
+            vf_str = virPCIDeviceAddressAsString(&item->vf_addr);
+            /**
+             * FIXME: If detach failed, create a snicdev obj to record this dangling vf
+             */
+            if (SnicVdpaDelVF(vf_str) < 0) {
+                VIR_ERROR("Failed to delete unused %s with vdpa, vf: %s",
+                        item->dev_type == SNIC_DEVICE_TYPE_NET ? "net dev" : "blk dev",
+                                vf_str);
+            }
+            g_free(vf_str);
+        }
+    }
+
+    return 0;
+}
+
+
+static int SnicRecSyncVdpaState(virSNICDevQueryListPtr abnormalList)
+{
+     virSnicDevObjListPtr devList = virSnicBF2GetSnicDevObjList();
+     virSnicDevObjPtr devObj;
+     virSNICDevQueryItemPtr item;
+     char *unix_path;
+     char *vf_str;
+     int i;
+     int ret;
+
+     for (i = 0; i < abnormalList->nitems; i++) {
+         item = abnormalList->items[i];
+         devObj = virSnicDevObjListLookupByUUID(devList, item->uuid);
+         if (devObj && (devObj->status & VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL)) {
+             if (item->dev_type == SNIC_DEVICE_TYPE_NET) {
+                 unix_path = devObj->u.def->unix_path;
+             } else {
+                 unix_path = devObj->u.diskdef->unix_path;;
+             }
+             vf_str = virPCIDeviceAddressAsString(&item->vf_addr);
+             ret = SnicVdpaAddVF(unix_path, vf_str);
+             g_free(vf_str);
+             if (ret < 0) {
+                 VIR_ERROR("Failed to sync %s with vdpa, vf: %s path: %s",
+                           item->dev_type == SNIC_DEVICE_TYPE_NET ? "net dev" : "blk dev",
+                           vf_str, unix_path);
+             } else {
+                 devObj->status &= ~VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL;
+             }
+             virSnicDevObjEndAPI(&devObj);
+         }
+     }
+     return 0;
+}
+
+
 int SnicRecSyncState(void)
 {
     SnicRecSyncStats *snicStats = g_new0(SnicRecSyncStats, 1);
+    SnicRecSyncStats *vdpaStats = g_new0(SnicRecSyncStats, 1);
     virSnicDevObjListPtr devList = virSnicBF2GetSnicDevObjList();
 
     snicStats->queryList = SnicAgentQuery();
@@ -171,10 +243,21 @@ int SnicRecSyncState(void)
                              SnicRecIterateSnicDevs,
                              snicStats);
 
-    SnicRecCleanAgentState(snicStats->queryList);
+    vdpaStats->queryList = SnicVdpaQuery();
+    vdpaStats->abnormalList = g_new0(virSNICDevQueryList, 1);
+    vdpaStats->abnormalList->items = g_new0(virSNICDevQueryItemPtr, SNIC_MAX_VFS);
+    virSnicDevObjListForEach(devList,
+                             SnicRecIterateSnicDevs,
+                             vdpaStats);
+
     SnicRecSyncAgentState(snicStats->abnormalList);
+    SnicRecSyncVdpaState(vdpaStats->abnormalList);
+
+    SnicRecCleanVdpaState(vdpaStats->queryList);
+    SnicRecCleanAgentState(snicStats->queryList);
 
     SnicDevsSyncStatsFree(snicStats);
+    SnicDevsSyncStatsFree(vdpaStats);
     return 0;
 }
 
