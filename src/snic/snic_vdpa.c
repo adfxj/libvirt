@@ -374,3 +374,81 @@ SnicVdpaDelVF(const char *bdf)
 
     return 0;
 }
+
+
+static int
+SnicVdpaQueryVF(const char *pfaddr, virSNICDevQueryListPtr queryList)
+{
+    const char *method = "vf";
+    virJSONValuePtr params = NULL;
+    g_autoptr(virJSONRPCResponse) resp = NULL;
+    virSNICDevQueryItemPtr queryItem;
+    virJSONValuePtr jdevices;
+    virJSONValuePtr jitem;
+    int ndevices;
+    const char *s;
+    int i;
+
+    if (virJSONValueObjectCreate(&params,
+                                 "s:action", method,
+                                 "b:list", true,
+                                 "s:mgmtpf", pfaddr,
+                                 NULL) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "Failed to create parameters for json-rpc method '%s'",
+                       method);
+        return -1;
+    }
+
+    if (SnicVdpaRequest(method, params, &resp) < 0) {
+        return -1;
+    }
+
+    if (SnicVdpaCheckError(method, resp) < 0) {
+        return -1;
+    }
+
+    jdevices = virJSONValueObjectGetArray(resp->u.result, "devices");
+    ndevices = virJSONValueArraySize(jdevices);
+    for (i = 0; i < ndevices; i++) {
+        jitem = virJSONValueArrayGet(jdevices, i);
+        queryItem = g_new0(virSNICDevQueryItem, 1);
+
+        s = virJSONValueObjectGetString(jitem, "vf");
+        virPCIDeviceAddressParse((char *)s, &queryItem->vf_addr);
+        queryItem->status = VIR_SNIC_DEV_STATUS_NORMAL;
+        queryItem->unix_path = g_strdup(virJSONValueObjectGetString(jitem, "socket_file"));
+        queryList->items[queryList->nitems++] = queryItem;
+    }
+    return 0;
+}
+
+
+virSNICDevQueryListPtr
+SnicVdpaQuery(void)
+{
+    virSnicDeviceTypePtr conf;
+    virSNICDevQueryListPtr queryList;
+    int i;
+
+    queryList = g_new0(virSNICDevQueryList, 1);
+    queryList->items = g_new0(virSNICDevQueryItemPtr, SNIC_MAX_VFS);
+
+    conf = virSnicGetDeviceType(SNIC_DEVICE_TYPE_NET);
+    for (i = 0; i < conf->pf_num; i++) {
+        if (SnicVdpaQueryVF(conf->pf_device_names[i], queryList) < 0) {
+            goto fail;
+        }
+    }
+
+    conf = virSnicGetDeviceType(SNIC_DEVICE_TYPE_BLK);
+    for (i = 0; i < conf->pf_num; i++) {
+        if (SnicVdpaQueryVF(conf->pf_device_names[i], queryList) < 0) {
+            goto fail;
+        }
+    }
+    return queryList;
+fail:
+    virSNICDevQueryListFree(queryList);
+    return NULL;
+}

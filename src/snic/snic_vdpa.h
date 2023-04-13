@@ -42,3 +42,6 @@ int
 SnicVdpaAddVF(const char *path, const char *bdf);
 int
 SnicVdpaDelVF(const char *bdf);
+
+virSNICDevQueryListPtr
+SnicVdpaQuery(void);
