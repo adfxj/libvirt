@@ -25,6 +25,7 @@
 #include "object_event.h"
 #include "object_event_private.h"
 #include "virsnicdevobjlist.h"
+#include "jsonrpc_client.h"
 
 
 void
@@ -37,6 +38,9 @@ SnicVdpaInit(const char *ip,
 
 void
 SnicVdpaDeinit(void);
+
+virJSONRPCClientPtr
+SnicVdpaGetRpcClient(void);
 
 int
 SnicVdpaAddVF(const char *path, const char *bdf);
