@@ -68,6 +68,12 @@ SnicAgentRequest(const char *method,
 }
 
 
+static virJSONValuePtr
+SnicAgentGetResponseData(virJSONRPCResponsePtr resp)
+{
+    return virJSONValueObjectGetObject(resp->u.result, "data");
+}
+
 static int
 SnicAgentCheckError(const char *method, virJSONRPCResponsePtr resp)
 {
@@ -604,4 +610,80 @@ SnicAgentResizeVolume(virSNICDiskDefPtr config, unsigned long long new_size)
     }
 
     return 0;
+}
+
+
+virSNICDevQueryListPtr
+SnicAgentQuery(void)
+{
+    const char *method = "QuerySmartNICDevsVirt";
+    virJSONValuePtr params = NULL;
+    g_autoptr(virJSONRPCResponse) resp = NULL;
+    virJSONValuePtr jdata;
+    virJSONValuePtr jinterfaces;
+    virJSONValuePtr jvolumes;
+    virJSONValuePtr jitem;
+    virSNICDevQueryListPtr queryList;
+    virSNICDevQueryItemPtr queryItem;
+    const char *s;
+    size_t ninterfaces, nvolumes;
+    size_t i;
+
+    if (virJSONValueObjectCreate(&params,
+                                 "s:action", method,
+                                 NULL) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "Failed to create parameters for json-rpc method '%s'",
+                       method);
+        return NULL;
+    }
+
+    if (SnicAgentRequest(method, params, &resp) < 0) {
+        return NULL;
+    }
+
+    if (SnicAgentCheckError(method, resp) < 0) {
+        return NULL;
+    }
+    jdata = SnicAgentGetResponseData(resp);
+    jinterfaces = virJSONValueObjectGetArray(jdata, "interfaces");
+    jvolumes = virJSONValueObjectGetArray(jdata, "volumes");
+    if (!jinterfaces || !jvolumes) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "Invalid response of method '%s'",
+                       method);
+        return NULL;
+    }
+    ninterfaces = virJSONValueArraySize(jinterfaces);
+    nvolumes = virJSONValueArraySize(jvolumes);
+    queryList = g_new0(virSNICDevQueryList, 1);
+    queryList->items = g_new0(virSNICDevQueryItemPtr, ninterfaces + nvolumes);
+    for (i = 0; i < ninterfaces; i++) {
+        jitem = virJSONValueArrayGet(jinterfaces, i);
+
+        queryItem = g_new0(virSNICDevQueryItem, 1);
+        s = virJSONValueObjectGetString(jitem, "vf_bdf");
+        virPCIDeviceAddressParse((char *)s, &queryItem->vf_addr);
+
+        s = virJSONValueObjectGetString(jitem, "port_uuid");
+        snprintf(queryItem->uuid, sizeof(queryItem->uuid), "%s", s);
+        virJSONValueObjectGetNumberInt(jitem, "status", &queryItem->status);
+
+        queryList->items[queryList->nitems++] = queryItem;
+    }
+    for (i = 0; i < nvolumes; i++) {
+        jitem = virJSONValueArrayGet(jvolumes, i);
+
+        queryItem = g_new0(virSNICDevQueryItem, 1);
+        s = virJSONValueObjectGetString(jitem, "vf_bdf");
+        virPCIDeviceAddressParse((char *)s, &queryItem->vf_addr);
+
+        s = virJSONValueObjectGetString(jitem, "attachment_id");
+        snprintf(queryItem->uuid, sizeof(queryItem->uuid), "%s", s);
+        virJSONValueObjectGetNumberInt(jitem, "status", &queryItem->status);
+
+        queryList->items[queryList->nitems++] = queryItem;
+    }
+
+    return queryList;
 }

@@ -58,3 +58,6 @@ int
 SnicAgentDetachVolume(const char *bdfstr, const char *attachmentid);
 int
 SnicAgentResizeVolume(virSNICDiskDefPtr config, unsigned long long new_size);
+
+virSNICDevQueryListPtr
+SnicAgentQuery(void);
