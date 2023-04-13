@@ -25,6 +25,7 @@
 #include "object_event.h"
 #include "object_event_private.h"
 #include "virsnicdevobjlist.h"
+#include "jsonrpc_client.h"
 
 typedef struct SnicAgentSyncCtl {
     int flags;
@@ -40,6 +41,10 @@ SnicAgentInit(const char *ip,
 
 void
 SnicAgentDeinit(void);
+
+
+virJSONRPCClientPtr
+SnicAgentGetRpcClient(void);
 
 void
 SnicAgentSetSnicDevList(virSnicDevObjListPtr snic_devs);

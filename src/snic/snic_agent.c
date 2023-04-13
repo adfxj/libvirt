@@ -23,7 +23,6 @@
 #include "viralloc.h"
 #include "virlog.h"
 #include "virjson.h"
-#include "jsonrpc_client.h"
 #include "snic_heartbeat.h"
 #include "snic_event.h"
 
@@ -322,6 +321,13 @@ void
 SnicAgentDeinit(void)
 {
     virJSONRPCClientFree(rpcClient);
+}
+
+
+virJSONRPCClientPtr
+SnicAgentGetRpcClient(void)
+{
+    return rpcClient;
 }
 
 
