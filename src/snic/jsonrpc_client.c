@@ -141,6 +141,11 @@ virJSONRPCClientFree(virJSONRPCClientPtr client)
     virObjectUnref(client);
 }
 
+virJSONRPCClientState virJSONRPCClientGetState(virJSONRPCClientPtr client)
+{
+    return client->state;
+}
+
 
 static void
 virJSONRPCClientSyncStateInternal(void *opaque)

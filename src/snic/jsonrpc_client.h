@@ -96,6 +96,7 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC(virJSONRPCResponse,
 
 virJSONRPCClientPtr virJSONRPCClientNew(const char *name, const char *ip, uint16_t port);
 void virJSONRPCClientFree(virJSONRPCClientPtr client);
+virJSONRPCClientState virJSONRPCClientGetState(virJSONRPCClientPtr client);
 void virJSONRPCClientEnableAutoSyncState(virJSONRPCClientPtr client,
                                          virJSONRPCClientSyncStateCB syncState,
                                          void *opaque);
@@ -116,3 +117,4 @@ int virJSONRPCClientCallMethodParamStr(virJSONRPCClientPtr client,
                                        const char *param,
                                        int timeout,
                                        virJSONRPCResponsePtr *resp);
+
