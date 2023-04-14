@@ -48,6 +48,8 @@ typedef enum {
     SNIC_REC_SYNC_FLAG_ALL = 0x11,
 } SnicRecSyncFlag;
 
+static SnicRecSyncFlag vdpaSyncFlag;
+
 static void SnicDevsSyncStatsFree(SnicRecSyncStats *stats)
 {
     if (!stats) {
@@ -104,7 +106,7 @@ SnicRecIterateSnicDevs(virSnicDevObjPtr snicdev,
 }
 
 
-static int SnicRecCleanAgentState(virSNICDevQueryListPtr queryList)
+static int SnicRecCleanAgentState(virSNICDevQueryListPtr queryList, SnicRecSyncFlag flag)
 {
     virSNICDevQueryItemPtr item;
     char *vf_str;
@@ -112,7 +114,9 @@ static int SnicRecCleanAgentState(virSNICDevQueryListPtr queryList)
 
     for (i = 0; i < queryList->nitems; i++) {
         item = queryList->items[i];
-        if (!item->inuse) {
+        if (!item->inuse &&
+            ((item->dev_type == SNIC_DEVICE_TYPE_NET && (flag & SNIC_REC_SYNC_FLAG_NET)) ||
+             (item->dev_type == SNIC_DEVICE_TYPE_BLK && (flag & SNIC_REC_SYNC_FLAG_BLK)))) {
             vf_str = virPCIDeviceAddressAsString(&item->vf_addr);
             /**
              * FIXME: If detach failed, create a snicdev obj to record this dangling vf
@@ -176,7 +180,7 @@ releaseobj:
 }
 
 
-static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList)
+static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList, SnicRecSyncFlag flag)
 {
     virSNICDevQueryItemPtr item;
     char *vf_str;
@@ -184,7 +188,9 @@ static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList)
 
     for (i = 0; i < queryList->nitems; i++) {
         item = queryList->items[i];
-        if (!item->inuse) {
+        if (!item->inuse &&
+            ((item->dev_type == SNIC_DEVICE_TYPE_NET && (flag & SNIC_REC_SYNC_FLAG_NET)) ||
+             (item->dev_type == SNIC_DEVICE_TYPE_BLK && (flag & SNIC_REC_SYNC_FLAG_BLK)))) {
             vf_str = virPCIDeviceAddressAsString(&item->vf_addr);
             /**
              * FIXME: If detach failed, create a snicdev obj to record this dangling vf
@@ -196,6 +202,7 @@ static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList)
             }
             g_free(vf_str);
         }
+
     }
 
     return 0;
@@ -244,38 +251,88 @@ releaseobj:
 }
 
 
-int SnicRecSyncState(void)
+static SnicRecSyncStats *SnicRecRefreshStats(bool isVdpa)
 {
-    SnicRecSyncStats *snicStats = g_new0(SnicRecSyncStats, 1);
-    SnicRecSyncStats *vdpaStats = g_new0(SnicRecSyncStats, 1);
     virSnicDevObjListPtr devList = virSnicBF2GetSnicDevObjList();
+    SnicRecSyncStats *syncStats = g_new0(SnicRecSyncStats, 1);
 
-    snicStats->queryList = SnicAgentQuery();
-    if (!snicStats->queryList) {
+    syncStats->isVdpaStats = isVdpa;
+    if (isVdpa) {
+        syncStats->queryList = SnicVdpaQuery();
+    } else {
+        syncStats->queryList = SnicAgentQuery();
+    }
+    if (!syncStats->queryList) {
         VIR_ERROR("Cann't query snic devs from snic-agent");
+        return NULL;
+    }
+    syncStats->abnormalList = g_new0(virSNICDevQueryList, 1);
+    syncStats->abnormalList->items = g_new0(virSNICDevQueryItemPtr, SNIC_MAX_VFS);
+    virSnicDevObjListForEach(devList,
+                             SnicRecIterateSnicDevs,
+                             syncStats);
+    return syncStats;
+}
+
+
+int SnicRecSyncState(void *opaque)
+{
+    SnicRecSyncStats *snicStats;
+    SnicRecSyncStats *vdpaStats;
+    virJSONRPCClientPtr vdpaClient = SnicVdpaGetRpcClient();
+    virJSONRPCClientPtr snicClient = SnicAgentGetRpcClient();
+    bool isVdpa;
+    int ret = -1;
+
+    if (vdpaClient == opaque) {
+        isVdpa = true;
+    } else if (snicClient != opaque) {
         return -1;
     }
-    snicStats->abnormalList = g_new0(virSNICDevQueryList, 1);
-    snicStats->abnormalList->items = g_new0(virSNICDevQueryItemPtr, SNIC_MAX_VFS);
-    virSnicDevObjListForEach(devList,
-                             SnicRecIterateSnicDevs,
-                             snicStats);
 
-    vdpaStats->queryList = SnicVdpaQuery();
-    vdpaStats->abnormalList = g_new0(virSNICDevQueryList, 1);
-    vdpaStats->abnormalList->items = g_new0(virSNICDevQueryItemPtr, SNIC_MAX_VFS);
-    virSnicDevObjListForEach(devList,
-                             SnicRecIterateSnicDevs,
-                             vdpaStats);
+    snicStats = SnicRecRefreshStats(false);
+    if (isVdpa) {
+        vdpaSyncFlag = SNIC_REC_SYNC_FLAG_ALL;
+        vdpaStats = SnicRecRefreshStats(true);
+        if (!vdpaStats) {
+            goto cleanup;
+        }
 
-    SnicRecSyncAgentState(snicStats->abnormalList, SNIC_REC_SYNC_FLAG_ALL);
-    SnicRecSyncVdpaState(vdpaStats->abnormalList, SNIC_REC_SYNC_FLAG_ALL);
+        if ((virJSONRPCClientGetState(snicClient) == VIR_JSONRPC_CLIENT_STATE_OK) && snicStats) {
+            /* Sync blk with snic-agent at first if possible */
+            SnicRecSyncVdpaState(vdpaStats->abnormalList, SNIC_REC_SYNC_FLAG_ALL);
 
-    SnicRecCleanVdpaState(vdpaStats->queryList);
-    SnicRecCleanAgentState(snicStats->queryList);
+            /* Delete vf from vdpa before from snic-agent, otherwise vdpa get
+             * stuck for a long time */
+            SnicRecCleanVdpaState(vdpaStats->queryList, SNIC_REC_SYNC_FLAG_ALL);
+            SnicRecCleanAgentState(snicStats->queryList, SNIC_REC_SYNC_FLAG_BLK);
+            vdpaSyncFlag &= ~SNIC_REC_SYNC_FLAG_BLK;
+        } else {
+            /* If snic-agent is dead, we try to sync net with vdpa only*/
+            SnicRecSyncVdpaState(vdpaStats->abnormalList, SNIC_REC_SYNC_FLAG_NET);
+            SnicRecCleanVdpaState(vdpaStats->queryList, SNIC_REC_SYNC_FLAG_NET);
+            vdpaSyncFlag &= ~SNIC_REC_SYNC_FLAG_NET;
+        }
+        SnicDevsSyncStatsFree(vdpaStats);
+    } else {
+        SnicRecSyncAgentState(snicStats->abnormalList, SNIC_REC_SYNC_FLAG_ALL);
 
+        if ((vdpaSyncFlag & SNIC_REC_SYNC_FLAG_ALL) &&
+             virJSONRPCClientGetState(vdpaClient) == VIR_JSONRPC_CLIENT_STATE_OK) {
+
+            vdpaStats = SnicRecRefreshStats(true);
+            if (vdpaStats) {
+                SnicRecSyncVdpaState(vdpaStats->abnormalList, vdpaSyncFlag);
+                SnicRecCleanVdpaState(vdpaStats->queryList, vdpaSyncFlag);
+                SnicDevsSyncStatsFree(vdpaStats);
+                vdpaSyncFlag &= ~SNIC_REC_SYNC_FLAG_ALL;
+            }
+        }
+        SnicRecCleanAgentState(snicStats->queryList, SNIC_REC_SYNC_FLAG_ALL);
+    }
+    ret = 0;
+cleanup:
     SnicDevsSyncStatsFree(snicStats);
-    SnicDevsSyncStatsFree(vdpaStats);
-    return 0;
+    return ret;
 }
 

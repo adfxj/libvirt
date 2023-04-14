@@ -22,4 +22,4 @@
 #pragma once
 
 
-int SnicRecSyncState(void);
+int SnicRecSyncState(void *opaque);
