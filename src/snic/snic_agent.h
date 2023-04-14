@@ -58,7 +58,7 @@ SnicAgentSyncState2(void);
 int
 SnicAgentAttachUserNetwork(virSNICNetDefPtr config);
 int
-SnicAgentDetachUserNetwork(virSNICNetDefPtr config);
+SnicAgentDetachUserNetwork(const char *port_uuid);
 
 int
 SnicAgentAttachVolume(virSNICDiskDefPtr config);

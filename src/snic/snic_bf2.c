@@ -798,7 +798,7 @@ virSnicBF2DetachUserNetwork(virDomainDefPtr def G_GNUC_UNUSED,
         return 0;
     }
 
-    ret = SnicAgentDetachUserNetwork(sdevObj->u.def);
+    ret = SnicAgentDetachUserNetwork(sdevObj->u.def->port_uuid);
     virSnicDevObjEndAPI(&sdevObj);
     return ret;
 }
