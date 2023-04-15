@@ -73,7 +73,11 @@ SnicRecIterateSnicDevs(virSnicDevObjPtr snicdev,
     virSNICDevStatus abnormalStatus = stats->isVdpaStats ?
                                         VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL :
                                         VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL;;
-
+    /* if vf is in dangling status, we just leave the item in unused status
+     * that's in the queryList, the vf will be deleted at soon */
+    if (snicdev->status & VIR_SNIC_DEV_STATUS_DANGLING_MASK) {
+        return 0;
+    }
     if (snicdev->dev_type == SNIC_DEVICE_TYPE_NET) {
         vf_addr = &(snicdev->u.def->vf_addr);
         uuid = snicdev->u.def->port_uuid;
