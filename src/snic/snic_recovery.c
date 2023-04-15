@@ -111,6 +111,7 @@ static int SnicRecCleanAgentState(virSNICDevQueryListPtr queryList, SnicRecSyncF
     virSNICDevQueryItemPtr item;
     char *vf_str;
     int i;
+    int ret;
 
     for (i = 0; i < queryList->nitems; i++) {
         item = queryList->items[i];
@@ -122,16 +123,14 @@ static int SnicRecCleanAgentState(virSNICDevQueryListPtr queryList, SnicRecSyncF
              * FIXME: If detach failed, create a snicdev obj to record this dangling vf
              */
             if (item->dev_type == SNIC_DEVICE_TYPE_NET) {
-                /*
-                 * FIXME: Detach network
-                 */
-                ;
+                ret = SnicAgentDetachUserNetwork(item->uuid);
             } else {
-                if (SnicAgentDetachVolume(vf_str, item->uuid) < 0) {
-                    VIR_ERROR("Failed to delete unused snic %s %s, dev %s",
-                               item->dev_type == SNIC_DEVICE_TYPE_NET ? "net dev, portuuid" : "blk dev, attachmentid",
-                                    item->uuid, vf_str);
-                }
+                ret = SnicAgentDetachVolume(vf_str, item->uuid);
+            }
+            if (ret < 0) {
+                VIR_ERROR("Failed to delete unused snic %s %s, dev %s",
+                           item->dev_type == SNIC_DEVICE_TYPE_NET ? "net dev, portuuid" : "blk dev, attachmentid",
+                           item->uuid, vf_str);
             }
             g_free(vf_str);
         }
