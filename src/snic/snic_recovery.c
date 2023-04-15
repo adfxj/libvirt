@@ -239,7 +239,9 @@ releaseobj:
 
 static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList, SnicRecSyncFlag flag)
 {
+    virSnicDevObjListPtr devList = virSnicBF2GetSnicDevObjList();
     virSNICDevQueryItemPtr item;
+    virSnicDevObjPtr devObj;
     char *vf_str;
     int i;
 
@@ -248,18 +250,33 @@ static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList, SnicRecSyncFl
         if (!item->inuse &&
             ((item->dev_type == SNIC_DEVICE_TYPE_NET && (flag & SNIC_REC_SYNC_FLAG_NET)) ||
              (item->dev_type == SNIC_DEVICE_TYPE_BLK && (flag & SNIC_REC_SYNC_FLAG_BLK)))) {
+            devObj = virSnicDevObjListLookupByUUID(devList, item->uuid);
             vf_str = virPCIDeviceAddressAsString(&item->vf_addr);
-            /**
-             * FIXME: If detach failed, create a snicdev obj to record this dangling vf
-             */
             if (SnicVdpaDelVF(vf_str) < 0) {
                 VIR_ERROR("Failed to delete unused %s with vdpa, vf: %s",
-                        item->dev_type == SNIC_DEVICE_TYPE_NET ? "net dev" : "blk dev",
-                                vf_str);
+                          item->dev_type == SNIC_DEVICE_TYPE_NET ? "net dev" : "blk dev",
+                          vf_str);
+                if (!devObj) {
+                    if (SnicRecAddDummySnicDevObj(&item->vf_addr, item->uuid,
+                                                  VIR_SNIC_DEV_STATUS_VDPA_DANGLING,
+                                                  item->dev_type) < 0) {
+                        VIR_ERROR("Failed to add dummy snic dev object for vdpa, uuid %s dev %s",
+                                  item->uuid, vf_str);
+                    }
+                } else {
+                    devObj->status &= VIR_SNIC_DEV_STATUS_DANGLING_MASK;
+                    devObj->status |= VIR_SNIC_DEV_STATUS_VDPA_DANGLING;
+                    virSnicDevObjEndAPI(&devObj);
+                }
+            } else {
+                devObj->status &= ~VIR_SNIC_DEV_STATUS_VDPA_DANGLING;
+                if (!(devObj->status & VIR_SNIC_DEV_STATUS_DANGLING_MASK)) {
+                    virSnicDevObjListRemove(devList, devObj);
+                    virSnicDevObjEndAPI(&devObj);
+                }
             }
             g_free(vf_str);
         }
-
     }
 
     return 0;
