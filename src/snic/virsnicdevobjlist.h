@@ -33,9 +33,12 @@ typedef enum {
     /* State abnormal in snic agent */
     VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL = 0x01,
     /* State abnormal in vdpa */
-    VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL = 0x10,
-    /* indicates that through the vf is not attached to any vm, we cannot delete it from snic-agent or vdpa */
-    VIR_SNIC_DEV_STATUS_DANGLING,
+    VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL = 0x02,
+    /* indicates that through the vf is not attached to any vm, we cannot delete it from snic-agent */
+    VIR_SNIC_DEV_STATUS_AGENT_DANGLING = 0x04,
+    /* indicates that through the vf is not attached to any vm, we cannot delete it from vdpa */
+    VIR_SNIC_DEV_STATUS_VDPA_DANGLING = 0x08,
+    VIR_SNIC_DEV_STATUS_DANGLING_MASK = VIR_SNIC_DEV_STATUS_AGENT_DANGLING | VIR_SNIC_DEV_STATUS_VDPA_DANGLING,
 
     VIR_SNIC_DEV_STATUS_LAST
 } virSNICDevStatus;

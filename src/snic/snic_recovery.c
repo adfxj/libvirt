@@ -106,9 +106,49 @@ SnicRecIterateSnicDevs(virSnicDevObjPtr snicdev,
 }
 
 
+static int
+SnicRecAddDummySnicDevObj(virPCIDeviceAddressPtr vf_addr,
+                          const char *uuid,
+                          virSNICDevStatus status,
+                          virSnicDeviceTyper type)
+{
+    virSnicDevObjListPtr devList = virSnicBF2GetSnicDevObjList();
+    virSnicDevObjPtr sdevObj = NULL;
+    virSNICNetDefPtr snicnet = NULL;
+    virSNICDiskDefPtr snicblk = NULL;
+
+    if (type == SNIC_DEVICE_TYPE_NET) {
+        snicnet = g_new0(virSNICNetDef, 1);
+        snprintf(snicnet->port_uuid, sizeof(snicnet->port_uuid), "%s", uuid);
+        virPCIDeviceAddressCopy(&(snicnet->vf_addr), vf_addr);
+
+        sdevObj = virSnicDevObjListAssignNetDef(devList, snicnet);
+        if (!sdevObj) {
+            virSNICNetDefFree(snicnet);
+            return -1;
+        }
+
+    } else {
+        snicblk = g_new0(virSNICDiskDef, 1);
+        snprintf(snicblk->attachmentid, sizeof(snicblk->attachmentid), "%s", uuid);
+        virPCIDeviceAddressCopy(&(snicblk->vf_addr), vf_addr);
+
+        sdevObj = virSnicDevObjListAssignDiskDef(devList, snicblk);
+        if (!sdevObj) {
+            virSNICDiskDefFree(snicblk);
+            return -1;
+        }
+    }
+    sdevObj->status |= status;
+    virSnicDevObjEndAPI(&sdevObj);
+    return 0;
+}
+
 static int SnicRecCleanAgentState(virSNICDevQueryListPtr queryList, SnicRecSyncFlag flag)
 {
+    virSnicDevObjListPtr devList = virSnicBF2GetSnicDevObjList();
     virSNICDevQueryItemPtr item;
+    virSnicDevObjPtr devObj;
     char *vf_str;
     int i;
     int ret;
@@ -118,19 +158,37 @@ static int SnicRecCleanAgentState(virSNICDevQueryListPtr queryList, SnicRecSyncF
         if (!item->inuse &&
             ((item->dev_type == SNIC_DEVICE_TYPE_NET && (flag & SNIC_REC_SYNC_FLAG_NET)) ||
              (item->dev_type == SNIC_DEVICE_TYPE_BLK && (flag & SNIC_REC_SYNC_FLAG_BLK)))) {
+            devObj = virSnicDevObjListLookupByUUID(devList, item->uuid);
             vf_str = virPCIDeviceAddressAsString(&item->vf_addr);
-            /**
-             * FIXME: If detach failed, create a snicdev obj to record this dangling vf
-             */
+
             if (item->dev_type == SNIC_DEVICE_TYPE_NET) {
                 ret = SnicAgentDetachUserNetwork(item->uuid);
             } else {
                 ret = SnicAgentDetachVolume(vf_str, item->uuid);
             }
+
             if (ret < 0) {
                 VIR_ERROR("Failed to delete unused snic %s %s, dev %s",
                            item->dev_type == SNIC_DEVICE_TYPE_NET ? "net dev, portuuid" : "blk dev, attachmentid",
                            item->uuid, vf_str);
+                if (!devObj) {
+                    if (SnicRecAddDummySnicDevObj(&item->vf_addr, item->uuid,
+                                                  VIR_SNIC_DEV_STATUS_AGENT_DANGLING,
+                                                  item->dev_type) < 0) {
+                        VIR_ERROR("Failed to add dummy snic dev object for agent, uuid %s dev %s",
+                                  item->uuid, vf_str);
+                    }
+                } else {
+                    devObj->status &= VIR_SNIC_DEV_STATUS_DANGLING_MASK;
+                    devObj->status |= VIR_SNIC_DEV_STATUS_AGENT_DANGLING;
+                    virSnicDevObjEndAPI(&devObj);
+                }
+            } else if (devObj) {
+                devObj->status &= ~VIR_SNIC_DEV_STATUS_AGENT_DANGLING;
+                if (!(devObj->status & VIR_SNIC_DEV_STATUS_DANGLING_MASK)) {
+                    virSnicDevObjListRemove(devList, devObj);
+                    virSnicDevObjEndAPI(&devObj);
+                }
             }
             g_free(vf_str);
         }
