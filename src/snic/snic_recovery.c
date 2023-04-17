@@ -476,6 +476,10 @@ int SnicRecSyncState(void *opaque)
         }
 
     } else {
+        if (SnicAgentSyncState2() < 0) {
+            VIR_ERROR("snic-agent sync state failed");
+            goto cleanup;
+        }
         SnicRecSyncAgentState(snicStats->abnormalList, SNIC_REC_SYNC_FLAG_ALL);
         if (virJSONRPCClientGetState(vdpaClient) == VIR_JSONRPC_CLIENT_STATE_OK) {
             vdpaStats = SnicRecRefreshStats(true);
