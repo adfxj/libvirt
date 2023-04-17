@@ -660,6 +660,26 @@ cmdDomblklist(vshControl *ctl, const vshCmd *cmd)
             source = g_strdup_printf("nvme://%04x:%02x:%02x.%d/%s",
                                      addr.domain, addr.bus, addr.slot,
                                      addr.function, namespace);
+        } else if (STREQ_NULLABLE(type, "snic")) {
+            g_autofree char *btype = NULL;
+
+            if (!(btype = virXPathString("string(./source/backend/@type)", ctxt))) {
+                vshError(ctl, "Unable to query snic disk source backend type");
+                goto cleanup;
+            }
+
+            if (STREQ_NULLABLE(btype, "rbd")) {
+                g_autofree char *pool = NULL;
+                g_autofree char *volume = NULL;
+
+                if (!(pool = virXPathString("string(./source/backend/pool)", ctxt)) ||
+                    !(volume = virXPathString("string(./source/backend/volume)", ctxt))) {
+                    vshError(ctl, "Unable to query snic disk source rbd backend");
+                    goto cleanup;
+                }
+
+                source = g_strdup_printf("%s/%s", pool, volume);
+            }
         } else {
             source = virXPathString("string(./source/@file"
                                     "|./source/@dev"
