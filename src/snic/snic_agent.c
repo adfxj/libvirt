@@ -25,6 +25,7 @@
 #include "virjson.h"
 #include "snic_heartbeat.h"
 #include "snic_event.h"
+#include "snic_recovery.h"
 
 #define VIR_FROM_THIS VIR_FROM_SNIC_AGENT
 #define METHOD_SNIC_AGENT_HEARTBEAT "HeartBeatVirt"
@@ -300,7 +301,7 @@ SnicAgentInit(const char *ip, uint16_t port, uint32_t interval, uint32_t countTo
         SnicAgentDeinit();
     }
     rpcClient = virJSONRPCClientNew("snic-agent", ip, port);
-    virJSONRPCClientEnableAutoSyncState(rpcClient, SnicAgentSyncState, NULL);
+    virJSONRPCClientEnableAutoSyncState(rpcClient, SnicRecSyncState, NULL);
     ret = virJSONRPCClientEnableHeartbeat(rpcClient,
                                           interval,
                                           countToDeath,

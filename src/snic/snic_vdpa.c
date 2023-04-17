@@ -26,6 +26,7 @@
 #include "snic_heartbeat.h"
 #include "snic_agent.h"
 #include "snic_event.h"
+#include "snic_recovery.h"
 
 #define VIR_FROM_THIS VIR_FROM_SNIC
 #define METHOD_SNIC_VDPA_HEARTBEAT "hb"
@@ -213,6 +214,7 @@ static int SnicVdpaIterateSnicDevs(virSnicDevObjPtr snicdev,
 /*
  * Return 0 if sync successfully, otherwise -1
  */
+__attribute__((unused))
 static int
 SnicVdpaSyncState(void *opaque G_GNUC_UNUSED)
 {
@@ -291,7 +293,7 @@ SnicVdpaInit(const char *ip, uint16_t port,
     }
     snic_devs = devs;
     rpcClient = virJSONRPCClientNew("dpdk-vdpa", ip, port);
-    virJSONRPCClientEnableAutoSyncState(rpcClient, SnicVdpaSyncState, NULL);
+    virJSONRPCClientEnableAutoSyncState(rpcClient, SnicRecSyncState, NULL);
     ret = virJSONRPCClientEnableHeartbeat(rpcClient,
                                           interval,
                                           countToDeath,
