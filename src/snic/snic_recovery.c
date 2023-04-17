@@ -23,6 +23,7 @@
 #include "virlog.h"
 #include "viralloc.h"
 #include "virjson.h"
+#include "virthread.h"
 #include "snic_recovery.h"
 #include "snic_event.h"
 #include "snic_common.h"
@@ -33,6 +34,7 @@
 #define VIR_FROM_THIS VIR_FROM_JSONRPC
 VIR_LOG_INIT("snic.recovery");
 
+static virMutex syncLock = VIR_MUTEX_INITIALIZER;
 
 typedef struct SnicRecSyncStats
 {
@@ -448,7 +450,7 @@ int SnicRecSyncState(void *opaque)
     } else if (snicClient != opaque) {
         return -1;
     }
-
+    virMutexLock(&syncLock);
     snicStats = SnicRecRefreshStats(false);
     if (isVdpa) {
         vdpaSyncFlag = SNIC_REC_SYNC_FLAG_ALL;
@@ -492,6 +494,7 @@ int SnicRecSyncState(void *opaque)
 
     ret = 0;
 cleanup:
+    virMutexUnlock(&syncLock);
     SnicDevsSyncStatsFree(snicStats);
     SnicDevsSyncStatsFree(vdpaStats);
     return ret;
