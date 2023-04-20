@@ -11343,9 +11343,11 @@ virDomainDiskDefParseXML(virDomainXMLOptionPtr xmlopt,
         def->src->type = VIR_STORAGE_TYPE_FILE;
 
     if (def->device == VIR_DOMAIN_DISK_DEVICE_DISK &&
-        def->src->type == VIR_STORAGE_TYPE_SNIC &&
-        def->virtio->page_per_vq == VIR_TRISTATE_SWITCH_ABSENT) {
-        def->virtio->page_per_vq = VIR_TRISTATE_SWITCH_ON;
+        def->src->type == VIR_STORAGE_TYPE_SNIC) {
+        if (!def->virtio)
+            def->virtio = g_new0(virDomainVirtioOptions, 1);
+        if (def->virtio->page_per_vq == VIR_TRISTATE_SWITCH_ABSENT)
+            def->virtio->page_per_vq = VIR_TRISTATE_SWITCH_ON;
     }
 
     /* Only CDROM and Floppy devices are allowed missing source path
@@ -12930,9 +12932,11 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
         cur = cur->next;
     }
 
-    if (def->type == VIR_DOMAIN_NET_TYPE_SNIC &&
-        def->virtio->page_per_vq == VIR_TRISTATE_SWITCH_ABSENT) {
-        def->virtio->page_per_vq = VIR_TRISTATE_SWITCH_ON;
+    if (def->type == VIR_DOMAIN_NET_TYPE_SNIC) {
+        if (!def->virtio)
+            def->virtio = g_new0(virDomainVirtioOptions, 1);
+        if (def->virtio->page_per_vq == VIR_TRISTATE_SWITCH_ABSENT)
+            def->virtio->page_per_vq = VIR_TRISTATE_SWITCH_ON;
     }
 
     if (macaddr) {
