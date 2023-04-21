@@ -293,7 +293,7 @@ SnicVdpaInit(const char *ip, uint16_t port,
     }
     snic_devs = devs;
     rpcClient = virJSONRPCClientNew("dpdk-vdpa", ip, port);
-    virJSONRPCClientEnableAutoSyncState(rpcClient, SnicRecSyncState, NULL);
+    virJSONRPCClientEnableAutoSyncState(rpcClient, SnicRecSyncState, rpcClient);
     ret = virJSONRPCClientEnableHeartbeat(rpcClient,
                                           interval,
                                           countToDeath,

@@ -301,7 +301,7 @@ SnicAgentInit(const char *ip, uint16_t port, uint32_t interval, uint32_t countTo
         SnicAgentDeinit();
     }
     rpcClient = virJSONRPCClientNew("snic-agent", ip, port);
-    virJSONRPCClientEnableAutoSyncState(rpcClient, SnicRecSyncState, NULL);
+    virJSONRPCClientEnableAutoSyncState(rpcClient, SnicRecSyncState, rpcClient);
     ret = virJSONRPCClientEnableHeartbeat(rpcClient,
                                           interval,
                                           countToDeath,
