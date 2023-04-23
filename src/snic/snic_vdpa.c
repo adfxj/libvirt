@@ -412,11 +412,19 @@ SnicVdpaQueryVF(const char *pfaddr, virSNICDevQueryListPtr queryList)
         return -1;
     }
 
-    if (SnicVdpaCheckError(method, resp) < 0) {
+    if (resp->code) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "Failed to query vf list from vdpa: json rpc internal error: %s",
+                       resp->u.error->message);
         return -1;
     }
 
     jdevices = virJSONValueObjectGetArray(resp->u.result, "devices");
+    if (!jdevices) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "No vf found for pf  %s from vdpa", pfaddr);
+        return 0;
+    }
     ndevices = virJSONValueArraySize(jdevices);
     for (i = 0; i < ndevices; i++) {
         jitem = virJSONValueArrayGet(jdevices, i);
