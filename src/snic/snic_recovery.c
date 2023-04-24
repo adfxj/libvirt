@@ -46,8 +46,8 @@ typedef struct SnicRecSyncStats
 
 typedef enum {
     SNIC_REC_SYNC_FLAG_NET = 0x1,
-    SNIC_REC_SYNC_FLAG_BLK = 0x10,
-    SNIC_REC_SYNC_FLAG_ALL = 0x11,
+    SNIC_REC_SYNC_FLAG_BLK = 0x2,
+    SNIC_REC_SYNC_FLAG_ALL = SNIC_REC_SYNC_FLAG_NET | SNIC_REC_SYNC_FLAG_BLK,
 } SnicRecSyncFlag;
 
 static SnicRecSyncFlag vdpaSyncFlag;
