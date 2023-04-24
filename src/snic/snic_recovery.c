@@ -442,7 +442,7 @@ int SnicRecSyncState(void *opaque)
     SnicRecSyncStats *vdpaStats = NULL;
     virJSONRPCClientPtr vdpaClient = SnicVdpaGetRpcClient();
     virJSONRPCClientPtr snicClient = SnicAgentGetRpcClient();
-    bool isVdpa;
+    bool isVdpa = false;
     int ret = -1;
 
     if (vdpaClient == opaque) {
