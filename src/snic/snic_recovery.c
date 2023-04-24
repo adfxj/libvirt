@@ -159,6 +159,7 @@ static int SnicRecCleanAgentState(virSNICDevQueryListPtr queryList, SnicRecSyncF
     int i;
     int ret;
 
+    VIR_INFO("Try to delete unused vfs from snic-agent");
     for (i = 0; i < queryList->nitems; i++) {
         item = queryList->items[i];
         if (!item->inuse &&
@@ -166,16 +167,17 @@ static int SnicRecCleanAgentState(virSNICDevQueryListPtr queryList, SnicRecSyncF
              (item->dev_type == SNIC_DEVICE_TYPE_BLK && (flag & SNIC_REC_SYNC_FLAG_BLK)))) {
             devObj = virSnicDevObjListLookupByUUID(devList, item->uuid);
             vf_str = virPCIDeviceAddressAsString(&item->vf_addr);
-
+            VIR_INFO("Try to delete unused %s vf %s from snic-agent",
+                     item->dev_type == SNIC_DEVICE_TYPE_NET ? "net" : "blk",
+                     vf_str);
             if (item->dev_type == SNIC_DEVICE_TYPE_NET) {
                 ret = SnicAgentDetachUserNetwork(item->uuid);
             } else {
                 ret = SnicAgentDetachVolume(vf_str, item->uuid);
             }
-
             if (ret < 0) {
-                VIR_ERROR("Failed to delete unused snic %s %s, dev %s",
-                           item->dev_type == SNIC_DEVICE_TYPE_NET ? "net dev, portuuid" : "blk dev, attachmentid",
+                VIR_ERROR("Failed to delete unused snic %s dev(uuid=%s, vf=%s), set status to AGENT_DANGLING",
+                           item->dev_type == SNIC_DEVICE_TYPE_NET ? "net" : "blk",
                            item->uuid, vf_str);
                 if (!devObj) {
                     if (SnicRecAddDummySnicDevObj(&item->vf_addr, item->uuid,
@@ -196,7 +198,7 @@ static int SnicRecCleanAgentState(virSNICDevQueryListPtr queryList, SnicRecSyncF
                     virSnicDevObjEndAPI(&devObj);
                 }
             }
-            g_free(vf_str);
+            VIR_FREE(vf_str);
         }
     }
 
@@ -209,14 +211,18 @@ static int SnicRecSyncAgentState(virSNICDevQueryListPtr abnormalList, SnicRecSyn
      virSnicDevObjListPtr devList = virSnicBF2GetSnicDevObjList();
      virSnicDevObjPtr devObj;
      virSNICDevQueryItemPtr item;
-     char *vf_str;
      int i;
      int ret;
 
+     VIR_INFO("Try to sync abnormal vfs with snic-agent, flag %d", flag);
      for (i = 0; i < abnormalList->nitems; i++) {
          item = abnormalList->items[i];
          devObj = virSnicDevObjListLookupByUUID(devList, item->uuid);
          if (devObj && (devObj->status & VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL)) {
+             VIR_INFO("Try to sync %s vf "VIR_PCI_DEVICE_ADDRESS_FMT" with vdpa",
+                      item->dev_type == SNIC_DEVICE_TYPE_NET ? "net": "blk",
+                      item->vf_addr.domain, item->vf_addr.bus,
+                      item->vf_addr.slot, item->vf_addr.function);
              if ((item->dev_type == SNIC_DEVICE_TYPE_NET) && (flag & SNIC_REC_SYNC_FLAG_NET)) {
                  ret = SnicAgentAttachUserNetwork(devObj->u.def);
              } else if ((item->dev_type == SNIC_DEVICE_TYPE_BLK) && (flag & SNIC_REC_SYNC_FLAG_BLK)) {
@@ -225,11 +231,11 @@ static int SnicRecSyncAgentState(virSNICDevQueryListPtr abnormalList, SnicRecSyn
                  goto releaseobj;
              }
              if (ret < 0) {
-                 vf_str = virPCIDeviceAddressAsString(&item->vf_addr);
-                 VIR_ERROR("Failed to sync snic %s %s, dev %s",
-                           item->dev_type == SNIC_DEVICE_TYPE_NET ? "net dev, portuuid" : "blk dev, attachmentid",
-                           item->uuid, vf_str);
-                 g_free(vf_str);
+                 VIR_ERROR("Failed to sync snic %s dev, (uuid=%s, vf="
+                           VIR_PCI_DEVICE_ADDRESS_FMT") with sync-agent",
+                           item->dev_type == SNIC_DEVICE_TYPE_NET ? "net" : "blk",
+                           item->uuid, item->vf_addr.domain, item->vf_addr.bus,
+                           item->vf_addr.slot, item->vf_addr.function);
              } else {
                  devObj->status &= ~VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL;
              }
@@ -251,6 +257,7 @@ static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList, SnicRecSyncFl
     char *vf_str;
     int i;
 
+    VIR_INFO("try to delete unused vfs from vdpa, flag %d", flag);
     for (i = 0; i < queryList->nitems; i++) {
         item = queryList->items[i];
         if (!item->inuse &&
@@ -258,10 +265,12 @@ static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList, SnicRecSyncFl
              (item->dev_type == SNIC_DEVICE_TYPE_BLK && (flag & SNIC_REC_SYNC_FLAG_BLK)))) {
             devObj = virSnicDevObjListLookupByUUID(devList, item->uuid);
             vf_str = virPCIDeviceAddressAsString(&item->vf_addr);
+            VIR_INFO("try to delete unused %s vf %s from vdpa",
+                     item->dev_type == SNIC_DEVICE_TYPE_NET ? "net" :"blk",
+                     vf_str);
             if (SnicVdpaDelVF(vf_str) < 0) {
-                VIR_ERROR("Failed to delete unused %s with vdpa, vf: %s",
-                          item->dev_type == SNIC_DEVICE_TYPE_NET ? "net dev" : "blk dev",
-                          vf_str);
+                VIR_ERROR("Failed to delete unused %s with vdpa, vf: %s, set status to VDPA_DANGLING",
+                          item->dev_type == SNIC_DEVICE_TYPE_NET ? "net dev" : "blk dev", vf_str);
                 if (!devObj) {
                     if (SnicRecAddDummySnicDevObj(&item->vf_addr, item->uuid,
                                                   VIR_SNIC_DEV_STATUS_VDPA_DANGLING,
@@ -281,7 +290,7 @@ static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList, SnicRecSyncFl
                     virSnicDevObjEndAPI(&devObj);
                 }
             }
-            g_free(vf_str);
+            VIR_FREE(vf_str);
         }
     }
 
@@ -299,6 +308,7 @@ static int SnicRecSyncVdpaState(virSNICDevQueryListPtr abnormalList, SnicRecSync
      int i;
      int ret;
 
+     VIR_INFO("Try to sync abnormal vfs with vdpa, flag %d", flag);
      for (i = 0; i < abnormalList->nitems; i++) {
          item = abnormalList->items[i];
          devObj = virSnicDevObjListLookupByUUID(devList, item->uuid);
@@ -311,8 +321,10 @@ static int SnicRecSyncVdpaState(virSNICDevQueryListPtr abnormalList, SnicRecSync
                  goto releaseobj;
              }
              vf_str = virPCIDeviceAddressAsString(&item->vf_addr);
+             VIR_INFO("sync %s vf %s with vdpa",
+                      item->dev_type == SNIC_DEVICE_TYPE_NET ? "net" : "blk",
+                      vf_str);
              ret = SnicVdpaAddVF(unix_path, vf_str);
-             g_free(vf_str);
              if (ret < 0) {
                  VIR_ERROR("Failed to sync %s with vdpa, vf: %s path: %s",
                            item->dev_type == SNIC_DEVICE_TYPE_NET ? "net dev" : "blk dev",
@@ -320,7 +332,7 @@ static int SnicRecSyncVdpaState(virSNICDevQueryListPtr abnormalList, SnicRecSync
              } else {
                  devObj->status &= ~VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL;
              }
-
+             VIR_FREE(vf_str);
          }
 releaseobj:
          if (devObj) {
@@ -343,7 +355,7 @@ static SnicRecSyncStats *SnicRecRefreshStats(bool isVdpa)
         syncStats->queryList = SnicAgentQuery();
     }
     if (!syncStats->queryList) {
-        VIR_ERROR("Cann't query snic devs from snic-agent");
+        VIR_ERROR("Can't query snic devs from %s", isVdpa ? "vdpa" : "snic-agent");
         return NULL;
     }
     syncStats->abnormalList = g_new0(virSNICDevQueryList, 1);
@@ -394,6 +406,7 @@ SnicRecCleanDanglingDevs(virSNICDevQueryListPtr agentList,
     virSnicDevObjPtr snicDev;
     int i, j;
 
+    VIR_INFO("Try to clean all dangling vfs in the snic dev object list");
     if (!agentList || !vdpaList) {
         return 0;
     }
@@ -425,7 +438,11 @@ SnicRecCleanDanglingDevs(virSNICDevQueryListPtr agentList,
         if (j != vdpaList->nitems) {
             continue;
         }
-
+        VIR_INFO("Delete vf " VIR_PCI_DEVICE_ADDRESS_FMT " from snic dev object list",
+                 danglingList->items[i]->vf_addr.domain,
+                 danglingList->items[i]->vf_addr.bus,
+                 danglingList->items[i]->vf_addr.slot,
+                 danglingList->items[i]->vf_addr.function);
         snicDev = virSnicDevObjListLookupByUUID(devList, danglingList->items[i]->uuid);
         if (snicDev) {
             virSnicDevObjListRemove(devList, snicDev);
@@ -451,6 +468,7 @@ int SnicRecSyncState(void *opaque)
         return -1;
     }
     virMutexLock(&syncLock);
+    VIR_WARN("Start synchronizing state with %s ......", ((virJSONRPCClientPtr)opaque)->name);
     snicStats = SnicRecRefreshStats(false);
     if (isVdpa) {
         vdpaSyncFlag = SNIC_REC_SYNC_FLAG_ALL;
@@ -460,6 +478,8 @@ int SnicRecSyncState(void *opaque)
         }
 
         if ((virJSONRPCClientGetState(snicClient) == VIR_JSONRPC_CLIENT_STATE_OK) && snicStats) {
+            VIR_WARN("snic-agent is active, try to sync with snic-agent at first");
+
             /* Sync blk with snic-agent at first if possible */
             SnicRecSyncVdpaState(vdpaStats->abnormalList, SNIC_REC_SYNC_FLAG_ALL);
 
@@ -470,6 +490,7 @@ int SnicRecSyncState(void *opaque)
             vdpaSyncFlag &= ~SNIC_REC_SYNC_FLAG_BLK;
         } else {
             /* If snic-agent is dead, we try to sync net with vdpa only*/
+            VIR_WARN("snic-agent is dead, try to sync net vfs with vdpa");
             SnicRecSyncVdpaState(vdpaStats->abnormalList, SNIC_REC_SYNC_FLAG_NET);
             SnicRecCleanVdpaState(vdpaStats->queryList, SNIC_REC_SYNC_FLAG_NET);
             vdpaSyncFlag &= ~SNIC_REC_SYNC_FLAG_NET;
@@ -484,6 +505,7 @@ int SnicRecSyncState(void *opaque)
         if (virJSONRPCClientGetState(vdpaClient) == VIR_JSONRPC_CLIENT_STATE_OK) {
             vdpaStats = SnicRecRefreshStats(true);
             if (vdpaStats && (vdpaSyncFlag & SNIC_REC_SYNC_FLAG_ALL)) {
+                VIR_WARN("vdpa is active, and try to sync with vdpa");
                 SnicRecSyncVdpaState(vdpaStats->abnormalList, vdpaSyncFlag);
                 SnicRecCleanVdpaState(vdpaStats->queryList, vdpaSyncFlag);
                 vdpaSyncFlag &= ~SNIC_REC_SYNC_FLAG_ALL;
@@ -495,7 +517,7 @@ int SnicRecSyncState(void *opaque)
     if (snicStats && vdpaStats) {
         SnicRecCleanDanglingDevs(snicStats->queryList, vdpaStats->queryList);
     }
-
+    VIR_WARN("Synchronizing state with %s successfully", ((virJSONRPCClientPtr)opaque)->name);
     ret = 0;
 cleanup:
     virMutexUnlock(&syncLock);
