@@ -703,6 +703,7 @@ SnicAgentQuery(void)
         snprintf(queryItem->uuid, sizeof(queryItem->uuid), "%s", s);
         virJSONValueObjectGetNumberInt(jitem, "status", &queryItem->status);
 
+        queryItem->dev_type = SNIC_DEVICE_TYPE_NET;
         queryList->items[queryList->nitems++] = queryItem;
     }
     for (i = 0; i < nvolumes; i++) {
@@ -716,6 +717,7 @@ SnicAgentQuery(void)
         snprintf(queryItem->uuid, sizeof(queryItem->uuid), "%s", s);
         virJSONValueObjectGetNumberInt(jitem, "status", &queryItem->status);
 
+        queryItem->dev_type = SNIC_DEVICE_TYPE_BLK;
         queryList->items[queryList->nitems++] = queryItem;
     }
 
