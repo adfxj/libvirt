@@ -1034,6 +1034,7 @@ virSnicBF2StorageResize(const virDomainDefPtr def G_GNUC_UNUSED,
 {
     virSnicDevObjPtr sdevObj = NULL;
     virStorageSourceSNICDefPtr snic = disk->src->snic;
+    unsigned long long new_size_g = new_size >> 30;
     char uuid[VIR_UUID_STRING_BUFLEN];
     int ret;
 
@@ -1044,7 +1045,7 @@ virSnicBF2StorageResize(const virDomainDefPtr def G_GNUC_UNUSED,
         return 0;
     }
 
-    ret = SnicAgentResizeVolume(sdevObj->u.diskdef, new_size);
+    ret = SnicAgentResizeVolume(sdevObj->u.diskdef, new_size_g);
     virSnicDevObjEndAPI(&sdevObj);
     return ret;
 }
