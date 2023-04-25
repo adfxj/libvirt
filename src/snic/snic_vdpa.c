@@ -445,6 +445,7 @@ SnicVdpaQuery(void)
 {
     virSnicDeviceTypePtr conf;
     virSNICDevQueryListPtr queryList;
+    char *bdfStr = NULL;
     int i;
 
     queryList = g_new0(virSNICDevQueryList, 1);
@@ -452,19 +453,24 @@ SnicVdpaQuery(void)
 
     conf = virSnicGetDeviceType(SNIC_DEVICE_TYPE_NET);
     for (i = 0; i < conf->pf_num; i++) {
-        if (SnicVdpaQueryVF(conf->pf_device_names[i], queryList) < 0) {
+        bdfStr = virPCIDeviceAddressAsString(&conf->pf_addrs[i]);
+        if (SnicVdpaQueryVF(bdfStr, queryList) < 0) {
             goto fail;
         }
+        VIR_FREE(bdfStr);
     }
 
     conf = virSnicGetDeviceType(SNIC_DEVICE_TYPE_BLK);
     for (i = 0; i < conf->pf_num; i++) {
-        if (SnicVdpaQueryVF(conf->pf_device_names[i], queryList) < 0) {
+        bdfStr = virPCIDeviceAddressAsString(&conf->pf_addrs[i]);
+        if (SnicVdpaQueryVF(bdfStr, queryList) < 0) {
             goto fail;
         }
+        VIR_FREE(bdfStr);
     }
     return queryList;
 fail:
+    VIR_FREE(bdfStr);
     virSNICDevQueryListFree(queryList);
     return NULL;
 }
