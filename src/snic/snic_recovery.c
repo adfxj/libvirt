@@ -453,6 +453,16 @@ SnicRecCleanDanglingDevs(virSNICDevQueryListPtr agentList,
 }
 
 
+static SnicRecSyncStats *SnicRecGetUpdatedAgentStats(void)
+{
+    if (SnicAgentSyncState2() < 0) {
+        VIR_ERROR("Failed to handle state syncing event by snic-agent");
+        return NULL;
+    }
+    return SnicRecRefreshStats(false);
+}
+
+
 int SnicRecSyncState(void *opaque)
 {
     SnicRecSyncStats *snicStats = NULL;
@@ -469,7 +479,6 @@ int SnicRecSyncState(void *opaque)
     }
     virMutexLock(&syncLock);
     VIR_WARN("Start synchronizing state with %s ......", ((virJSONRPCClientPtr)opaque)->name);
-    snicStats = SnicRecRefreshStats(false);
     if (isVdpa) {
         vdpaSyncFlag = SNIC_REC_SYNC_FLAG_ALL;
         vdpaStats = SnicRecRefreshStats(true);
@@ -477,15 +486,16 @@ int SnicRecSyncState(void *opaque)
             goto cleanup;
         }
 
-        if ((virJSONRPCClientGetState(snicClient) == VIR_JSONRPC_CLIENT_STATE_OK) && snicStats) {
+        if (virJSONRPCClientGetState(snicClient) == VIR_JSONRPC_CLIENT_STATE_OK &&
+            (snicStats = SnicRecGetUpdatedAgentStats())) {
             VIR_WARN("snic-agent is active, try to sync with snic-agent at first");
-
             /* Sync blk with snic-agent at first if possible */
-            SnicRecSyncVdpaState(vdpaStats->abnormalList, SNIC_REC_SYNC_FLAG_ALL);
 
+            SnicRecSyncVdpaState(vdpaStats->abnormalList, SNIC_REC_SYNC_FLAG_ALL);
             /* Delete vf from vdpa before from snic-agent, otherwise vdpa get
              * stuck for a long time */
             SnicRecCleanVdpaState(vdpaStats->queryList, SNIC_REC_SYNC_FLAG_ALL);
+
             SnicRecCleanAgentState(snicStats->queryList, SNIC_REC_SYNC_FLAG_BLK);
             vdpaSyncFlag &= ~SNIC_REC_SYNC_FLAG_BLK;
         } else {
@@ -495,23 +505,21 @@ int SnicRecSyncState(void *opaque)
             SnicRecCleanVdpaState(vdpaStats->queryList, SNIC_REC_SYNC_FLAG_NET);
             vdpaSyncFlag &= ~SNIC_REC_SYNC_FLAG_NET;
         }
-
     } else {
-        if (SnicAgentSyncState2() < 0) {
-            VIR_ERROR("snic-agent sync state failed");
-            goto cleanup;
-        }
-        SnicRecSyncAgentState(snicStats->abnormalList, SNIC_REC_SYNC_FLAG_ALL);
-        if (virJSONRPCClientGetState(vdpaClient) == VIR_JSONRPC_CLIENT_STATE_OK) {
-            vdpaStats = SnicRecRefreshStats(true);
-            if (vdpaStats && (vdpaSyncFlag & SNIC_REC_SYNC_FLAG_ALL)) {
-                VIR_WARN("vdpa is active, and try to sync with vdpa");
-                SnicRecSyncVdpaState(vdpaStats->abnormalList, vdpaSyncFlag);
-                SnicRecCleanVdpaState(vdpaStats->queryList, vdpaSyncFlag);
-                vdpaSyncFlag &= ~SNIC_REC_SYNC_FLAG_ALL;
+        snicStats = SnicRecGetUpdatedAgentStats();
+        if (snicStats) {
+            SnicRecSyncAgentState(snicStats->abnormalList, SNIC_REC_SYNC_FLAG_ALL);
+            if (virJSONRPCClientGetState(vdpaClient) == VIR_JSONRPC_CLIENT_STATE_OK) {
+                vdpaStats = SnicRecRefreshStats(true);
+                if (vdpaStats && (vdpaSyncFlag & SNIC_REC_SYNC_FLAG_ALL)) {
+                    VIR_WARN("vdpa is active, and try to sync with vdpa");
+                    SnicRecSyncVdpaState(vdpaStats->abnormalList, vdpaSyncFlag);
+                    SnicRecCleanVdpaState(vdpaStats->queryList, vdpaSyncFlag);
+                    vdpaSyncFlag &= ~SNIC_REC_SYNC_FLAG_ALL;
+                }
             }
+            SnicRecCleanAgentState(snicStats->queryList, SNIC_REC_SYNC_FLAG_ALL);
         }
-        SnicRecCleanAgentState(snicStats->queryList, SNIC_REC_SYNC_FLAG_ALL);
     }
 
     if (snicStats && vdpaStats) {
