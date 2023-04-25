@@ -101,6 +101,8 @@ static void virSnicDeviceTypeFree(virSnicDeviceTypePtr obj)
         }
         VIR_FREE(obj->pf_device_names);
     }
+    VIR_FREE(obj->pf_addrs);
+    obj->pf_num = 0;
 }
 
 /**
@@ -117,6 +119,38 @@ void virSnicConfDispose(void)
     virSnicDeviceTypeFree(&snic_conf.blk);
 
     memset(&snic_conf, 0, sizeof(snic_conf));
+}
+
+
+static int virSnicConfParsePFConf(virConfPtr devconf,
+                                  const char *key,
+                                  virSnicDeviceTypePtr pfconf)
+{
+    int i;
+    char *p;
+
+    if (virConfGetValueStringList(devconf, key, false, &pfconf->pf_device_names) < 0) {
+        VIR_ERROR("No valid config %s in %s", key, SNIC_CONF_FILE_BF2_DEV);
+        return -1;
+    }
+
+    pfconf->pf_num = virStringListLength((const char *const *)pfconf->pf_device_names);
+    if (pfconf->pf_num == 0) {
+        VIR_WARN("No pf bdf found in %s", SNIC_CONF_FILE_BF2_DEV);
+        return 0;
+    }
+
+    pfconf->pf_addrs = g_new0(virPCIDeviceAddress, pfconf->pf_num);
+    for (i = 0; i < pfconf->pf_num; i++) {
+        /* pci_0000_b1_00_2 */
+        p = strchr(pfconf->pf_device_names[i], '_');
+        if (virPCIDeviceAddressParse(p + 1, &pfconf->pf_addrs[i]) < 0) {
+            VIR_ERROR(_("Failed to convert '%s' to bdf address"), pfconf->pf_device_names[i]);
+            virSnicDeviceTypeFree(pfconf);
+            return 0;
+        }
+    }
+    return 0;
 }
 
 
@@ -188,28 +222,12 @@ int virSnicConfigLoadBF2(void)
         return -1;
     }
 
-    /* virt-net bdfs */
-    if (devconf &&
-        virConfGetValueStringList(devconf, "virt_net_pf_bdfs", false, &snic_conf.net.pf_device_names) < 0) {
-        VIR_ERROR("No valid config virt_net_pf_bdfs in %s", SNIC_CONF_FILE_BF2_DEV);
+    if (virSnicConfParsePFConf(devconf, "virt_net_pf_bdfs", &snic_conf.net) < 0) {
         return -1;
     }
 
-    snic_conf.net.pf_num = virStringListLength((const char *const *)snic_conf.net.pf_device_names);
-    if (snic_conf.net.pf_num == 0) {
-        VIR_WARN("No net pf bdf in %s", SNIC_CONF_FILE_BF2_DEV);
-    }
-
-    /* virt-blk bdfs */
-    if (devconf &&
-        virConfGetValueStringList(devconf, "virt_blk_pf_bdfs", false, &snic_conf.blk.pf_device_names) < 0) {
-        VIR_ERROR("No valid config virt_blk_pf_bdfs in %s", SNIC_CONF_FILE_BF2_DEV);
+    if (virSnicConfParsePFConf(devconf, "virt_blk_pf_bdfs", &snic_conf.blk) < 0) {
         return -1;
-    }
-
-    snic_conf.blk.pf_num = virStringListLength((const char *const *)snic_conf.blk.pf_device_names);
-    if (snic_conf.blk.pf_num == 0) {
-        VIR_WARN("No blk pf bdf in %s", SNIC_CONF_FILE_BF2_DEV);
     }
 
     return 0;

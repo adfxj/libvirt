@@ -47,6 +47,7 @@ typedef virSnicDeviceType *virSnicDeviceTypePtr;
 struct _virSnicDeviceType {
     uint32_t                 pf_num;
     char                    **pf_device_names;
+    virPCIDeviceAddressPtr   pf_addrs;
     uint32_t                 vf_num_per_pf;
 };
 
