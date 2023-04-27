@@ -658,23 +658,32 @@ cleanup:
 
 
 static int
+virSnicBF2DeallocSnicDevObj(const unsigned char *uuid,
+                            virSNICDevStatus status)
+{
+    virSnicDevObjPtr devObj = NULL;
+    char uuidStr[VIR_UUID_STRING_BUFLEN];
+
+    virUUIDFormat(uuid, uuidStr);
+    devObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, uuidStr);
+    if (devObj) {
+        if (status) {
+            virSnicDevSetDanglingStatus(devObj, status);
+        } else {
+            virSnicDevObjListRemove(bf2State.snic_devs, devObj);
+        }
+        virSnicDevObjEndAPI(&devObj);
+    }
+    return 0;
+}
+
+
+static int
 virSnicBF2DeallocNetworkVF(virDomainDefPtr def G_GNUC_UNUSED,
                            virDomainNetDefPtr net,
                            virSNICDevStatus status)
 {
-    virSnicDevObjPtr snetObj = NULL;
-    char port_uuid[VIR_UUID_STRING_BUFLEN];
-
-    virUUIDFormat(net->data.snic.uuid, port_uuid);
-    snetObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, port_uuid);
-    if (snetObj) {
-        if (status) {
-            virSnicDevSetDanglingStatus(snetObj, status);
-        } else {
-            virSnicDevObjListRemove(bf2State.snic_devs, snetObj);
-        }
-        virSnicDevObjEndAPI(&snetObj);
-    }
+    virSnicBF2DeallocSnicDevObj(net->data.snic.uuid, status);
     virPCIDeviceAddressFree(net->data.snic.vf_addr);
     net->data.snic.vf_addr = NULL;
     return 0;
@@ -723,20 +732,9 @@ virSnicBF2DeallocDiskVF(const virDomainDef *def G_GNUC_UNUSED,
                         virDomainDiskDefPtr disk,
                         virSNICDevStatus status)
 {
-    virSnicDevObjPtr sblkObj = NULL;
     virStorageSourceSNICDefPtr snic = disk->src->snic;
-    char attach_uuid[VIR_UUID_STRING_BUFLEN];
 
-    virUUIDFormat(snic->attachmentid, attach_uuid);
-    sblkObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, attach_uuid);
-    if (sblkObj) {
-        if (status) {
-            virSnicDevSetDanglingStatus(sblkObj, status);
-        } else {
-            virSnicDevObjListRemove(bf2State.snic_devs, sblkObj);
-        }
-        virSnicDevObjEndAPI(&sblkObj);
-    }
+    virSnicBF2DeallocSnicDevObj(snic->attachmentid, status);
     virPCIDeviceAddressFree(snic->vf_addr);
     snic->vf_addr = NULL;
     return 0;
