@@ -659,7 +659,8 @@ cleanup:
 
 static int
 virSnicBF2DeallocNetworkVF(virDomainDefPtr def G_GNUC_UNUSED,
-                           virDomainNetDefPtr net)
+                           virDomainNetDefPtr net,
+                           virSNICDevStatus status)
 {
     virSnicDevObjPtr snetObj = NULL;
     char port_uuid[VIR_UUID_STRING_BUFLEN];
@@ -667,7 +668,11 @@ virSnicBF2DeallocNetworkVF(virDomainDefPtr def G_GNUC_UNUSED,
     virUUIDFormat(net->data.snic.uuid, port_uuid);
     snetObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, port_uuid);
     if (snetObj) {
-        virSnicDevObjListRemove(bf2State.snic_devs, snetObj);
+        if (status) {
+            virSnicDevSetDanglingStatus(snetObj, status);
+        } else {
+            virSnicDevObjListRemove(bf2State.snic_devs, snetObj);
+        }
         virSnicDevObjEndAPI(&snetObj);
     }
     virPCIDeviceAddressFree(net->data.snic.vf_addr);
@@ -715,7 +720,8 @@ cleanup:
 
 static int
 virSnicBF2DeallocDiskVF(const virDomainDef *def G_GNUC_UNUSED,
-                        virDomainDiskDefPtr disk)
+                        virDomainDiskDefPtr disk,
+                        virSNICDevStatus status)
 {
     virSnicDevObjPtr sblkObj = NULL;
     virStorageSourceSNICDefPtr snic = disk->src->snic;
@@ -724,7 +730,11 @@ virSnicBF2DeallocDiskVF(const virDomainDef *def G_GNUC_UNUSED,
     virUUIDFormat(snic->attachmentid, attach_uuid);
     sblkObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, attach_uuid);
     if (sblkObj) {
-        virSnicDevObjListRemove(bf2State.snic_devs, sblkObj);
+        if (status) {
+            virSnicDevSetDanglingStatus(sblkObj, status);
+        } else {
+            virSnicDevObjListRemove(bf2State.snic_devs, sblkObj);
+        }
         virSnicDevObjEndAPI(&sblkObj);
     }
     virPCIDeviceAddressFree(snic->vf_addr);
@@ -799,6 +809,9 @@ virSnicBF2DetachUserNetwork(virDomainDefPtr def G_GNUC_UNUSED,
     }
 
     ret = SnicAgentDetachUserNetwork(sdevObj->u.def->port_uuid);
+    if (ret < 0) {
+        sdevObj->status |= VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL;
+    }
     virSnicDevObjEndAPI(&sdevObj);
     return ret;
 }
@@ -844,6 +857,7 @@ virSnicBF2InterfaceAttach(virDomainDefPtr def, virDomainNetDefPtr net)
     int ret;
     g_autofree char *bdfstr = NULL;
     char port_uuid[VIR_UUID_STRING_BUFLEN];
+    virSNICDevStatus status = 0;
 
     virUUIDFormat(net->data.snic.uuid, port_uuid);
     if (virDomainNetGetSnicVFState(net)) {
@@ -876,11 +890,12 @@ virSnicBF2InterfaceAttach(virDomainDefPtr def, virDomainNetDefPtr net)
 cleanup:
     if (virDomainNetGetSnicVFState(net) >= VIR_SNIC_VF_STATE_PROVISIONED) {
         if (virSnicBF2DetachUserNetwork(def, net) < 0) {
+            status |= VIR_SNIC_DEV_STATUS_AGENT_DANGLING;
             VIR_WARN(_("Failed to detach vf %s for port_uui %s"), bdfstr, port_uuid);
         }
     }
     if (virDomainNetGetSnicVFState(net) >= VIR_SNIC_VF_STATE_ALLOCATED) {
-        virSnicBF2DeallocNetworkVF(def, net);
+        virSnicBF2DeallocNetworkVF(def, net, status);
     }
     virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_NONE);
     return -1;
@@ -894,6 +909,7 @@ virSnicBF2InterfaceDetach(virDomainDefPtr def,
     g_autofree char *bdfstr = NULL;
     char port_uuid[VIR_UUID_STRING_BUFLEN];
     int ret = 0;
+    virSNICDevStatus status = 0;
 
     if (!net->data.snic.vf_addr) {
         return ret;
@@ -902,6 +918,7 @@ virSnicBF2InterfaceDetach(virDomainDefPtr def,
     virUUIDFormat(net->data.snic.uuid, port_uuid);
     bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
     if (virSnicBF2DelVdpaVf(NULL, net->data.snic.vhu->data.nix.path, bdfstr) < 0) {
+        status |= VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL;
         VIR_ERROR(_("Failed to delete net vdpa vf %s for port_uuid %s"),
                     bdfstr, port_uuid);
         ret = -1;
@@ -909,10 +926,11 @@ virSnicBF2InterfaceDetach(virDomainDefPtr def,
     virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_PROVISIONED);
 
     if (virSnicBF2DetachUserNetwork(def, net) < 0) {
+        status |= VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL;
         VIR_WARN(_("Failed to detach vf %s for port_uuid %s"), bdfstr, port_uuid);
         ret = -1;
     }
-    virSnicBF2DeallocNetworkVF(def, net);
+    virSnicBF2DeallocNetworkVF(def, net, status);
     virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_NONE);
     return ret;
 }
@@ -925,6 +943,7 @@ virSnicBF2StorageAttach(const virDomainDefPtr def, virDomainDiskDefPtr disk)
    g_autofree char *bdfstr = NULL;
    virStorageSourceSNICDefPtr snic;
    char attach_uuid[VIR_UUID_STRING_BUFLEN];
+   virSNICDevStatus status = 0;
 
    if (!disk->src) {
        return -1;
@@ -962,11 +981,12 @@ virSnicBF2StorageAttach(const virDomainDefPtr def, virDomainDiskDefPtr disk)
 cleanup:
    if (virDomainDiskGetSnicVFState(disk) >= VIR_SNIC_VF_STATE_PROVISIONED) {
        if (virSnicBF2DetachVolume(def, disk) < 0) {
+           status |= VIR_SNIC_DEV_STATUS_AGENT_DANGLING;
            VIR_WARN(_("Failed to detach vf %s for attachmentid %s"), bdfstr, attach_uuid);
        }
    }
    if (virDomainDiskGetSnicVFState(disk) >= VIR_SNIC_VF_STATE_ALLOCATED) {
-       virSnicBF2DeallocDiskVF(def, disk);
+       virSnicBF2DeallocDiskVF(def, disk, status);
    }
    virDomainDiskSetSnicVFState(disk, VIR_SNIC_VF_STATE_NONE);
    return -1;
@@ -979,6 +999,7 @@ virSnicBF2StorageDetach(virDomainDefPtr def, virDomainDiskDefPtr disk)
     virStorageSourceSNICDefPtr snic = disk->src->snic;
     g_autofree char *bdfstr = NULL;
     char attach_uuid[VIR_UUID_STRING_BUFLEN];
+    virSNICDevStatus status = 0;
     int ret = 0;
 
     if (!disk->src) {
@@ -990,6 +1011,7 @@ virSnicBF2StorageDetach(virDomainDefPtr def, virDomainDiskDefPtr disk)
 
     bdfstr = virPCIDeviceAddressAsString(snic->vf_addr);
     if (virSnicBF2DelVdpaVf(NULL, disk->src->vhostuser->data.nix.path, bdfstr) < 0) {
+        status |= VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL;
         VIR_ERROR(_("Failed to delete disk vdpa vf %s"), bdfstr);
         ret = -1;
     }
@@ -997,10 +1019,11 @@ virSnicBF2StorageDetach(virDomainDefPtr def, virDomainDiskDefPtr disk)
 
     if (virSnicBF2DetachVolume(def, disk) < 0) {
         virUUIDFormat(snic->attachmentid, attach_uuid);
+        status |= VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL;
         VIR_WARN(_("Failed to detach vf %s for attachmentid %s"), bdfstr, attach_uuid);
         ret = -1;
     }
-    virSnicBF2DeallocDiskVF(def, disk);
+    virSnicBF2DeallocDiskVF(def, disk, status);
     virDomainDiskSetSnicVFState(disk, VIR_SNIC_VF_STATE_NONE);
     return ret;
 }
