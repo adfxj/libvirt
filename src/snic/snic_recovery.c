@@ -187,8 +187,7 @@ static int SnicRecCleanAgentState(virSNICDevQueryListPtr queryList, SnicRecSyncF
                                   item->uuid, vf_str);
                     }
                 } else {
-                    devObj->status &= VIR_SNIC_DEV_STATUS_DANGLING_MASK;
-                    devObj->status |= VIR_SNIC_DEV_STATUS_AGENT_DANGLING;
+                    virSnicDevSetDanglingStatus(devObj, VIR_SNIC_DEV_STATUS_AGENT_DANGLING);
                     virSnicDevObjEndAPI(&devObj);
                 }
             } else if (devObj) {

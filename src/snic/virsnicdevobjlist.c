@@ -86,6 +86,16 @@ virSnicDetObjNew(void)
     return obj;
 }
 
+
+virSNICDevStatus
+virSnicDevSetDanglingStatus(virSnicDevObjPtr obj, virSNICDevStatus status)
+{
+    obj->status &= VIR_SNIC_DEV_STATUS_DANGLING_MASK;
+    obj->status |= status;
+    return obj->status;
+}
+
+
 void
 virSnicDevObjEndAPI(virSnicDevObjPtr *obj)
 {

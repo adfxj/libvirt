@@ -60,6 +60,9 @@ struct _virSnicDevObj {
 typedef struct _virSnicDevObjList virSnicDevObjList;
 typedef virSnicDevObjList *virSnicDevObjListPtr;
 
+virSNICDevStatus
+virSnicDevSetDanglingStatus(virSnicDevObjPtr obj, virSNICDevStatus status);
+
 void
 virSnicDevObjEndAPI(virSnicDevObjPtr *obj);
 
