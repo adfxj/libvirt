@@ -252,6 +252,7 @@
   <flag name='cpr-fork'/>
   <flag name='chardev.qemu-vdagent'/>
   <flag name='vhost-user-blk'/>
+  <flag name='accel'/>
   <version>5001050</version>
   <kvmVersion>0</kvmVersion>
   <microcodeVersion>43100243</microcodeVersion>

@@ -249,6 +249,7 @@
   <flag name='dirtyrate-param.mode'/>
   <flag name='cpr-fork'/>
   <flag name='vhost-user-blk'/>
+  <flag name='accel'/>
   <version>5000000</version>
   <kvmVersion>0</kvmVersion>
   <microcodeVersion>43100241</microcodeVersion>
