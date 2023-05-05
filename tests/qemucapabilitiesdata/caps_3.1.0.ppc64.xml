@@ -173,6 +173,7 @@
   <flag name='migration-param.xbzrle-cache-size'/>
   <flag name='blockdev-mirror'/>
   <flag name='vhost-user-blk'/>
+  <flag name='accel'/>
   <version>3000091</version>
   <kvmVersion>0</kvmVersion>
   <microcodeVersion>42900240</microcodeVersion>

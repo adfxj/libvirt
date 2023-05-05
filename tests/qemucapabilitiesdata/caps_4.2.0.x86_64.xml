@@ -239,6 +239,7 @@
   <flag name='blockdev-hostdev-scsi'/>
   <flag name='blockdev-mirror'/>
   <flag name='vhost-user-blk'/>
+  <flag name='accel'/>
   <version>4002000</version>
   <kvmVersion>0</kvmVersion>
   <microcodeVersion>43100242</microcodeVersion>
