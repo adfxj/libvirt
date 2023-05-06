@@ -10,8 +10,7 @@ QEMU_AUDIO_DRV=none \
 /usr/bin/qemu-system-arm \
 -name armtest \
 -S \
--machine virt,usb=off,dump-guest-core=off \
--accel kvm \
+-machine virt,accel=kvm,usb=off,dump-guest-core=off \
 -cpu host,aarch64=off \
 -m 1024 \
 -realtime mlock=off \

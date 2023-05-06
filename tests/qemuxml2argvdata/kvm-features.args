@@ -10,8 +10,7 @@ QEMU_AUDIO_DRV=none \
 /usr/bin/qemu-system-i386 \
 -name QEMUGuest1 \
 -S \
--machine pc,usb=off,dump-guest-core=off \
--accel kvm,dirty-ring-size=4096 \
+-machine pc,accel=kvm,usb=off,dump-guest-core=off \
 -cpu host,kvm=off,kvm-hint-dedicated=on \
 -m 214 \
 -realtime mlock=off \

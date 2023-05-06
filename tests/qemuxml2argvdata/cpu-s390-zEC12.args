@@ -10,8 +10,7 @@ QEMU_AUDIO_DRV=none \
 /usr/bin/qemu-system-s390x \
 -name guest1 \
 -S \
--machine s390-ccw-virtio,usb=off,dump-guest-core=off \
--accel kvm \
+-machine s390-ccw-virtio,accel=kvm,usb=off,dump-guest-core=off \
 -cpu zEC12 \
 -m 214 \
 -realtime mlock=off \

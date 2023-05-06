@@ -12,8 +12,7 @@ QEMU_AUDIO_DRV=none \
 -S \
 -object secret,id=masterKey0,format=raw,\
 file=/tmp/lib/domain--1-guest/master-key.aes \
--machine pseries-2.7,usb=off,dump-guest-core=off \
--accel tcg \
+-machine pseries-2.7,usb=off,dump-guest-core=off -accel tcg \
 -cpu POWER7 \
 -m 4096 \
 -overcommit mem-lock=off \

@@ -12,8 +12,7 @@ QEMU_AUDIO_DRV=none \
 -S \
 -object secret,id=masterKey0,format=raw,\
 file=/tmp/lib/domain--1-QEMUGuest/master-key.aes \
--machine pc,usb=off,dump-guest-core=off,hmat=on \
--accel tcg \
+-machine pc,usb=off,dump-guest-core=off,hmat=on -accel tcg \
 -cpu qemu64 \
 -m 12288 \
 -overcommit mem-lock=off \
