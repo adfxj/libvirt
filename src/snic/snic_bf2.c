@@ -26,6 +26,7 @@
 #include "snic_bf2.h"
 #include "snic_conf.h"
 #include "snic_event.h"
+#include "snic_agent.h"
 #include "snic_recovery.h"
 #include "virsnicdevobjlist.h"
 #include "virstring.h"
@@ -419,32 +420,28 @@ static int virSnicBF2GetPFDevicesInfoByType(virConnectPtr nodeconn,
 }
 
 
-static int virSnicBF2GetPFDevicesInfo(virSnicDataPtr snicData)
+virSnicDataPtr virSnicBF2GetPFDevicesInfo(void)
 {
-    size_t total_pfs;
-    virConnectPtr nodeconn = NULL;
+    virSnicDataPtr snicData;
+    virConnectPtr nodeconn;
     virSnicDeviceTypePtr netconf;
     virSnicDeviceTypePtr blkconf;
 
+    if (!(nodeconn = virGetConnectNodeDev())) {
+        return NULL;
+    }
+
+    snicData = g_new0(virSnicData, 1);
     netconf = virSnicGetDeviceType(SNIC_DEVICE_TYPE_NET);
     blkconf = virSnicGetDeviceType(SNIC_DEVICE_TYPE_BLK);
-
-    total_pfs = netconf->pf_num + blkconf->pf_num;
-    if (total_pfs) {
-        snicData->pfs = g_new0(virSnicPFDataPtr, total_pfs);
-    }
-
-    if (!(nodeconn = virGetConnectNodeDev())) {
-        return -1;
-    }
-
+    snicData->pfs = g_new0(virSnicPFDataPtr, netconf->pf_num + blkconf->pf_num);
     snicData->num_pfs = 0;
     virSnicBF2GetPFDevicesInfoByType(nodeconn, snicData,
                                      netconf, SNIC_DEVICE_TYPE_NET);
     virSnicBF2GetPFDevicesInfoByType(nodeconn, snicData,
                                      blkconf, SNIC_DEVICE_TYPE_BLK);
     virObjectUnref(nodeconn);
-    return 0;
+    return snicData;
 }
 
 
@@ -481,18 +478,14 @@ virSnicBF2GetStats(void)
 {
     virSnicDataPtr snicData = NULL;
     g_autoptr(virSNICDevStatsList) statslist = NULL;
-    int ret;
     size_t i;
     size_t total_used_queues = 0;
     size_t num_queues;
 
-    snicData = g_new0(virSnicData, 1);
-
-    ret = virSnicBF2GetPFDevicesInfo(snicData);
-    if (ret) {
+    snicData = virSnicBF2GetPFDevicesInfo();
+    if (!snicData) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        _("Failed to get snic pf device info"));
-        virSnicDataFree(snicData);
         return NULL;
     }
 
@@ -536,11 +529,9 @@ static bool virSnicBF2SnicVFExist(virPCIDeviceAddressPtr addr,
     g_autoptr(virSnicData) snicData = NULL;
     virSnicPFDataPtr pfData = NULL;
     size_t i, j;
-    int ret;
 
-    snicData = g_new0(virSnicData, 1);
-    ret = virSnicBF2GetPFDevicesInfo(snicData);
-    if (ret) {
+    snicData = virSnicBF2GetPFDevicesInfo();
+    if (!snicData) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        _("Failed to get snic pf device info"));
         return false;

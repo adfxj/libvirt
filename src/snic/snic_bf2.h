@@ -25,3 +25,4 @@ extern struct snicDriver snicDriverBF2;
 
 int virSnicBF2RegisterDriver(void);
 virSnicDevObjListPtr virSnicBF2GetSnicDevObjList(void);
+virSnicDataPtr virSnicBF2GetPFDevicesInfo(void);
