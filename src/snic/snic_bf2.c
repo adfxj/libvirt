@@ -373,17 +373,12 @@ virSnicBF2GetPFDeviceInfo(virConnectPtr nodeconn,
     pfdata->bus = pciDev->bus;
     pfdata->slot = pciDev->slot;
     pfdata->function = pciDev->function;
-    /*
-     * FIXME: Set type by checking the product id
-     */
-    pfdata->type = 0;
-
     pfdata->num_virtual_functions = pciDev->num_virtual_functions;
     pfdata->virtual_functions = g_new0(virPCIDeviceAddressPtr,
                                        pfdata->num_virtual_functions);
     pfdata->virtual_functions_used = g_new0(bool, pfdata->num_virtual_functions);
     for (i = 0; i < pfdata->num_virtual_functions; i++) {
-	pfdata->virtual_functions[i] = g_new0(virPCIDeviceAddress, 1);
+        pfdata->virtual_functions[i] = g_new0(virPCIDeviceAddress, 1);
         virPCIDeviceAddressCopy(pfdata->virtual_functions[i],
                                 pciDev->virtual_functions[i]);
     }
