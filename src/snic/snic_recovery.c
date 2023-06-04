@@ -454,7 +454,10 @@ SnicRecCleanDanglingDevs(virSNICDevQueryListPtr agentList,
 
 static SnicRecSyncStats *SnicRecGetUpdatedAgentStats(void)
 {
-    if (SnicAgentSyncState2() < 0) {
+    g_autoptr(virSnicData) snicData = NULL;
+
+    snicData = virSnicBF2GetPFDevicesInfo();
+    if (!snicData || SnicAgentSyncState2(snicData) < 0) {
         VIR_ERROR("Failed to handle state syncing event by snic-agent");
         return NULL;
     }

@@ -265,20 +265,49 @@ fail:
 
 
 int
-SnicAgentSyncState2(void)
+SnicAgentSyncState2(virSnicDataPtr snicData)
 {
     const char *method = "SyncSmartNICStateVirt";
     virJSONValuePtr params = NULL;
+    g_autoptr(virJSONValue) pfConfig = NULL;
     g_autoptr(virJSONRPCResponse) resp = NULL;
+    int totalBlkVfs = 0;
+    int totalNetVfs = 0;
+    int i;
+
+    for (i = 0; i < snicData->num_pfs; i++) {
+        if (snicData->pfs[i]->type == SNIC_DEVICE_TYPE_NET) {
+            totalNetVfs += snicData->pfs[i]->num_virtual_functions;
+        } else {
+            totalBlkVfs += snicData->pfs[i]->num_virtual_functions;
+        }
+    }
+    if (totalNetVfs == 0 || totalBlkVfs == 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                      "Failed to sync with snic-agent: snic device is not configured correctly");
+        return -1;
+    }
+
+    if (virJSONValueObjectCreate(&pfConfig,
+                                "p:total_net_num_vf", totalNetVfs,
+                                "p:total_blk_num_vf", totalBlkVfs,
+                                 NULL) < 0) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       "Failed to create pf config for json-rpc method '%s'",
+                       method);
+        return -1;
+    }
 
     if (virJSONValueObjectCreate(&params,
                                  "s:action", method,
+                                 "a:pf_config", &pfConfig,
                                  NULL) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        "Failed to create parameters for json-rpc method '%s'",
                        method);
         return -1;
     }
+    pfConfig = NULL;
 
     if (SnicAgentRequest(method, params, &resp) < 0) {
         return -1;

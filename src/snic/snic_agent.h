@@ -22,6 +22,7 @@
 #pragma once
 
 #include "snic_common.h"
+#include "snic.h"
 #include "object_event.h"
 #include "object_event_private.h"
 #include "virsnicdevobjlist.h"
@@ -53,7 +54,7 @@ int
 SnicAgentSyncState(void *apaque);
 
 int
-SnicAgentSyncState2(void);
+SnicAgentSyncState2(virSnicDataPtr snicData);
 
 int
 SnicAgentAttachUserNetwork(virSNICNetDefPtr config);
