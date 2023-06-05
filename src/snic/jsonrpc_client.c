@@ -146,6 +146,18 @@ virJSONRPCClientState virJSONRPCClientGetState(virJSONRPCClientPtr client)
     return client->state;
 }
 
+static void virJSONRPCClientUpdateState(virJSONRPCClientPtr client,
+                                        virJSONRPCClientState newState)
+{
+    VIR_DEBUG(_("rpcclient %s state transition: %d -> %d"),
+                client->name, client->state, newState);
+    client->state = newState;
+    if (client->state == VIR_JSONRPC_CLIENT_STATE_OK) {
+        client->stateChanged(client->heartbeatOpaque, false);
+    } else if (client->state == VIR_JSONRPC_CLIENT_STATE_HEARTBEAT_DEAD) {
+        client->stateChanged(client->heartbeatOpaque, true);
+    }
+}
 
 static void
 virJSONRPCClientSyncStateInternal(void *opaque)
@@ -154,9 +166,9 @@ virJSONRPCClientSyncStateInternal(void *opaque)
 
     if (client->syncState && client->syncState(client->syncStateOpaque) < 0) {
         VIR_ERROR(_("Failed to sync snic state for %s"), client->name);
-        client->state = VIR_JSONRPC_CLIENT_STATE_HEARTBEAT_ALIVE;
+        virJSONRPCClientUpdateState(client, VIR_JSONRPC_CLIENT_STATE_HEARTBEAT_ALIVE);
     } else {
-        client->state = VIR_JSONRPC_CLIENT_STATE_OK;
+        virJSONRPCClientUpdateState(client, VIR_JSONRPC_CLIENT_STATE_OK);
     }
 }
 
@@ -172,7 +184,7 @@ virJSONRPCClientSyncStateAsync(virJSONRPCClientPtr client)
         virObjectUnlock(client);
         return 0;
     }
-    client->state = VIR_JSONRPC_CLIENT_STATE_SYNCING;
+    virJSONRPCClientUpdateState(client, VIR_JSONRPC_CLIENT_STATE_SYNCING);
     virObjectUnlock(client);
     if (virThreadCreateFull(&syncThread,
                             false,
@@ -219,16 +231,15 @@ virJSONRPCClientStateChangedCallback(void *opaque,
         return;
     }
 
-    client->stateChanged(client->heartbeatOpaque, isDead);
     if (isDead) {
-        client->state = VIR_JSONRPC_CLIENT_STATE_HEARTBEAT_DEAD;
+        virJSONRPCClientUpdateState(client, VIR_JSONRPC_CLIENT_STATE_HEARTBEAT_DEAD);
     } else {
         client->hasChangedAlive = true;
-        client->state = VIR_JSONRPC_CLIENT_STATE_HEARTBEAT_ALIVE;
+        virJSONRPCClientUpdateState(client, VIR_JSONRPC_CLIENT_STATE_HEARTBEAT_ALIVE);
         if (client->syncState) {
             virJSONRPCClientSyncStateAsync(client);
         } else {
-            client->state = VIR_JSONRPC_CLIENT_STATE_OK;
+            virJSONRPCClientUpdateState(client, VIR_JSONRPC_CLIENT_STATE_OK);
         }
     }
 }
