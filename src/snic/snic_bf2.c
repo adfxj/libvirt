@@ -74,6 +74,23 @@ virSnicBF2Probe(struct snicDriver *drv)
 }
 
 
+static bool virSnicBF2IsStatusOK(void)
+{
+    return SnicAgentIsStateOK() && SnicVdpaIsStateOK();
+}
+
+
+static bool virSnicBF2CheckStatus(void)
+{
+    if (!virSnicBF2IsStatusOK()) {
+        virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
+                       _("Can't perform action on snic-agent or vdpa that is in abnormal state"));
+        return false;
+    }
+    return true;
+}
+
+
 static int
 virSnicBF2AssignNetDef(virDomainDefPtr def,
                        virDomainNetDefPtr net,
@@ -843,6 +860,10 @@ virSnicBF2InterfaceAttach(virDomainDefPtr def, virDomainNetDefPtr net)
     char port_uuid[VIR_UUID_STRING_BUFLEN];
     virSNICDevStatus status = 0;
 
+    if (!virSnicBF2CheckStatus()) {
+        return -1;
+    }
+
     virUUIDFormat(net->data.snic.uuid, port_uuid);
     if (virDomainNetGetSnicVFState(net)) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
@@ -899,6 +920,14 @@ virSnicBF2InterfaceDetach(virDomainDefPtr def,
         return ret;
     }
 
+    if (!virSnicBF2CheckStatus()) {
+        /* Don't detach from vdpa and snic-agent*/
+        virSnicBF2DeallocNetworkVF(def, net,
+                                   VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL |
+                                   VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL);
+        return -1;
+    }
+
     virUUIDFormat(net->data.snic.uuid, port_uuid);
     bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
     if (virSnicBF2DelVdpaVf(NULL, net->data.snic.vhu->data.nix.path, bdfstr) < 0) {
@@ -930,6 +959,10 @@ virSnicBF2StorageAttach(const virDomainDefPtr def, virDomainDiskDefPtr disk)
    virSNICDevStatus status = 0;
 
    if (!disk->src) {
+       return -1;
+   }
+
+   if (!virSnicBF2CheckStatus()) {
        return -1;
    }
 
@@ -993,6 +1026,14 @@ virSnicBF2StorageDetach(virDomainDefPtr def, virDomainDiskDefPtr disk)
         return ret;
     }
 
+    if (!virSnicBF2CheckStatus()) {
+        /* Don't detach from vdpa and snic-agent*/
+        virSnicBF2DeallocDiskVF(def, disk,
+                                VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL |
+                                VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL);
+        return -1;
+    }
+
     bdfstr = virPCIDeviceAddressAsString(snic->vf_addr);
     if (virSnicBF2DelVdpaVf(NULL, disk->src->vhostuser->data.nix.path, bdfstr) < 0) {
         status |= VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL;
@@ -1023,6 +1064,10 @@ virSnicBF2StorageResize(const virDomainDefPtr def G_GNUC_UNUSED,
     unsigned long long new_size_g = new_size >> 30;
     char uuid[VIR_UUID_STRING_BUFLEN];
     int ret;
+
+    if (!virSnicBF2CheckStatus()) {
+        return -1;
+    }
 
     virUUIDFormat(snic->attachmentid, uuid);
     sdevObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, uuid);

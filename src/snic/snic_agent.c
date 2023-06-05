@@ -354,6 +354,12 @@ SnicAgentDeinit(void)
 }
 
 
+bool SnicAgentIsStateOK(void)
+{
+    return virJSONRPCClientGetState(rpcClient) == VIR_JSONRPC_CLIENT_STATE_OK;
+}
+
+
 virJSONRPCClientPtr
 SnicAgentGetRpcClient(void)
 {

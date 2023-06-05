@@ -43,6 +43,7 @@ SnicAgentInit(const char *ip,
 void
 SnicAgentDeinit(void);
 
+bool SnicAgentIsStateOK(void);
 
 virJSONRPCClientPtr
 SnicAgentGetRpcClient(void);

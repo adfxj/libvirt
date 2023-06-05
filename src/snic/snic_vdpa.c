@@ -316,6 +316,12 @@ SnicVdpaDeinit(void)
 }
 
 
+bool SnicVdpaIsStateOK(void)
+{
+    return virJSONRPCClientGetState(rpcClient) == VIR_JSONRPC_CLIENT_STATE_OK;
+}
+
+
 virJSONRPCClientPtr
 SnicVdpaGetRpcClient(void)
 {

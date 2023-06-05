@@ -39,6 +39,8 @@ SnicVdpaInit(const char *ip,
 void
 SnicVdpaDeinit(void);
 
+bool SnicVdpaIsStateOK(void);
+
 virJSONRPCClientPtr
 SnicVdpaGetRpcClient(void);
 
