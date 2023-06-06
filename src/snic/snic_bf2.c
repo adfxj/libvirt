@@ -247,8 +247,8 @@ SnicBF2GetDescXMLIterater(virSnicDevObjPtr snicdev,
         virBufferAsprintf(buf, "<portid>%s</portid>\n", netdef->port_uuid);
         virBufferAsprintf(buf, "<portname>%s</portname>\n", netdef->port_name);
         virBufferAsprintf(buf, "<mac>%s</mac>\n", netdef->macaddr);
-        virBufferAsprintf(buf, "<queue>%d</queue>\n", netdef->queue_num);
-        virBufferAsprintf(buf, "<queuesz>%d</queuesz>\n", netdef->queue_size);
+        virBufferAsprintf(buf, "<queue>%u</queue>\n", 2 * netdef->queue_num + 2);
+        virBufferAsprintf(buf, "<queuesz>%u</queuesz>\n", netdef->queue_size);
         virBufferAsprintf(buf, "<socket>%s</socket>\n", netdef->unix_path);
         virBufferAdjustIndent(buf, -2);
         param->ndevs++;
@@ -261,8 +261,8 @@ SnicBF2GetDescXMLIterater(virSnicDevObjPtr snicdev,
         virBufferAsprintf(buf, "<pool>%s</pool>\n", diskdef->pool_name);
         virBufferAsprintf(buf, "<volume>%s</volume>\n", diskdef->rbd_name);
         virBufferAsprintf(buf, "<cluster>%s</cluster>\n", diskdef->cluster_uuid);
-        virBufferAsprintf(buf, "<queue>%d</queue>\n", diskdef->queue_num);
-        virBufferAsprintf(buf, "<queuesz>%d</queuesz>\n", diskdef->queue_size);
+        virBufferAsprintf(buf, "<queue>%u</queue>\n", diskdef->queue_num);
+        virBufferAsprintf(buf, "<queuesz>%u</queuesz>\n", diskdef->queue_size);
         virBufferAsprintf(buf, "<socket>%s</socket>\n", diskdef->unix_path);
         virBufferAdjustIndent(buf, -2);
         param->ndevs++;
@@ -470,7 +470,7 @@ virSnicBF2UpdatePFStats(virSnicPFDataPtr pfdata,
             if (virPCIDeviceAddressEqual(pfdata->virtual_functions[j],
                                          &statslist->devs[i]->vf_addr)) {
                 pfdata->virtual_functions_used[j] = true;
-                (*num_queues)++;
+                (*num_queues) += statslist->devs[i]->queue_num;
             }
         }
     }

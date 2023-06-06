@@ -245,16 +245,16 @@ static virSnicDevObjPtr
 virSnicDevObjListLookupByUUIDLocked(virSnicDevObjListPtr list,
                                     const char *uuid)
 {
-    virSnicDevObjPtr net = NULL;
+    virSnicDevObjPtr obj = NULL;
 
-    net = virHashLookup(list->objs, uuid);
-    if (!net) {
+    obj = virHashLookup(list->objs, uuid);
+    if (!obj) {
         return NULL;
     }
 
-    virObjectRef(net);
-    virObjectLock(net);
-    return net;
+    virObjectRef(obj);
+    virObjectLock(obj);
+    return obj;
 }
 
 
@@ -346,7 +346,7 @@ virSnicDevObjListGetStatCallback(void *payload,
     if (obj->dev_type == SNIC_DEVICE_TYPE_NET) {
         virPCIDeviceAddressCopy(&stats->vf_addr,
                                 &(obj->u.def->vf_addr));
-        stats->queue_num = obj->u.def->queue_num;
+        stats->queue_num = 2 * obj->u.def->queue_num + 2;
     } else if (obj->dev_type == SNIC_DEVICE_TYPE_BLK) {
         virPCIDeviceAddressCopy(&stats->vf_addr,
                                 &(obj->u.diskdef->vf_addr));
