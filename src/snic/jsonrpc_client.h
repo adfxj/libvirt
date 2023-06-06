@@ -43,6 +43,7 @@ typedef enum {
     VIR_JSONRPC_CLIENT_STATE_HEARTBEAT_DEAD,
     VIR_JSONRPC_CLIENT_STATE_HEARTBEAT_ALIVE,
     VIR_JSONRPC_CLIENT_STATE_SYNCING,
+    VIR_JSONRPC_CLIENT_STATE_SYNC_FAILED,
     VIR_JSONRPC_CLIENT_STATE_OK,
 } virJSONRPCClientState;
 
@@ -66,7 +67,7 @@ struct _virJSONRPCClient{
     virJSONRPCClientSyncStateCB syncState;
     void *syncStateOpaque;
     bool autoSync;
-
+    int syncRetryWaitCount;
     bool hasChangedAlive;
 };
 

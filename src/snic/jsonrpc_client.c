@@ -29,6 +29,7 @@
 #define VIR_FROM_THIS VIR_FROM_JSONRPC
 VIR_LOG_INIT("snic.jsonrpc");
 
+#define SYNC_RETRY_MAX_WAIT_COUNT   6
 
 static virJSONRPCResponsePtr
 virJSONRPCResponseNewError(int code,
@@ -166,7 +167,7 @@ virJSONRPCClientSyncStateInternal(void *opaque)
 
     if (client->syncState && client->syncState(client->syncStateOpaque) < 0) {
         VIR_ERROR(_("Failed to sync snic state for %s"), client->name);
-        virJSONRPCClientUpdateState(client, VIR_JSONRPC_CLIENT_STATE_HEARTBEAT_ALIVE);
+        virJSONRPCClientUpdateState(client, VIR_JSONRPC_CLIENT_STATE_SYNC_FAILED);
     } else {
         virJSONRPCClientUpdateState(client, VIR_JSONRPC_CLIENT_STATE_OK);
     }
@@ -214,8 +215,22 @@ static int
 virJSONRPCClientHanldeHeartbeat(void *opaque,
                                 virJSONValuePtr params G_GNUC_UNUSED)
 {
+    int ret;
     virJSONRPCClientPtr client = opaque;
-    return client->handleHeartbeat(client->heartbeatOpaque);
+
+    ret = client->handleHeartbeat(client->heartbeatOpaque);
+    if (ret == 0 && client->state == VIR_JSONRPC_CLIENT_STATE_SYNC_FAILED) {
+        if (!client->syncRetryWaitCount) {
+            client->syncRetryWaitCount = SYNC_RETRY_MAX_WAIT_COUNT;
+        }
+
+        if (!(--client->syncRetryWaitCount) && client->syncState) {
+            /* in the case that we detect the rpc client is OK, but failded to
+             * synchronize with each other, we should also try to sync at intervals */
+            virJSONRPCClientSyncStateAsync(client);
+        }
+    }
+    return ret;
 }
 
 
