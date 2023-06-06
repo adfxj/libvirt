@@ -354,6 +354,7 @@ static SnicRecSyncStats *SnicRecRefreshStats(bool isVdpa)
         syncStats->queryList = SnicAgentQuery();
     }
     if (!syncStats->queryList) {
+        SnicDevsSyncStatsFree(syncStats);
         VIR_ERROR("Can't query snic devs from %s", isVdpa ? "vdpa" : "snic-agent");
         return NULL;
     }
