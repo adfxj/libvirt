@@ -457,8 +457,12 @@ static SnicRecSyncStats *SnicRecGetUpdatedAgentStats(void)
     g_autoptr(virSnicData) snicData = NULL;
 
     snicData = virSnicBF2GetPFDevicesInfo();
-    if (!snicData || SnicAgentSyncState2(snicData) < 0) {
-        VIR_ERROR("Failed to handle state syncing event by snic-agent");
+    if (!snicData) {
+        VIR_ERROR("No SNIC devices found");
+        return NULL;
+    }
+    if (SnicAgentSyncState2(snicData) < 0) {
+        VIR_ERROR("Failed to sync state with snic-agent");
         return NULL;
     }
     return SnicRecRefreshStats(false);
@@ -509,19 +513,21 @@ int SnicRecSyncState(void *opaque)
         }
     } else {
         snicStats = SnicRecGetUpdatedAgentStats();
-        if (snicStats) {
-            SnicRecSyncAgentState(snicStats->abnormalList, SNIC_REC_SYNC_FLAG_ALL);
-            if (virJSONRPCClientGetState(vdpaClient) == VIR_JSONRPC_CLIENT_STATE_OK) {
-                vdpaStats = SnicRecRefreshStats(true);
-                if (vdpaStats && (vdpaSyncFlag & SNIC_REC_SYNC_FLAG_ALL)) {
-                    VIR_WARN("vdpa is active, and try to sync with vdpa");
-                    SnicRecSyncVdpaState(vdpaStats->abnormalList, vdpaSyncFlag);
-                    SnicRecCleanVdpaState(vdpaStats->queryList, vdpaSyncFlag);
-                    vdpaSyncFlag &= ~SNIC_REC_SYNC_FLAG_ALL;
-                }
-            }
-            SnicRecCleanAgentState(snicStats->queryList, SNIC_REC_SYNC_FLAG_ALL);
+        if (!snicStats) {
+            goto cleanup;
         }
+
+        SnicRecSyncAgentState(snicStats->abnormalList, SNIC_REC_SYNC_FLAG_ALL);
+        if (virJSONRPCClientGetState(vdpaClient) == VIR_JSONRPC_CLIENT_STATE_OK) {
+            vdpaStats = SnicRecRefreshStats(true);
+            if (vdpaStats && (vdpaSyncFlag & SNIC_REC_SYNC_FLAG_ALL)) {
+                VIR_WARN("vdpa is active, and try to sync with vdpa");
+                SnicRecSyncVdpaState(vdpaStats->abnormalList, vdpaSyncFlag);
+                SnicRecCleanVdpaState(vdpaStats->queryList, vdpaSyncFlag);
+                vdpaSyncFlag &= ~SNIC_REC_SYNC_FLAG_ALL;
+            }
+        }
+        SnicRecCleanAgentState(snicStats->queryList, SNIC_REC_SYNC_FLAG_ALL);
     }
 
     if (snicStats && vdpaStats) {
