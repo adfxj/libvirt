@@ -94,6 +94,10 @@ virSnicDevObjPtr
 virSnicDevObjListUpdateDiskDef(virSnicDevObjListPtr list,
                                const char *uuid,
                                virSNICDiskDefPtr def);
+int
+virSnicDevObjListAdd(virSnicDevObjListPtr list,
+                        const char *uuid,
+                        virSnicDevObjPtr obj);
 void
 virSnicDevObjListRemove(virSnicDevObjListPtr nets,
                         virSnicDevObjPtr obj);

@@ -321,6 +321,32 @@ cleanup:
 }
 
 
+
+int
+virSnicDevObjListAdd(virSnicDevObjListPtr list,
+                        const char *uuid,
+                        virSnicDevObjPtr obj)
+{
+    int ret = -1;
+
+    virObjectRWLockWrite(list);
+    if (virHashLookup(list->objs, uuid) != NULL) {
+        virReportError(VIR_ERR_OPERATION_FAILED,
+                       _("snic dev object %s already exists"),
+                       uuid);
+        goto cleanup;
+    }
+
+    if (virSnicDevObjListAddLocked(list, uuid, obj) < 0) {
+        goto cleanup;
+    }
+    ret = 0;
+cleanup:
+    virObjectRWUnlock(list);
+    return ret;
+}
+
+
 void
 virSnicDevObjListRemove(virSnicDevObjListPtr list,
                         virSnicDevObjPtr obj)
