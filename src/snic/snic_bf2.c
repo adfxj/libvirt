@@ -100,7 +100,7 @@ virSnicBF2AssignNetDef(virDomainDefPtr def,
     virSnicDevObjPtr sdevObj = NULL;
 
     snetDef = virSNICCreateSNICNetDef(net);
-    sdevObj = virSnicDevObjListAssignNetDef(list, snetDef);
+    sdevObj = virSnicDevObjListAssignNetDef(list, snetDef->port_uuid, snetDef);
     if (!sdevObj) {
         virSNICNetDefFree(snetDef);
         return -1;
@@ -120,7 +120,7 @@ virSnicBF2AssignDiskDef(const virDomainDef *def,
     virSnicDevObjPtr sdevObj = NULL;
 
     sblkDef = virSNICCreateSNICDiskDef(disk);
-    sdevObj = virSnicDevObjListAssignDiskDef(list, sblkDef);
+    sdevObj = virSnicDevObjListAssignDiskDef(list, sblkDef->attachmentid, sblkDef);
     if (!sdevObj) {
         virSNICDiskDefFree(sblkDef);
         return -1;
@@ -782,7 +782,7 @@ virSnicBF2AttachUserNetwork(virDomainDefPtr def,
     virSnicDevObjPtr sdevObj = NULL;
 
     snetDef = virSNICCreateSNICNetDef(net);
-    sdevObj = virSnicDevObjListUpdateNetDef(bf2State.snic_devs, snetDef);
+    sdevObj = virSnicDevObjListUpdateNetDef(bf2State.snic_devs, snetDef->port_uuid, snetDef);
     if (!sdevObj) {
         virSNICNetDefFree(snetDef);
         return -1;
@@ -826,7 +826,7 @@ virSnicBF2AttachVolume(const virDomainDefPtr def,
     virSnicDevObjPtr sdevObj = NULL;
 
     sdiskDef = virSNICCreateSNICDiskDef(disk);
-    sdevObj = virSnicDevObjListUpdateDiskDef(bf2State.snic_devs, sdiskDef);
+    sdevObj = virSnicDevObjListUpdateDiskDef(bf2State.snic_devs, sdiskDef->attachmentid, sdiskDef);
     if (!sdevObj) {
         virSNICDiskDefFree(sdiskDef);
         return -1;

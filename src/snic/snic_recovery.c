@@ -128,7 +128,7 @@ SnicRecAddDummySnicDevObj(virPCIDeviceAddressPtr vf_addr,
         snprintf(snicnet->port_uuid, sizeof(snicnet->port_uuid), "%s", uuid);
         virPCIDeviceAddressCopy(&(snicnet->vf_addr), vf_addr);
 
-        sdevObj = virSnicDevObjListAssignNetDef(devList, snicnet);
+        sdevObj = virSnicDevObjListAssignNetDef(devList, snicnet->port_uuid, snicnet);
         if (!sdevObj) {
             virSNICNetDefFree(snicnet);
             return -1;
@@ -139,7 +139,7 @@ SnicRecAddDummySnicDevObj(virPCIDeviceAddressPtr vf_addr,
         snprintf(snicblk->attachmentid, sizeof(snicblk->attachmentid), "%s", uuid);
         virPCIDeviceAddressCopy(&(snicblk->vf_addr), vf_addr);
 
-        sdevObj = virSnicDevObjListAssignDiskDef(devList, snicblk);
+        sdevObj = virSnicDevObjListAssignDiskDef(devList, snicblk->attachmentid, snicblk);
         if (!sdevObj) {
             virSNICDiskDefFree(snicblk);
             return -1;
@@ -397,6 +397,7 @@ SnicRecIterateDanglingSnicDevs(virSnicDevObjPtr snicdev,
 }
 
 
+/* Fix the dangling snicdev objects that doesn't exist in vdpa or snic-agent */
 static int
 SnicRecCleanDanglingDevs(virSNICDevQueryListPtr agentList,
                          virSNICDevQueryListPtr vdpaList)

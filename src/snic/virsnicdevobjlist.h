@@ -80,18 +80,19 @@ virSnicDevObjListLookupByUUID(virSnicDevObjListPtr nets,
                               const char *uuid);
 virSnicDevObjPtr
 virSnicDevObjListAssignNetDef(virSnicDevObjListPtr nets,
+                              const char *uuid,
                               virSNICNetDefPtr def);
 virSnicDevObjPtr
 virSnicDevObjListUpdateNetDef(virSnicDevObjListPtr nets,
+                              const char *uuid,
                               virSNICNetDefPtr def);
 virSnicDevObjPtr
 virSnicDevObjListAssignDiskDef(virSnicDevObjListPtr disks,
-                               virSNICDiskDefPtr def);
-virSnicDevObjPtr
-virSnicDevObjListUpdateDiskDef(virSnicDevObjListPtr disks,
+                               const char *uuid,
                                virSNICDiskDefPtr def);
 virSnicDevObjPtr
 virSnicDevObjListUpdateDiskDef(virSnicDevObjListPtr list,
+                               const char *uuid,
                                virSNICDiskDefPtr def);
 void
 virSnicDevObjListRemove(virSnicDevObjListPtr nets,
