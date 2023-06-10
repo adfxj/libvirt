@@ -70,6 +70,8 @@ typedef virSnicDevObjList *virSnicDevObjListPtr;
 virSNICDevStatus
 virSnicDevSetDanglingStatus(virSnicDevObjPtr obj, virSNICDevStatus status);
 
+bool virSnicDevObjIsDangling(virSnicDevObjPtr obj);
+
 void
 virSnicDevObjEndAPI(virSnicDevObjPtr *obj);
 

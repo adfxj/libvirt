@@ -74,7 +74,7 @@ SnicRecIterateSnicDevs(virSnicDevObjPtr snicdev,
     int i;
     virSNICDevStatus abnormalStatus = stats->isVdpaStats ?
                                         VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL :
-                                        VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL;;
+                                        VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL;
     /* if vf is in dangling status, we just leave the item in unused status
      * that's in the queryList, the vf will be deleted at soon */
     if (snicdev->status & VIR_SNIC_DEV_STATUS_DANGLING_MASK) {
@@ -92,11 +92,16 @@ SnicRecIterateSnicDevs(virSnicDevObjPtr snicdev,
     snicdev->status |= abnormalStatus;
     for(i = 0; i < queryList->nitems; i++) {
         if (virPCIDeviceAddressEqual(&queryList->items[i]->vf_addr, vf_addr) &&
-                ((!stats->isVdpaStats && !strcmp(queryList->items[i]->uuid, uuid)) ||
-                 (stats->isVdpaStats && !strcmp(queryList->items[i]->unix_path, unix_path)))) {
-            queryList->items[i]->inuse = true;
-            if (queryList->items[i]->status == VIR_SNIC_DEV_STATUS_NORMAL) {
-                snicdev->status &= ~abnormalStatus;
+            ((!stats->isVdpaStats && !strcmp(queryList->items[i]->uuid, uuid)) ||
+             (stats->isVdpaStats && !strcmp(queryList->items[i]->unix_path, unix_path)))) {
+            if (virSnicDevObjIsDangling(snicdev)) {
+                virSnicDevSetDanglingStatus(snicdev, stats->isVdpaStats ? VIR_SNIC_DEV_STATUS_VDPA_DANGLING :
+                                                                          VIR_SNIC_DEV_STATUS_AGENT_DANGLING);
+            } else {
+                queryList->items[i]->inuse = true;
+                if (queryList->items[i]->status == VIR_SNIC_DEV_STATUS_NORMAL) {
+                    snicdev->status &= ~abnormalStatus;
+                }
             }
             break;
         }

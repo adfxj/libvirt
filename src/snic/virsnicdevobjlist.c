@@ -96,6 +96,12 @@ virSnicDevSetDanglingStatus(virSnicDevObjPtr obj, virSNICDevStatus status)
 }
 
 
+bool virSnicDevObjIsDangling(virSnicDevObjPtr obj)
+{
+    return obj->status & VIR_SNIC_DEV_STATUS_DANGLING_MASK;
+}
+
+
 void
 virSnicDevObjEndAPI(virSnicDevObjPtr *obj)
 {
