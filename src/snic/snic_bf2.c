@@ -922,16 +922,16 @@ virSnicBF2InterfaceDetach(virDomainDefPtr def,
 
     if (!virSnicBF2CheckStatus()) {
         /* Don't detach from vdpa and snic-agent*/
-        virSnicBF2DeallocNetworkVF(def, net,
-                                   VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL |
-                                   VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL);
-        return -1;
+        status = VIR_SNIC_DEV_STATUS_VDPA_DANGLING |
+                 VIR_SNIC_DEV_STATUS_AGENT_DANGLING;
+        ret = -1;
+        goto bail_out;
     }
 
     virUUIDFormat(net->data.snic.uuid, port_uuid);
     bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
     if (virSnicBF2DelVdpaVf(NULL, net->data.snic.vhu->data.nix.path, bdfstr) < 0) {
-        status |= VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL;
+        status |= VIR_SNIC_DEV_STATUS_VDPA_DANGLING;
         VIR_ERROR(_("Failed to delete net vdpa vf %s for port_uuid %s"),
                     bdfstr, port_uuid);
         ret = -1;
@@ -939,10 +939,11 @@ virSnicBF2InterfaceDetach(virDomainDefPtr def,
     virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_PROVISIONED);
 
     if (virSnicBF2DetachUserNetwork(def, net) < 0) {
-        status |= VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL;
+        status |= VIR_SNIC_DEV_STATUS_AGENT_DANGLING;
         VIR_WARN(_("Failed to detach vf %s for port_uuid %s"), bdfstr, port_uuid);
         ret = -1;
     }
+bail_out:
     virSnicBF2DeallocNetworkVF(def, net, status);
     virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_NONE);
     return ret;
@@ -1028,15 +1029,15 @@ virSnicBF2StorageDetach(virDomainDefPtr def, virDomainDiskDefPtr disk)
 
     if (!virSnicBF2CheckStatus()) {
         /* Don't detach from vdpa and snic-agent*/
-        virSnicBF2DeallocDiskVF(def, disk,
-                                VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL |
-                                VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL);
-        return -1;
+        status = VIR_SNIC_DEV_STATUS_VDPA_DANGLING |
+                 VIR_SNIC_DEV_STATUS_AGENT_DANGLING;
+        ret = -1;
+        goto bail_out;
     }
 
     bdfstr = virPCIDeviceAddressAsString(snic->vf_addr);
     if (virSnicBF2DelVdpaVf(NULL, disk->src->vhostuser->data.nix.path, bdfstr) < 0) {
-        status |= VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL;
+        status |= VIR_SNIC_DEV_STATUS_VDPA_DANGLING;
         VIR_ERROR(_("Failed to delete disk vdpa vf %s"), bdfstr);
         ret = -1;
     }
@@ -1044,10 +1045,11 @@ virSnicBF2StorageDetach(virDomainDefPtr def, virDomainDiskDefPtr disk)
 
     if (virSnicBF2DetachVolume(def, disk) < 0) {
         virUUIDFormat(snic->attachmentid, attach_uuid);
-        status |= VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL;
+        status |= VIR_SNIC_DEV_STATUS_AGENT_DANGLING;
         VIR_WARN(_("Failed to detach vf %s for attachmentid %s"), bdfstr, attach_uuid);
         ret = -1;
     }
+bail_out:
     virSnicBF2DeallocDiskVF(def, disk, status);
     virDomainDiskSetSnicVFState(disk, VIR_SNIC_VF_STATE_NONE);
     return ret;
