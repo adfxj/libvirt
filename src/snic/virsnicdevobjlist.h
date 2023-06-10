@@ -30,10 +30,17 @@
 
 typedef enum {
     VIR_SNIC_DEV_STATUS_NORMAL = 0,
+
+    /* Abnormal state means that the VF is currently attached to vm,
+     * but the state in vdpa/snic-agent is abnormal, need to be recovered
+     * at the next synchronization phase */
     /* State abnormal in snic agent */
     VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL = 0x01,
     /* State abnormal in vdpa */
     VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL = 0x02,
+
+    /* Dangling states means that the vf is not used by any vm,
+     * but failed to removed from vdpa/snic-agent. */
     /* indicates that through the vf is not attached to any vm, we cannot delete it from snic-agent */
     VIR_SNIC_DEV_STATUS_AGENT_DANGLING = 0x04,
     /* indicates that through the vf is not attached to any vm, we cannot delete it from vdpa */
