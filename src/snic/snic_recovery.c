@@ -497,14 +497,14 @@ int SnicRecSyncState(void *opaque)
             (snicStats = SnicRecGetUpdatedAgentStats())) {
             VIR_WARN("snic-agent is active, try to sync with snic-agent at first");
             /* Sync blk with snic-agent at first if possible */
-
+            SnicRecSyncAgentState(snicStats->abnormalList, SNIC_REC_SYNC_FLAG_BLK);
             SnicRecSyncVdpaState(vdpaStats->abnormalList, SNIC_REC_SYNC_FLAG_ALL);
             /* Delete vf from vdpa before from snic-agent, otherwise vdpa get
              * stuck for a long time */
             SnicRecCleanVdpaState(vdpaStats->queryList, SNIC_REC_SYNC_FLAG_ALL);
 
             SnicRecCleanAgentState(snicStats->queryList, SNIC_REC_SYNC_FLAG_BLK);
-            vdpaSyncFlag &= ~SNIC_REC_SYNC_FLAG_BLK;
+            vdpaSyncFlag &= ~SNIC_REC_SYNC_FLAG_ALL;
         } else {
             /* If snic-agent is dead, we try to sync net with vdpa only*/
             VIR_WARN("snic-agent is dead, try to sync net vfs with vdpa");
