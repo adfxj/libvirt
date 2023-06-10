@@ -265,7 +265,7 @@ SnicBF2GetDescXMLIterater(virSnicDevObjPtr snicdev,
         virBufferAsprintf(buf, "<portid>%s</portid>\n", netdef->port_uuid);
         virBufferAsprintf(buf, "<portname>%s</portname>\n", netdef->port_name);
         virBufferAsprintf(buf, "<mac>%s</mac>\n", netdef->macaddr);
-        virBufferAsprintf(buf, "<queue>%u</queue>\n", 2 * netdef->queue_num + 2);
+        virBufferAsprintf(buf, "<queue>%u</queue>\n", 2 * (netdef->queue_num ?: 1) + 2);
         virBufferAsprintf(buf, "<queuesz>%u</queuesz>\n", netdef->queue_size);
         virBufferAsprintf(buf, "<socket>%s</socket>\n", netdef->unix_path);
         virBufferAdjustIndent(buf, -2);
@@ -279,7 +279,7 @@ SnicBF2GetDescXMLIterater(virSnicDevObjPtr snicdev,
         virBufferAsprintf(buf, "<pool>%s</pool>\n", diskdef->pool_name);
         virBufferAsprintf(buf, "<volume>%s</volume>\n", diskdef->rbd_name);
         virBufferAsprintf(buf, "<cluster>%s</cluster>\n", diskdef->cluster_uuid);
-        virBufferAsprintf(buf, "<queue>%u</queue>\n", diskdef->queue_num);
+        virBufferAsprintf(buf, "<queue>%u</queue>\n", diskdef->queue_num ?: 1);
         virBufferAsprintf(buf, "<queuesz>%u</queuesz>\n", diskdef->queue_size);
         virBufferAsprintf(buf, "<socket>%s</socket>\n", diskdef->unix_path);
         virBufferAdjustIndent(buf, -2);
@@ -289,12 +289,28 @@ SnicBF2GetDescXMLIterater(virSnicDevObjPtr snicdev,
     return 0;
 }
 
+static const char*
+virSnicBF2GetState(void)
+{
+    bool agent = SnicAgentIsStateOK();
+    bool vdpa = SnicVdpaIsStateOK();
+
+    if (agent && vdpa)
+        return "ready";
+    if (!agent && !vdpa)
+        return "syncing";
+    if (!agent)
+        return "asyncing";
+    return "vsyncing";
+}
+
 static int
 virSnicBF2FormatXML(virBufferPtr buf, virSnicDataPtr snic, unsigned int flags)
 {
     size_t i = 0;
     size_t j = 0;
     size_t count = 0;
+    size_t badcount;
     int vf = flags & VIR_NODE_GET_DPU_STATS_VF;
 
     if (!snic || !buf)
@@ -304,23 +320,29 @@ virSnicBF2FormatXML(virBufferPtr buf, virSnicDataPtr snic, unsigned int flags)
     virBufferAdjustIndent(buf, 2);
 
     virBufferAsprintf(buf, "<model>%s</model>\n", snicDriverBF2.name);
+    virBufferAsprintf(buf, "<state>%s</state>\n", virSnicBF2GetState());
     virBufferAsprintf(buf, "<numa>%u</numa>\n", snic->numa);
     virBufferAsprintf(buf, "<queue maxCount='%u' availCount='%u'/>\n",
                        snic->queue_max, snic->queue_avail);
     for (i = 0; snic->pfs && i < snic->num_pfs; i++) {
         virSnicPFDataPtr pfdata = (snic->pfs)[i];
+        badcount = 0;
         count = 0;
         for (j = 0; j < pfdata->num_virtual_functions; j++) {
-            if (!pfdata->virtual_functions_used[j]) {
+            if (pfdata->virtual_functions_status[j]) {
+                badcount++;
+            }
+            if (!pfdata->virtual_functions_used[j] &&
+                !pfdata->virtual_functions_status[j]) {
                 count++;
             }
         }
         virBufferAsprintf(buf, "<physical_function domain='0x%04x' "
                           "bus='0x%02x' slot='0x%02x' function='0x%d' "
-                          "type='%s' vfCount='%zu' vfAvail='%zu'%s>\n",
+                          "type='%s' vfCount='%zu' vfAvail='%zu' vfBad='%zu'%s>\n",
                            pfdata->domain, pfdata->bus, pfdata->slot, pfdata->function,
                            pfdata->type == SNIC_DEVICE_TYPE_NET ? "virt-net" : "virt-blk",
-                           pfdata->num_virtual_functions, count, vf ? "" : "/");
+                           pfdata->num_virtual_functions, count, badcount, vf ? "" : "/");
         if (!vf)
             continue;
         virBufferAdjustIndent(buf, 2);
@@ -328,12 +350,13 @@ virSnicBF2FormatXML(virBufferPtr buf, virSnicDataPtr snic, unsigned int flags)
             SnicBF2GetDescXMLParams param = {0};
             const char *type = pfdata->type == SNIC_DEVICE_TYPE_NET ? "virt-net" : "virt-blk";
             const char *used = pfdata->virtual_functions_used[j] ? "yes" : "no";
+            const int status = pfdata->virtual_functions_status[j];
             virPCIDeviceAddressPtr vfaddr = pfdata->virtual_functions[j];
             virBufferAsprintf(buf, "<virtualfunction domain='0x%04x' "
                               "bus='0x%02x' slot='0x%02x' function='0x%d' "
-                              "type='%s' vfIndex='%zu' used='%s'%s>\n",
+                              "type='%s' vfIndex='%zu' used='%s' status='0x%02x'%s>\n",
                                vfaddr->domain, vfaddr->bus, vfaddr->slot, vfaddr->function,
-                               type, j, used, used[0] == 'y' ? "" : "/");
+                               type, j, used, status, used[0] == 'y' ? "" : "/");
             if (used[0] == 'n')
                 continue;
 
@@ -394,6 +417,7 @@ virSnicBF2GetPFDeviceInfo(virConnectPtr nodeconn,
     pfdata->virtual_functions = g_new0(virPCIDeviceAddressPtr,
                                        pfdata->num_virtual_functions);
     pfdata->virtual_functions_used = g_new0(bool, pfdata->num_virtual_functions);
+    pfdata->virtual_functions_status = g_new0(int, pfdata->num_virtual_functions);
     for (i = 0; i < pfdata->num_virtual_functions; i++) {
         pfdata->virtual_functions[i] = g_new0(virPCIDeviceAddress, 1);
         virPCIDeviceAddressCopy(pfdata->virtual_functions[i],
@@ -479,6 +503,7 @@ virSnicBF2UpdatePFStats(virSnicPFDataPtr pfdata,
             if (virPCIDeviceAddressEqual(pfdata->virtual_functions[j],
                                          &statslist->devs[i]->vf_addr)) {
                 pfdata->virtual_functions_used[j] = true;
+                pfdata->virtual_functions_status[j] = statslist->devs[i]->status;
                 (*num_queues) += statslist->devs[i]->queue_num;
             }
         }
@@ -582,7 +607,8 @@ virSnicBF2GetAvailVF(virSnicDeviceTyper type)
             continue;
         }
         for (j = 0; j < pfData->num_virtual_functions; j++) {
-            if (!pfData->virtual_functions_used[j]) {
+            if (!pfData->virtual_functions_used[j] &&
+                !pfData->virtual_functions_status[j]) {
                 vf_addr = g_new0(virPCIDeviceAddress, 1);
                 virPCIDeviceAddressCopy(vf_addr, pfData->virtual_functions[j]);
                 return vf_addr;

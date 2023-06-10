@@ -379,14 +379,19 @@ virSnicDevObjListGetStatCallback(void *payload,
 
     stats = g_new0(virSNICDevStats, 1);
     stats->dev_type = obj->dev_type;
+    stats->status = obj->status;
     if (obj->dev_type == SNIC_DEVICE_TYPE_NET) {
         virPCIDeviceAddressCopy(&stats->vf_addr,
                                 &(obj->u.def->vf_addr));
-        stats->queue_num = 2 * obj->u.def->queue_num + 2;
+        stats->queue_num = 4;
+        if (obj->u.def->queue_num)
+            stats->queue_num = 2 * obj->u.def->queue_num + 2;
     } else if (obj->dev_type == SNIC_DEVICE_TYPE_BLK) {
         virPCIDeviceAddressCopy(&stats->vf_addr,
                                 &(obj->u.diskdef->vf_addr));
-        stats->queue_num = obj->u.diskdef->queue_num;
+        stats->queue_num = 1;
+        if (obj->u.diskdef->queue_num)
+            stats->queue_num = obj->u.diskdef->queue_num;
     }
     statslist->devs[statslist->ndevs] = stats;
     statslist->ndevs++;

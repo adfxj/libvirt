@@ -40,6 +40,7 @@ struct _virSnicPFData {
     size_t num_virtual_functions;
     virPCIDeviceAddressPtr *virtual_functions;
     bool *virtual_functions_used; /* virtual_functions_used[i] indicate virtual_functions[i] is in use */
+    int *virtual_functions_status;
 };
 
 void virSnicPFDataFree(virSnicPFDataPtr pfdata);

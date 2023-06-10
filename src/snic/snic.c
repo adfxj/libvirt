@@ -58,6 +58,7 @@ virSnicPFDataFree(virSnicPFDataPtr pfdata)
     }
     VIR_FREE(pfdata->virtual_functions);
     VIR_FREE(pfdata->virtual_functions_used);
+    VIR_FREE(pfdata->virtual_functions_status);
     VIR_FREE(pfdata);
 }
 

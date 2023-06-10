@@ -120,6 +120,7 @@ struct _virSNICDevStats {
     virSnicDeviceTyper dev_type;
     virPCIDeviceAddress vf_addr;
     uint32_t queue_num;
+    int status;
 };
 
 
