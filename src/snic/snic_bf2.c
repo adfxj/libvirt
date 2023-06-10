@@ -666,14 +666,20 @@ virSnicBF2DeallocSnicDevObj(const unsigned char *uuid,
 {
     virSnicDevObjPtr devObj = NULL;
     char uuidStr[VIR_UUID_STRING_BUFLEN];
+    g_autofree char *newUuid = NULL;
 
     virUUIDFormat(uuid, uuidStr);
     devObj = virSnicDevObjListLookupByUUID(bf2State.snic_devs, uuidStr);
     if (devObj) {
+        virSnicDevObjListRemove(bf2State.snic_devs, devObj);
         if (status) {
+            /* We should keep a reference to the dangling vf on the snicdevobjlist,
+             * and the uuid must be different from the orignal to make sure the same
+             * disk/net confuration can be attached to different vf */
             virSnicDevSetDanglingStatus(devObj, status);
-        } else {
-            virSnicDevObjListRemove(bf2State.snic_devs, devObj);
+
+            newUuid = virSNICMakeDanglingUUID(uuidStr);
+            virSnicDevObjListAdd(bf2State.snic_devs, newUuid, devObj);
         }
         virSnicDevObjEndAPI(&devObj);
     }

@@ -166,3 +166,5 @@ void
 virSNICDevQueryListFree(virSNICDevQueryListPtr list);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(virSNICDevQueryList,
                               virSNICDevQueryListFree);
+
+char *virSNICMakeDanglingUUID(const char *orginalUuid);

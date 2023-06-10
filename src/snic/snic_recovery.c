@@ -122,13 +122,15 @@ SnicRecAddDummySnicDevObj(virPCIDeviceAddressPtr vf_addr,
     virSnicDevObjPtr sdevObj = NULL;
     virSNICNetDefPtr snicnet = NULL;
     virSNICDiskDefPtr snicblk = NULL;
+    g_autofree char *newUuid = NULL;
 
     if (type == SNIC_DEVICE_TYPE_NET) {
         snicnet = g_new0(virSNICNetDef, 1);
         snprintf(snicnet->port_uuid, sizeof(snicnet->port_uuid), "%s", uuid);
         virPCIDeviceAddressCopy(&(snicnet->vf_addr), vf_addr);
 
-        sdevObj = virSnicDevObjListAssignNetDef(devList, snicnet->port_uuid, snicnet);
+        newUuid = virSNICMakeDanglingUUID(uuid);
+        sdevObj = virSnicDevObjListAssignNetDef(devList, newUuid, snicnet);
         if (!sdevObj) {
             virSNICNetDefFree(snicnet);
             return -1;
@@ -139,7 +141,8 @@ SnicRecAddDummySnicDevObj(virPCIDeviceAddressPtr vf_addr,
         snprintf(snicblk->attachmentid, sizeof(snicblk->attachmentid), "%s", uuid);
         virPCIDeviceAddressCopy(&(snicblk->vf_addr), vf_addr);
 
-        sdevObj = virSnicDevObjListAssignDiskDef(devList, snicblk->attachmentid, snicblk);
+        newUuid = virSNICMakeDanglingUUID(uuid);
+        sdevObj = virSnicDevObjListAssignDiskDef(devList, newUuid, snicblk);
         if (!sdevObj) {
             virSNICDiskDefFree(snicblk);
             return -1;
