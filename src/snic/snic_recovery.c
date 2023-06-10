@@ -118,7 +118,7 @@ SnicRecIterateSnicDevs(virSnicDevObjPtr snicdev,
 
 
 static int
-SnicRecAddDummySnicDevObj(virPCIDeviceAddressPtr vf_addr,
+SnicRecAddDanglingSnicDevObj(virPCIDeviceAddressPtr vf_addr,
                           const char *uuid,
                           virSNICDevStatus status,
                           virSnicDeviceTyper type)
@@ -163,6 +163,7 @@ static int SnicRecCleanAgentState(virSNICDevQueryListPtr queryList, SnicRecSyncF
     virSnicDevObjListPtr devList = virSnicBF2GetSnicDevObjList();
     virSNICDevQueryItemPtr item;
     virSnicDevObjPtr devObj;
+    char *newUuid;
     char *vf_str;
     int i;
     int ret;
@@ -173,7 +174,8 @@ static int SnicRecCleanAgentState(virSNICDevQueryListPtr queryList, SnicRecSyncF
         if (!item->inuse &&
             ((item->dev_type == SNIC_DEVICE_TYPE_NET && (flag & SNIC_REC_SYNC_FLAG_NET)) ||
              (item->dev_type == SNIC_DEVICE_TYPE_BLK && (flag & SNIC_REC_SYNC_FLAG_BLK)))) {
-            devObj = virSnicDevObjListLookupByUUID(devList, item->uuid);
+            newUuid = virSNICMakeDanglingUUID(item->uuid);
+            devObj = virSnicDevObjListLookupByUUID(devList, newUuid);
             vf_str = virPCIDeviceAddressAsString(&item->vf_addr);
             VIR_INFO("Try to delete unused %s vf %s from snic-agent",
                      item->dev_type == SNIC_DEVICE_TYPE_NET ? "net" : "blk",
@@ -188,10 +190,10 @@ static int SnicRecCleanAgentState(virSNICDevQueryListPtr queryList, SnicRecSyncF
                            item->dev_type == SNIC_DEVICE_TYPE_NET ? "net" : "blk",
                            item->uuid, vf_str);
                 if (!devObj) {
-                    if (SnicRecAddDummySnicDevObj(&item->vf_addr, item->uuid,
-                                                  VIR_SNIC_DEV_STATUS_AGENT_DANGLING,
-                                                  item->dev_type) < 0) {
-                        VIR_ERROR("Failed to add dummy snic dev object for agent, uuid %s dev %s",
+                    if (SnicRecAddDanglingSnicDevObj(&item->vf_addr, item->uuid,
+                                                     VIR_SNIC_DEV_STATUS_AGENT_DANGLING,
+                                                     item->dev_type) < 0) {
+                        VIR_ERROR("Failed to add dangling snic dev object for agent, uuid %s dev %s",
                                   item->uuid, vf_str);
                     }
                 } else {
@@ -205,6 +207,7 @@ static int SnicRecCleanAgentState(virSNICDevQueryListPtr queryList, SnicRecSyncF
                     virSnicDevObjEndAPI(&devObj);
                 }
             }
+            VIR_FREE(newUuid);
             VIR_FREE(vf_str);
         }
     }
@@ -261,6 +264,7 @@ static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList, SnicRecSyncFl
     virSnicDevObjListPtr devList = virSnicBF2GetSnicDevObjList();
     virSNICDevQueryItemPtr item;
     virSnicDevObjPtr devObj;
+    char *newUuid;
     char *vf_str;
     int i;
 
@@ -270,7 +274,8 @@ static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList, SnicRecSyncFl
         if (!item->inuse &&
             ((item->dev_type == SNIC_DEVICE_TYPE_NET && (flag & SNIC_REC_SYNC_FLAG_NET)) ||
              (item->dev_type == SNIC_DEVICE_TYPE_BLK && (flag & SNIC_REC_SYNC_FLAG_BLK)))) {
-            devObj = virSnicDevObjListLookupByUUID(devList, item->uuid);
+            newUuid = virSNICMakeDanglingUUID(item->uuid);
+            devObj = virSnicDevObjListLookupByUUID(devList, newUuid);
             vf_str = virPCIDeviceAddressAsString(&item->vf_addr);
             VIR_INFO("try to delete unused %s vf %s from vdpa",
                      item->dev_type == SNIC_DEVICE_TYPE_NET ? "net" :"blk",
@@ -279,15 +284,14 @@ static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList, SnicRecSyncFl
                 VIR_ERROR("Failed to delete unused %s with vdpa, vf: %s, set status to VDPA_DANGLING",
                           item->dev_type == SNIC_DEVICE_TYPE_NET ? "net dev" : "blk dev", vf_str);
                 if (!devObj) {
-                    if (SnicRecAddDummySnicDevObj(&item->vf_addr, item->uuid,
-                                                  VIR_SNIC_DEV_STATUS_VDPA_DANGLING,
-                                                  item->dev_type) < 0) {
-                        VIR_ERROR("Failed to add dummy snic dev object for vdpa, uuid %s dev %s",
+                    if (SnicRecAddDanglingSnicDevObj(&item->vf_addr, item->uuid,
+                                                     VIR_SNIC_DEV_STATUS_VDPA_DANGLING,
+                                                     item->dev_type) < 0) {
+                        VIR_ERROR("Failed to add dangling snic dev object for vdpa, uuid %s dev %s",
                                   item->uuid, vf_str);
                     }
                 } else {
-                    devObj->status &= VIR_SNIC_DEV_STATUS_DANGLING_MASK;
-                    devObj->status |= VIR_SNIC_DEV_STATUS_VDPA_DANGLING;
+                    virSnicDevSetDanglingStatus(devObj, VIR_SNIC_DEV_STATUS_VDPA_DANGLING);
                     virSnicDevObjEndAPI(&devObj);
                 }
             } else {
@@ -297,6 +301,7 @@ static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList, SnicRecSyncFl
                     virSnicDevObjEndAPI(&devObj);
                 }
             }
+            VIR_FREE(newUuid);
             VIR_FREE(vf_str);
         }
     }
@@ -415,7 +420,7 @@ SnicRecCleanDanglingDevs(virSNICDevQueryListPtr agentList,
     virSnicDevObjPtr snicDev;
     int i, j;
 
-    VIR_INFO("Try to clean all dangling vfs in the snic dev object list");
+    VIR_INFO("Try to remove all dangling vfs that only exist in the snic dev object list");
     if (!agentList || !vdpaList) {
         return 0;
     }
@@ -426,6 +431,7 @@ SnicRecCleanDanglingDevs(virSNICDevQueryListPtr agentList,
                              SnicRecIterateDanglingSnicDevs,
                              danglingList);
 
+    /* Find all the dangling objs that only exist in libvirt and delete it */
     for (i = 0; i < danglingList->nitems; i++) {
         for (j = 0; j < agentList->nitems; j++) {
             if (virPCIDeviceAddressEqual(&danglingList->items[i]->vf_addr,
