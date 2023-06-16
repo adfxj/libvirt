@@ -163,7 +163,7 @@ virSNICCreateSNICNetDef(virDomainNetDefPtr net)
     snicnet->port_name = g_strdup(net->data.snic.port_name);
     virMacAddrFormat(&net->mac, snicnet->macaddr);
 
-    snicnet->queue_num = net->driver.virtio.queues;
+    snicnet->queue_num = net->driver.virtio.queues > 0 ? net->driver.virtio.queues : 1;
     snicnet->queue_size = net->driver.virtio.tx_queue_size > net->driver.virtio.rx_queue_size ?
             net->driver.virtio.tx_queue_size : net->driver.virtio.rx_queue_size;
 
