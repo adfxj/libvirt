@@ -321,9 +321,9 @@ virJSONRPCClientRecv(virNetSocketPtr sock)
     buffer_size = chunk_size;
 
     while (1) {
-        buffer_left = buffer_size - total_size_recv;
+        buffer_left = buffer_size - total_size_recv  - 1;
         size_recv = virNetSocketRead(sock, reply + total_size_recv,
-                                     buffer_left - 1);
+                                     buffer_left);
         VIR_DEBUG("receive %zu bytes", size_recv);
         if (size_recv < 0) {
             virReportError(VIR_ERR_INTERNAL_ERROR,
@@ -337,18 +337,14 @@ virJSONRPCClientRecv(virNetSocketPtr sock)
             break;
         }
 
-        if (size_recv != buffer_left - 1) {
-            virReportError(VIR_ERR_INTERNAL_ERROR,
-                           "Incomplete rpc reply received");
-            return NULL;
-        }
-
         total_size_recv += size_recv ;
-        VIR_DEBUG("receive total %zu bytes", total_size_recv);
-
-        reply = g_realloc(reply, buffer_size + chunk_size);
-        memset(reply + buffer_size, 0, chunk_size);
-        buffer_size += chunk_size;
+        VIR_DEBUG("buffer size %zu, receiving %zu bytes, continue to receiving......",
+                  buffer_size, total_size_recv);
+        if (total_size_recv + 1 == buffer_size) {
+            reply = g_realloc(reply, buffer_size + chunk_size);
+            memset(reply + buffer_size, 0, chunk_size);
+            buffer_size += chunk_size;
+        }
     }
 
     return g_steal_pointer(&reply);
