@@ -53,6 +53,8 @@ typedef virJSONRPCClient *virJSONRPCClientPtr;
 struct _virJSONRPCClient{
     virObjectLockable parent;
 
+    unsigned int rpcId;
+
     char *name;
     char *ip;
     char *port;

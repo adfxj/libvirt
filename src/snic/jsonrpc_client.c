@@ -122,6 +122,7 @@ virJSONRPCClientNew(const char *name, const char *ip, uint16_t port)
     val->port = g_strdup_printf("%u", port);
     val->heartbeat = NULL;
     val->state = VIR_JSONRPC_CLIENT_STATE_INIT;
+    val->rpcId = 0;
     return val;
 }
 
@@ -447,17 +448,20 @@ error:
 
 
 static void
-virJSONRPCClientBuildRequest(const char *method,
+virJSONRPCClientBuildRequest(virJSONRPCClientPtr client,
+                             const char *method,
                              virJSONValuePtr jparam,
                              char **request)
 {
     g_autoptr(virJSONValue) jrequest = NULL;
 
+    g_atomic_int_add((int *)&client->rpcId, 1);
+
     ignore_value(virJSONValueObjectCreate(&jrequest,
                                           "s:jsonrpc", "2.0",
                                           "s:method", method,
                                           "A:params", &jparam,
-                                          "u:id", 1,
+                                          "u:id", client->rpcId,
                                           NULL));
     *request = virJSONValueToString(jrequest, false);
 }
@@ -478,7 +482,7 @@ virJSONRPCClientCallMethod(virJSONRPCClientPtr client,
      * FIXME: check if client state is OK
      */
 
-    virJSONRPCClientBuildRequest(method, jparam, &reqstr);
+    virJSONRPCClientBuildRequest(client, method, jparam, &reqstr);
     ret = virJSONRPCClientSendRequest(client, reqstr, timeout, &respstr);
     if (ret) {
         return -1;
