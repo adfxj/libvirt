@@ -391,7 +391,9 @@ SnicVdpaDelVF(const char *bdf)
 
 
 static int
-SnicVdpaQueryVF(const char *pfaddr, virSNICDevQueryListPtr queryList)
+SnicVdpaQueryVF(const char *pfaddr,
+                virSNICDevQueryListPtr queryList,
+                virSnicDeviceTyper type)
 {
     const char *method = "vf";
     virJSONValuePtr params = NULL;
@@ -439,6 +441,7 @@ SnicVdpaQueryVF(const char *pfaddr, virSNICDevQueryListPtr queryList)
 
         s = virJSONValueObjectGetString(jitem, "vf");
         virPCIDeviceAddressParse((char *)s, &queryItem->vf_addr);
+        queryItem->dev_type = type;
         queryItem->status = VIR_SNIC_DEV_STATUS_NORMAL;
         queryItem->unix_path = g_strdup(virJSONValueObjectGetString(jitem, "socket_file"));
         queryList->items[queryList->nitems++] = queryItem;
@@ -464,7 +467,7 @@ SnicVdpaQuery(void)
     conf = virSnicGetDeviceType(SNIC_DEVICE_TYPE_NET);
     for (i = 0; i < conf->pf_num; i++) {
         bdfStr = virPCIDeviceAddressAsString(&conf->pf_addrs[i]);
-        if (SnicVdpaQueryVF(bdfStr, queryList) < 0) {
+        if (SnicVdpaQueryVF(bdfStr, queryList, SNIC_DEVICE_TYPE_NET) < 0) {
             goto fail;
         }
         VIR_FREE(bdfStr);
@@ -473,7 +476,7 @@ SnicVdpaQuery(void)
     conf = virSnicGetDeviceType(SNIC_DEVICE_TYPE_BLK);
     for (i = 0; i < conf->pf_num; i++) {
         bdfStr = virPCIDeviceAddressAsString(&conf->pf_addrs[i]);
-        if (SnicVdpaQueryVF(bdfStr, queryList) < 0) {
+        if (SnicVdpaQueryVF(bdfStr, queryList, SNIC_DEVICE_TYPE_BLK) < 0) {
             goto fail;
         }
         VIR_FREE(bdfStr);
