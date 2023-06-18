@@ -978,10 +978,6 @@ qemuStateInitialize(bool privileged,
                             qemuDomainManagedSaveLoad,
                             qemu_driver);
 
-    if (virSnicInitialize(qemu_driver) < 0)
-        virReportError(VIR_ERR_INTERNAL_ERROR,
-                _("Failed to initialize snic env"));
-
     /* must be initialized before trying to reconnect to all the
      * running domains since there might occur some QEMU monitor
      * events that will be dispatched to the worker pool */
@@ -997,6 +993,10 @@ qemuStateInitialize(bool privileged,
 
     if (autostart)
         qemuAutostartDomains(qemu_driver);
+
+    if (virSnicInitialize(qemu_driver) < 0)
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                _("Failed to initialize snic env"));
 
     return VIR_DRV_STATE_INIT_COMPLETE;
 
