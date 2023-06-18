@@ -695,9 +695,12 @@ SnicAgentQuery(void)
     virSNICDevQueryListPtr queryList;
     virSNICDevQueryItemPtr queryItem;
     const char *s;
+    const char *bdfStr;
     size_t ninterfaces, nvolumes;
     size_t i;
 
+
+    VIR_INFO("Start querying all vfs from snic-agent");
     if (virJSONValueObjectCreate(&params,
                                  "s:action", method,
                                  NULL) < 0) {
@@ -731,13 +734,14 @@ SnicAgentQuery(void)
         jitem = virJSONValueArrayGet(jinterfaces, i);
 
         queryItem = g_new0(virSNICDevQueryItem, 1);
-        s = virJSONValueObjectGetString(jitem, "vf_bdf");
-        virPCIDeviceAddressParse((char *)s, &queryItem->vf_addr);
+        bdfStr = virJSONValueObjectGetString(jitem, "vf_bdf");
+        virPCIDeviceAddressParse((char *)bdfStr, &queryItem->vf_addr);
 
         s = virJSONValueObjectGetString(jitem, "port_uuid");
         snprintf(queryItem->uuid, sizeof(queryItem->uuid), "%s", s);
         virJSONValueObjectGetNumberInt(jitem, "status", &queryItem->status);
 
+        VIR_INFO("Got net vf %s, port_uuid %s, status %d", bdfStr, queryItem->uuid, queryItem->status);
         queryItem->dev_type = SNIC_DEVICE_TYPE_NET;
         queryList->items[queryList->nitems++] = queryItem;
     }
@@ -745,16 +749,17 @@ SnicAgentQuery(void)
         jitem = virJSONValueArrayGet(jvolumes, i);
 
         queryItem = g_new0(virSNICDevQueryItem, 1);
-        s = virJSONValueObjectGetString(jitem, "vf_bdf");
-        virPCIDeviceAddressParse((char *)s, &queryItem->vf_addr);
+        bdfStr = virJSONValueObjectGetString(jitem, "vf_bdf");
+        virPCIDeviceAddressParse((char *)bdfStr, &queryItem->vf_addr);
 
         s = virJSONValueObjectGetString(jitem, "attachment_id");
         snprintf(queryItem->uuid, sizeof(queryItem->uuid), "%s", s);
         virJSONValueObjectGetNumberInt(jitem, "status", &queryItem->status);
+        VIR_INFO("Got blk vf %s, attachment_id %s, status %d", bdfStr, queryItem->uuid, queryItem->status);
 
         queryItem->dev_type = SNIC_DEVICE_TYPE_BLK;
         queryList->items[queryList->nitems++] = queryItem;
     }
-
+    VIR_INFO("Total number of vfs: %zu", queryList->nitems);
     return queryList;
 }

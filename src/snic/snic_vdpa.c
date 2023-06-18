@@ -403,6 +403,7 @@ SnicVdpaQueryVF(const char *pfaddr, virSNICDevQueryListPtr queryList)
     const char *s;
     int i;
 
+    VIR_INFO("Start querying vfs of pf %s from vdpa", pfaddr);
     if (virJSONValueObjectCreate(&params,
                                  "s:action", method,
                                  "b:list", true,
@@ -441,7 +442,9 @@ SnicVdpaQueryVF(const char *pfaddr, virSNICDevQueryListPtr queryList)
         queryItem->status = VIR_SNIC_DEV_STATUS_NORMAL;
         queryItem->unix_path = g_strdup(virJSONValueObjectGetString(jitem, "socket_file"));
         queryList->items[queryList->nitems++] = queryItem;
+        VIR_INFO("Got VF %s, socket_file %s", s, queryItem->unix_path);
     }
+    VIR_INFO("Found %d vfs of PF %s from vdpa", ndevices, pfaddr);
     return 0;
 }
 
@@ -454,6 +457,7 @@ SnicVdpaQuery(void)
     char *bdfStr = NULL;
     int i;
 
+    VIR_INFO("Start querying vfs from vdpa");
     queryList = g_new0(virSNICDevQueryList, 1);
     queryList->items = g_new0(virSNICDevQueryItemPtr, SNIC_MAX_VFS);
 
@@ -474,6 +478,7 @@ SnicVdpaQuery(void)
         }
         VIR_FREE(bdfStr);
     }
+    VIR_INFO("Total number of VF in vdpa: %zu", queryList->nitems);
     return queryList;
 fail:
     VIR_FREE(bdfStr);
