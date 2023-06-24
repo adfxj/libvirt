@@ -60,7 +60,6 @@ virSNICDiskDefFree(virSNICDiskDefPtr def)
         return;
     }
 
-    VIR_FREE(def->serial);
     VIR_FREE(def->pool_name);
     VIR_FREE(def->rbd_name);
     VIR_FREE(def->unix_path);
@@ -201,7 +200,7 @@ virSNICCreateSNICDiskDef(virDomainDiskDefPtr disk)
     snicblk = g_new0(virSNICDiskDef, 1);
     virUUIDFormat(snic->attachmentid, snicblk->attachmentid);
 
-    snicblk->serial = g_strdup(disk->serial);
+    g_snprintf(snicblk->serial, sizeof(snicblk->serial), "%s", disk->serial);
     snicblk->pool_name = g_strdup(snic->pool);
     snicblk->rbd_name = g_strdup(snic->volume);
     virUUIDFormat(snic->clusterid, snicblk->cluster_uuid);

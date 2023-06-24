@@ -34,6 +34,8 @@
 
 #define SNIC_MAX_VFS            512
 
+#define SNIC_DISK_ID_BYTES 20  /* ID string length */
+
 typedef struct _virSNICNetDefList virSNICNetDefList;
 typedef virSNICNetDefList *virSNICNetDefListPtr;
 struct _virSNICNetDefList {
@@ -82,7 +84,7 @@ typedef struct _virSNICDiskDef virSNICDiskDef;
 typedef virSNICDiskDef *virSNICDiskDefPtr;
 struct _virSNICDiskDef {
     char attachmentid[VIR_UUID_STRING_BUFLEN];
-    char *serial;
+    char serial[SNIC_DISK_ID_BYTES + 1];
     char *pool_name;
     char *rbd_name;
     char cluster_uuid[VIR_UUID_STRING_BUFLEN];
