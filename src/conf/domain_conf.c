@@ -11153,6 +11153,7 @@ virDomainDiskDefParseXML(virDomainXMLOptionPtr xmlopt,
     g_autofree char *vendor = NULL;
     g_autofree char *product = NULL;
     g_autofree char *domain_name = NULL;
+    unsigned char uuid[VIR_UUID_BUFLEN];
 
     if (!(def = virDomainDiskDefNew(xmlopt)))
         return NULL;
@@ -11348,6 +11349,19 @@ virDomainDiskDefParseXML(virDomainXMLOptionPtr xmlopt,
             def->virtio = g_new0(virDomainVirtioOptions, 1);
         if (def->virtio->page_per_vq == VIR_TRISTATE_SWITCH_ABSENT)
             def->virtio->page_per_vq = VIR_TRISTATE_SWITCH_ON;
+
+        if (!serial) {
+            if (virUUIDGenerate(uuid) < 0) {
+                virReportError(VIR_ERR_INTERNAL_ERROR,
+                               "%s", _("Failed to generate UUID for snic disk"));
+                goto error;
+            }
+            /* max 20 characters */
+            serial = g_strdup_printf("%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x",
+                                     uuid[0], uuid[1], uuid[2], uuid[3],
+                                     uuid[4], uuid[5], uuid[6], uuid[7],
+                                     uuid[8], uuid[9]);
+        }
     }
 
     /* Only CDROM and Floppy devices are allowed missing source path
