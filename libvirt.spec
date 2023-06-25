@@ -213,7 +213,7 @@
 
 Summary: Library providing a simple virtualization API
 Name: libvirt
-Version: 6.9.1.7
+Version: 6.9.1.8
 Release: 1.1
 License: LGPLv2+
 URL: https://libvirt.org/
@@ -1950,6 +1950,9 @@ exit 0
 
 
 %changelog
+* Sun Jun 25 2023 yuanminghao <yuanmh12@chinatelecom.cn> - 6.9.1.8-1.1
+- add async memory preallocation support
+
 * Tue May 16 2023 Bingsong Si <sibs@chinatelecom.cn> - 6.9.1.7-1.1
 - Transition into 'ready' state only from expected states, fix rbd migration
 - support sw64
