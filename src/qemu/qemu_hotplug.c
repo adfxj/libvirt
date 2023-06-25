@@ -2393,6 +2393,7 @@ qemuDomainAttachMemory(virQEMUDriverPtr driver,
     bool teardownlabel = false;
     bool teardowncgroup = false;
     bool teardowndevice = false;
+    bool prealloc_async = false;
     virJSONValuePtr props = NULL;
     virObjectEventPtr event;
     int id;
@@ -2417,8 +2418,13 @@ qemuDomainAttachMemory(virQEMUDriverPtr driver,
     if (!(devstr = qemuBuildMemoryDeviceStr(mem)))
         goto cleanup;
 
+    if (mem->model == VIR_DOMAIN_MEMORY_MODEL_DIMM &&
+        virQEMUCapsGet(priv->qemuCaps, QEMU_CAPS_OBJECT_MEMORY_FILE_ASYNC))
+        prealloc_async = true;
+
     if (qemuBuildMemoryBackendProps(&props, objalias, cfg,
-                                    priv, vm->def, mem, true) < 0)
+                                    priv, vm->def, mem,
+                                    &prealloc_async, true) < 0)
         goto cleanup;
 
     if (qemuProcessBuildDestroyMemoryPaths(driver, vm, mem, true) < 0)
@@ -2446,6 +2452,41 @@ qemuDomainAttachMemory(virQEMUDriverPtr driver,
     if (qemuMonitorAddObject(priv->mon, &props, NULL) < 0)
         goto exit_monitor;
     objAdded = true;
+
+    if (prealloc_async) {
+        qemuMonitorHostMemAsyncRes res;
+        virHashTablePtr backendinfo = NULL;
+        qemuMonitorMemoryBackendInfoPtr backend;
+        VIR_DEBUG(_("query async preallocation of memory %s\n"), objalias);
+        while (1) {
+            if (qemuMonitorGetMemoryBackendInfo(priv->mon, &backendinfo) < 0) {
+                VIR_ERROR(_("query memory backend info error\n"));
+                goto exit_monitor;
+            }
+            backend = virHashLookup(backendinfo, objalias);
+            if (!backend) {
+                VIR_ERROR(_("memory backend %s not found\n"), objalias);
+                virHashFree(backendinfo);
+                goto exit_monitor;
+            }
+            res = backend->res;
+            virHashFree(backendinfo);
+            VIR_DEBUG(_("memory backend %s res %d\n"), objalias, res);
+            if (!res) {
+                VIR_ERROR(_("unexpected disabled prealloc async %s\n"), objalias);
+                break;
+            }
+            if (QEMU_MONITOR_HOSTMEM_ASYNCRES_DONE == res) {
+                VIR_DEBUG(_("memory %s async prealloc done\n"), objalias);
+                break;
+            }
+            if (QEMU_MONITOR_HOSTMEM_ASYNCRES_ERROR == res) {
+                VIR_ERROR(_("memory %s async prealloc error\n"), objalias);
+                goto exit_monitor;
+            }
+            g_usleep(500 * 1000); /* sleep 500ms */
+        }
+    }
 
     if (qemuMonitorAddDevice(priv->mon, devstr) < 0)
         goto exit_monitor;

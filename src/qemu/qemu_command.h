@@ -162,7 +162,7 @@ int qemuBuildMemoryBackendProps(virJSONValuePtr *backendProps,
                                 qemuDomainObjPrivatePtr priv,
                                 const virDomainDef *def,
                                 const virDomainMemoryDef *mem,
-                                bool force);
+                                bool *async, bool force);
 
 char *qemuBuildMemoryDeviceStr(virDomainMemoryDefPtr mem);
 

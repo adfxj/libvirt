@@ -2892,6 +2892,7 @@ qemuBuildMemoryGetDefaultPagesize(virQEMUDriverConfigPtr cfg,
  * @priv: pointer to domain private object
  * @def: domain definition object
  * @mem: memory definition object
+ * @async: prealloc asynchronous
  * @force: forcibly use one of the backends
  *
  * Creates a configuration object that represents memory backend of given guest
@@ -2916,7 +2917,7 @@ qemuBuildMemoryBackendProps(virJSONValuePtr *backendProps,
                             qemuDomainObjPrivatePtr priv,
                             const virDomainDef *def,
                             const virDomainMemoryDef *mem,
-                            bool force)
+                            bool *async, bool force)
 {
     const char *backendType = "memory-backend-file";
     virDomainNumatuneMemMode mode;
@@ -3093,6 +3094,15 @@ qemuBuildMemoryBackendProps(virJSONValuePtr *backendProps,
         virJSONValueObjectAdd(props, "B:prealloc", prealloc, NULL) < 0)
         return -1;
 
+    if (async) {
+        if (prealloc && *async) {
+            if (virJSONValueObjectAdd(props, "B:prealloc_async", true, NULL) < 0)
+                return -1;
+        } else {
+            *async = false;
+        }
+    }
+
     if (virJSONValueObjectAdd(props, "U:size", mem->size * 1024, NULL) < 0)
         return -1;
 
@@ -3200,7 +3210,7 @@ qemuBuildMemoryCellBackendStr(virDomainDefPtr def,
     mem.info.alias = alias;
 
     if ((rc = qemuBuildMemoryBackendProps(&props, alias, cfg,
-                                          priv, def, &mem, false)) < 0)
+                                          priv, def, &mem, NULL, false)) < 0)
         return -1;
 
     if (virQEMUBuildObjectCommandlineFromJSON(buf, props) < 0)
@@ -3229,7 +3239,7 @@ qemuBuildMemoryDimmBackendStr(virBufferPtr buf,
     alias = g_strdup_printf("mem%s", mem->info.alias);
 
     if (qemuBuildMemoryBackendProps(&props, alias, cfg,
-                                    priv, def, mem, true) < 0)
+                                    priv, def, mem, NULL, true) < 0)
         return -1;
 
     if (virQEMUBuildObjectCommandlineFromJSON(buf, props) < 0)
@@ -7270,7 +7280,7 @@ qemuBuildMemCommandLineMemoryDefaultBackend(virCommandPtr cmd,
     mem.info.alias = (char *) defaultRAMid;
 
     if (qemuBuildMemoryBackendProps(&props, defaultRAMid, cfg,
-                                    priv, def, &mem, false) < 0)
+                                    priv, def, &mem, NULL, false) < 0)
         return -1;
 
     if (virQEMUBuildObjectCommandlineFromJSON(&buf, props) < 0)

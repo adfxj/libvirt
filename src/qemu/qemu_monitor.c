@@ -4363,6 +4363,41 @@ qemuMonitorGetMemoryDeviceInfo(qemuMonitorPtr mon,
 }
 
 
+/**
+ * qemuMonitorGetMemoryBackendInfo:
+ * @mon: pointer to the monitor
+ * @info: Location to return the hash of qemuMonitorMemoryBackendInfo
+ *
+ * Retrieve info of host memory backends.
+ *
+ * Returns 0 on success and fills @info with a newly allocated struct; if the
+ * data can't be retrieved due to lack of support in qemu, returns -2. On
+ * other errors returns -1.
+ */
+int
+qemuMonitorGetMemoryBackendInfo(qemuMonitorPtr mon,
+                                virHashTablePtr *info)
+{
+    int ret;
+
+    VIR_DEBUG("info=%p", info);
+
+    *info = NULL;
+
+    QEMU_CHECK_MONITOR(mon);
+
+    if (!(*info = virHashNew(g_free)))
+        return -1;
+
+    if ((ret = qemuMonitorJSONGetMemoryBackendInfo(mon, *info)) < 0) {
+        virHashFree(*info);
+        *info = NULL;
+    }
+
+    return ret;
+}
+
+
 int
 qemuMonitorMigrateIncoming(qemuMonitorPtr mon,
                            const char *uri)

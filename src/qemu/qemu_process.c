@@ -3903,6 +3903,91 @@ qemuProcessUpdateDevices(virQEMUDriverPtr driver,
     return ret;
 }
 
+typedef struct qemuDomainRemoveMemBackendData {
+    virQEMUDriverPtr driver;
+    virDomainObjPtr  vm;
+} qemuDomainRemoveMemBackendData;
+
+static int
+qemuProcessRemoveMemBackend(void *payload,
+                            const char *name,
+                            void *opaque)
+{
+    qemuDomainRemoveMemBackendData *data = (qemuDomainRemoveMemBackendData *)opaque;
+    virDomainObjPtr vm = data->vm;
+    qemuDomainObjPrivatePtr priv = vm->privateData;
+    qemuMonitorMemoryBackendInfoPtr backend = payload;
+    g_autofree char *path = NULL;
+
+    if (!STRPREFIX(name, "memdimm"))
+        return 0;
+
+    VIR_WARN(_("update memory backend remove %s res %d\n"), name, backend->res);
+
+    if (qemuMonitorDelObject(priv->mon, name, true) < 0)
+        return 0;
+
+    if (!qemuGetMemoryBackingPath(data->driver, vm->def, name, &path) &&
+        unlink(path) < 0 && errno != ENOENT) {
+        VIR_WARN(_("Unable to remove memory backing path %s"), path);
+    }
+
+    return 0;
+}
+
+static int
+qemuProcessUpdateMemBackends(virQEMUDriverPtr driver,
+                             virDomainObjPtr vm)
+{
+    qemuDomainObjPrivatePtr priv = vm->privateData;
+    qemuDomainRemoveMemBackendData iterdata = {driver, vm};
+    virHashTablePtr backendinfo = NULL;
+    virDomainDefPtr def = vm->def;
+    int ret = -1;
+    size_t i;
+
+    if (qemuDomainObjEnterMonitorAsync(driver, vm, QEMU_ASYNC_JOB_NONE) < 0)
+        return -1;
+
+    ret = qemuMonitorGetMemoryBackendInfo(priv->mon, &backendinfo);
+
+    if (qemuDomainObjExitMonitor(driver, vm) < 0) {
+        virHashFree(backendinfo);
+        return -1;
+    }
+
+    if (ret == -2)
+        return 0;
+
+    if (ret < 0) {
+        VIR_ERROR(_("update memory backends query info error\n"));
+        return -1;
+    }
+
+    for (i = 0; i < def->nmems; i++) {
+        g_autofree char *alias = NULL;
+        int aliasidx = qemuDomainDeviceAliasIndex(&def->mems[i]->info, "dimm");
+        if (aliasidx < 0)
+            continue;
+        alias = g_strdup_printf("memdimm%d", aliasidx);
+        if (virHashLookup(backendinfo, alias)) {
+            virHashRemoveEntry(backendinfo, alias);
+        }
+    }
+
+    if ((ret = qemuDomainObjEnterMonitorAsync(driver, vm, QEMU_ASYNC_JOB_NONE)) < 0)
+        goto cleanup;
+
+    ret = virHashForEach(backendinfo, qemuProcessRemoveMemBackend, &iterdata);
+
+    if (qemuDomainObjExitMonitor(driver, vm) < 0)
+        ret = -1;
+cleanup:
+    virHashFree(backendinfo);
+
+    return ret;
+}
+
 static int
 qemuDomainPerfRestart(virDomainObjPtr vm)
 {
@@ -8667,6 +8752,8 @@ qemuProcessReconnect(void *opaque)
         goto error;
 
     qemuProcessReconnectCheckMemAliasOrderMismatch(obj);
+
+    qemuProcessUpdateMemBackends(driver, obj);
 
     if (qemuConnectAgent(driver, obj) < 0)
         goto error;

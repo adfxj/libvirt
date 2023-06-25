@@ -1424,6 +1424,30 @@ int qemuMonitorGetMemoryDeviceInfo(qemuMonitorPtr mon,
                                    virHashTablePtr *info)
     ATTRIBUTE_NONNULL(2);
 
+typedef enum {
+    QEMU_MONITOR_HOSTMEM_ASYNCRES_NONE = 0,
+    QEMU_MONITOR_HOSTMEM_ASYNCRES_ASYNC,
+    QEMU_MONITOR_HOSTMEM_ASYNCRES_RUN,
+    QEMU_MONITOR_HOSTMEM_ASYNCRES_DONE,
+    QEMU_MONITOR_HOSTMEM_ASYNCRES_ERROR,
+
+    QEMU_MONITOR_HOSTMEM_ASYNCRES_LAST,
+} qemuMonitorHostMemAsyncRes;
+
+VIR_ENUM_DECL(qemuMonitorHostMemAsyncRes);
+
+typedef struct _qemuMonitorMemoryBackendInfo qemuMonitorMemoryBackendInfo;
+typedef qemuMonitorMemoryBackendInfo *qemuMonitorMemoryBackendInfoPtr;
+
+struct _qemuMonitorMemoryBackendInfo {
+    bool prealloc;
+    qemuMonitorHostMemAsyncRes res;
+};
+
+int qemuMonitorGetMemoryBackendInfo(qemuMonitorPtr mon,
+                                    virHashTablePtr *info)
+    ATTRIBUTE_NONNULL(2);
+
 int qemuMonitorMigrateIncoming(qemuMonitorPtr mon,
                                const char *uri);
 

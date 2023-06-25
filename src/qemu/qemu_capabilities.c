@@ -615,6 +615,7 @@ VIR_ENUM_IMPL(virQEMUCaps,
               /* 390 */
               "vhost-user-blk",
               "accel", /* QEMU_CAPS_ACCEL */
+              "memory-backend-file.prealloc_async",
     );
 
 
@@ -1690,6 +1691,7 @@ static struct virQEMUCapsStringFlags virQEMUCapsObjectPropsMemoryBackendFile[] =
     { "discard-data", QEMU_CAPS_OBJECT_MEMORY_FILE_DISCARD },
     { "align", QEMU_CAPS_OBJECT_MEMORY_FILE_ALIGN },
     { "pmem", QEMU_CAPS_OBJECT_MEMORY_FILE_PMEM },
+    { "prealloc_async", QEMU_CAPS_OBJECT_MEMORY_FILE_ASYNC},
 };
 
 static struct virQEMUCapsStringFlags virQEMUCapsObjectPropsMemoryBackendMemfd[] = {

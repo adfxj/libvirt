@@ -572,6 +572,10 @@ int qemuMonitorJSONGetMemoryDeviceInfo(qemuMonitorPtr mon,
                                        virHashTablePtr info)
     ATTRIBUTE_NONNULL(1) ATTRIBUTE_NONNULL(2);
 
+int qemuMonitorJSONGetMemoryBackendInfo(qemuMonitorPtr mon,
+                                        virHashTablePtr info)
+    ATTRIBUTE_NONNULL(1) ATTRIBUTE_NONNULL(2);
+
 int qemuMonitorJSONFindLinkPath(qemuMonitorPtr mon,
                                 const char *name,
                                 const char *alias,

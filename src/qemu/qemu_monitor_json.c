@@ -8560,6 +8560,85 @@ qemuMonitorJSONGetMemoryDeviceInfo(qemuMonitorPtr mon,
 }
 
 
+VIR_ENUM_IMPL(qemuMonitorHostMemAsyncRes,
+              QEMU_MONITOR_HOSTMEM_ASYNCRES_LAST,
+              "none",
+              "async",
+              "run",
+              "done",
+              "error");
+
+int
+qemuMonitorJSONGetMemoryBackendInfo(qemuMonitorPtr mon,
+                                    virHashTablePtr info)
+{
+    int ret = -1;
+    virJSONValuePtr cmd;
+    virJSONValuePtr reply = NULL;
+    virJSONValuePtr data = NULL;
+    qemuMonitorMemoryBackendInfoPtr meminfo = NULL;
+    size_t i;
+
+    if (!(cmd = qemuMonitorJSONMakeCommand("query-memdev", NULL)))
+        return -1;
+
+    if (qemuMonitorJSONCommand(mon, cmd, &reply) < 0)
+        goto cleanup;
+
+    if (qemuMonitorJSONHasError(reply, "CommandNotFound")) {
+        ret = -2;
+        goto cleanup;
+    }
+
+    if (qemuMonitorJSONCheckReply(cmd, reply, VIR_JSON_TYPE_ARRAY) < 0)
+        goto cleanup;
+
+    data = virJSONValueObjectGetArray(reply, "return");
+
+    for (i = 0; i < virJSONValueArraySize(data); i++) {
+        virJSONValuePtr entry = virJSONValueArrayGet(data, i);
+        const char *alias;
+        const char *tmpstr = NULL;
+
+        if (!(alias = virJSONValueObjectGetString(entry, "id"))) {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           _("memory backend info is missing 'id'"));
+            goto cleanup;
+        }
+
+        meminfo = g_new0(qemuMonitorMemoryBackendInfo, 1);
+
+        if (virJSONValueObjectGetBoolean(entry, "prealloc",
+                                         &meminfo->prealloc) < 0) {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           _("malformed/missing prealloc in memory backend info"));
+            goto cleanup;
+        }
+
+        if ((tmpstr = virJSONValueObjectGetString(entry, "res_async"))) {
+            if ((meminfo->res = qemuMonitorHostMemAsyncResTypeFromString(tmpstr)) == -1) {
+                virReportError(VIR_ERR_INTERNAL_ERROR,
+                               _("unknown hostmem async res %s in memory backend info"), tmpstr);
+                goto cleanup;
+            }
+        }
+
+        if (virHashAddEntry(info, alias, meminfo) < 0)
+            goto cleanup;
+
+        meminfo = NULL;
+    }
+
+    ret = 0;
+
+ cleanup:
+    VIR_FREE(meminfo);
+    virJSONValueFree(cmd);
+    virJSONValueFree(reply);
+    return ret;
+}
+
+
 /**
  * Search for a QOM object link by alias and name.
  *
