@@ -313,7 +313,7 @@ static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList, SnicRecSyncFl
                     virSnicDevSetDanglingStatus(devObj, VIR_SNIC_DEV_STATUS_VDPA_DANGLING);
                     virSnicDevObjEndAPI(&devObj);
                 }
-            } else {
+            } else if (devObj) {
                 devObj->status &= ~VIR_SNIC_DEV_STATUS_VDPA_DANGLING;
                 if (!(devObj->status & VIR_SNIC_DEV_STATUS_DANGLING_MASK)) {
                     virSnicDevObjListRemove(devList, devObj);
