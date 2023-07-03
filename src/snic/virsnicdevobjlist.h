@@ -55,6 +55,7 @@ typedef struct _virSnicDevObj virSnicDevObj;
 typedef virSnicDevObj *virSnicDevObjPtr;
 struct _virSnicDevObj {
     virObjectLockable parent;
+    char *uuid;
     char domain_uuid[VIR_UUID_STRING_BUFLEN];
     virSnicDeviceTyper dev_type;
     virSNICDevStatus status;

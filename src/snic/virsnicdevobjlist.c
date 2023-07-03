@@ -63,6 +63,8 @@ static void
 virSnicDevObjDispose(void *opaque)
 {
     virSnicDevObjPtr obj = opaque;
+
+    VIR_FREE(obj->uuid);
     if (obj->dev_type == SNIC_DEVICE_TYPE_NET) {
         virSNICNetDefFree(obj->u.def);
     } else if (obj->dev_type == SNIC_DEVICE_TYPE_BLK) {
@@ -161,18 +163,6 @@ virSnicDevObjListFree(virSnicDevObjListPtr list)
 }
 
 
-static const char *
-virSnicDevObjGetUUID(virSnicDevObjPtr obj)
-{
-    if (obj->dev_type == SNIC_DEVICE_TYPE_NET) {
-        return obj->u.def->port_uuid;
-    } else if (obj->dev_type == SNIC_DEVICE_TYPE_BLK) {
-        return obj->u.diskdef->attachmentid;
-    }
-    return NULL;
-}
-
-
 static int
 virSnicDevObjListAddLocked(virSnicDevObjListPtr list,
                            const char *name,
@@ -210,6 +200,7 @@ virSnicDevObjListAssignNetDef(virSnicDevObjListPtr list,
         virSnicDevObjEndAPI(&obj);
         goto cleanup;
     }
+    obj->uuid = g_strdup(uuid);
     obj->u.def = def;
     obj->dev_type = SNIC_DEVICE_TYPE_NET;
 cleanup:
@@ -241,6 +232,7 @@ virSnicDevObjListAssignDiskDef(virSnicDevObjListPtr list,
         virSnicDevObjEndAPI(&obj);
         goto cleanup;
     }
+    obj->uuid = g_strdup(uuid);
     obj->u.diskdef = def;
     obj->dev_type = SNIC_DEVICE_TYPE_BLK;
 cleanup:
@@ -327,7 +319,6 @@ cleanup:
 }
 
 
-
 int
 virSnicDevObjListAdd(virSnicDevObjListPtr list,
                         const char *uuid,
@@ -346,6 +337,8 @@ virSnicDevObjListAdd(virSnicDevObjListPtr list,
     if (virSnicDevObjListAddLocked(list, uuid, obj) < 0) {
         goto cleanup;
     }
+    VIR_FREE(obj->uuid);
+    obj->uuid = g_strdup(uuid);
     ret = 0;
 cleanup:
     virObjectRWUnlock(list);
@@ -361,7 +354,7 @@ virSnicDevObjListRemove(virSnicDevObjListPtr list,
     virObjectUnlock(obj);
     virObjectRWLockWrite(list);
     virObjectLock(obj);
-    virHashRemoveEntry(list->objs, virSnicDevObjGetUUID(obj));
+    virHashRemoveEntry(list->objs, obj->uuid);
     virObjectUnlock(obj);
     virObjectUnref(obj);
     virObjectRWUnlock(list);
