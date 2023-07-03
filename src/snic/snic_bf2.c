@@ -842,9 +842,6 @@ virSnicBF2DetachUserNetwork(virDomainDefPtr def G_GNUC_UNUSED,
     }
 
     ret = SnicAgentDetachUserNetwork(sdevObj->u.def->port_uuid);
-    if (ret < 0) {
-        sdevObj->status |= VIR_SNIC_DEV_STATUS_AGENT_ABNORMAL;
-    }
     virSnicDevObjEndAPI(&sdevObj);
     return ret;
 }
