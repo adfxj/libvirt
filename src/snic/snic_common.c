@@ -248,10 +248,5 @@ virSNICDevQueryListFree(virSNICDevQueryListPtr list)
 
 char *virSNICMakeDanglingUUID(const char *orginalUuid)
 {
-    size_t len = VIR_UUID_STRING_BUFLEN + 16;
-    char *uuid;
-
-    uuid = g_malloc0(len);
-    g_snprintf(uuid, len, "%s-dangling", orginalUuid);
-    return uuid;
+    return g_strdup_printf("%s-dangling", orginalUuid);
 }
