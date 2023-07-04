@@ -777,13 +777,13 @@ virSnicBF2DeallocDiskVF(const virDomainDef *def G_GNUC_UNUSED,
 
 
 static int
-virSnicBF2AddVdpaVf(struct snicDriver *drv G_GNUC_UNUSED,
-                    const char *path, const char *bdf)
+virSnicBF2AddVdpaVf(const char *path, const char *bdf,
+                    const char *dom, const char *clnt_id)
 {
-    if (SnicVdpaAddVF(path, bdf) < 0) {
+    if (SnicVdpaAddVF(path, bdf, dom, clnt_id) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
-                       _("Failed to add vf %s socket %s to vdpa"),
-                       bdf, path);
+                       _("Failed to add vf %s socket %s to vdpa for %s id %s"),
+                       bdf, path, dom ?: "", clnt_id ?: "");
         return -1;
     }
 
@@ -792,13 +792,13 @@ virSnicBF2AddVdpaVf(struct snicDriver *drv G_GNUC_UNUSED,
 
 
 static int
-virSnicBF2DelVdpaVf(struct snicDriver *drv G_GNUC_UNUSED,
-                    const char *path, const char *bdf)
+virSnicBF2DelVdpaVf(const char *path, const char *bdf,
+                    const char *dom, const char *clnt_id)
 {
-    if (SnicVdpaDelVF(bdf) < 0) {
+    if (SnicVdpaDelVF(path, bdf, dom, clnt_id) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
-                       _("Failed to remove vf %s socket %s from vdpa"),
-                       bdf, path);
+                       _("Failed to remove vf %s socket %s from vdpa for %s id %s"),
+                       bdf, path, dom ?: "", clnt_id ?: "");
         return -1;
     }
 
@@ -917,7 +917,8 @@ virSnicBF2InterfaceAttach(virDomainDefPtr def, virDomainNetDefPtr net)
     }
     virDomainNetSetSnicVFState(net, VIR_SNIC_VF_STATE_PROVISIONED);
 
-    ret = virSnicBF2AddVdpaVf(NULL, net->data.snic.vhu->data.nix.path, bdfstr);
+    ret = virSnicBF2AddVdpaVf(net->data.snic.vhu->data.nix.path, bdfstr,
+                              def->name, "bf2_net");
     if (ret < 0) {
         goto cleanup;
     }
@@ -962,7 +963,8 @@ virSnicBF2InterfaceDetach(virDomainDefPtr def,
 
     virUUIDFormat(net->data.snic.uuid, port_uuid);
     bdfstr = virPCIDeviceAddressAsString(net->data.snic.vf_addr);
-    if (virSnicBF2DelVdpaVf(NULL, net->data.snic.vhu->data.nix.path, bdfstr) < 0) {
+    if (virSnicBF2DelVdpaVf(net->data.snic.vhu->data.nix.path, bdfstr,
+                            def->name, "bf2_net") < 0) {
         status |= VIR_SNIC_DEV_STATUS_VDPA_DANGLING;
         VIR_ERROR(_("Failed to delete net vdpa vf %s for port_uuid %s"),
                     bdfstr, port_uuid);
@@ -1021,7 +1023,8 @@ virSnicBF2StorageAttach(const virDomainDefPtr def, virDomainDiskDefPtr disk)
    }
    virDomainDiskSetSnicVFState(disk, VIR_SNIC_VF_STATE_PROVISIONED);
 
-   ret = virSnicBF2AddVdpaVf(NULL, disk->src->vhostuser->data.nix.path, bdfstr);
+   ret = virSnicBF2AddVdpaVf(disk->src->vhostuser->data.nix.path, bdfstr,
+                             def->name, "bf2_blk");
    if (ret < 0) {
        goto cleanup;
    }
@@ -1068,7 +1071,8 @@ virSnicBF2StorageDetach(virDomainDefPtr def, virDomainDiskDefPtr disk)
     }
 
     bdfstr = virPCIDeviceAddressAsString(snic->vf_addr);
-    if (virSnicBF2DelVdpaVf(NULL, disk->src->vhostuser->data.nix.path, bdfstr) < 0) {
+    if (virSnicBF2DelVdpaVf(disk->src->vhostuser->data.nix.path, bdfstr,
+                            def->name, "bf2_blk") < 0) {
         status |= VIR_SNIC_DEV_STATUS_VDPA_DANGLING;
         VIR_ERROR(_("Failed to delete disk vdpa vf %s"), bdfstr);
         ret = -1;

@@ -283,6 +283,8 @@ static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList, SnicRecSyncFl
     virSnicDevObjListPtr devList = virSnicBF2GetSnicDevObjList();
     virSNICDevQueryItemPtr item;
     virSnicDevObjPtr devObj;
+    const char *clnt_id;
+    char *unix_path = NULL;
     char *newUuid;
     char *vf_str;
     int i;
@@ -296,12 +298,19 @@ static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList, SnicRecSyncFl
             newUuid = virSNICMakeDanglingUUID(item->uuid);
             devObj = virSnicDevObjListLookupByUUID(devList, newUuid);
             vf_str = virPCIDeviceAddressAsString(&item->vf_addr);
+            if (item->dev_type == SNIC_DEVICE_TYPE_NET) {
+                 unix_path = devObj ? devObj->u.def->unix_path : NULL;
+                 clnt_id = "rec_net";
+            } else {
+                 unix_path = devObj ? devObj->u.diskdef->unix_path : NULL;
+                 clnt_id = "rec_blk";
+            }
             VIR_INFO("Deleting unused %s vf %s from vdpa",
                      item->dev_type == SNIC_DEVICE_TYPE_NET ? "net" :"blk",
                      vf_str);
-            if (SnicVdpaDelVF(vf_str) < 0) {
-                VIR_ERROR("Failed to delete unused %s with vdpa, vf: %s, set status to VDPA_DANGLING",
-                          item->dev_type == SNIC_DEVICE_TYPE_NET ? "net dev" : "blk dev", vf_str);
+            if (SnicVdpaDelVF(unix_path, vf_str, NULL, clnt_id) < 0) {
+                VIR_ERROR("Failed to delete unused %s with vdpa, vf: %s path: %s, set status to VDPA_DANGLING",
+                          item->dev_type == SNIC_DEVICE_TYPE_NET ? "net dev" : "blk dev", vf_str, unix_path);
                 if (!devObj) {
                     if (SnicRecAddDanglingSnicDevObj(&item->vf_addr, item->uuid,
                                                      VIR_SNIC_DEV_STATUS_VDPA_DANGLING,
@@ -334,6 +343,7 @@ static int SnicRecSyncVdpaState(virSNICDevQueryListPtr abnormalList, SnicRecSync
      virSnicDevObjListPtr devList = virSnicBF2GetSnicDevObjList();
      virSnicDevObjPtr devObj;
      virSNICDevQueryItemPtr item;
+     const char *clnt_id;
      char *unix_path;
      char *vf_str;
      int i;
@@ -347,8 +357,10 @@ static int SnicRecSyncVdpaState(virSNICDevQueryListPtr abnormalList, SnicRecSync
          if (devObj && (devObj->status & VIR_SNIC_DEV_STATUS_VDPA_ABNORMAL)) {
              if ((item->dev_type == SNIC_DEVICE_TYPE_NET) && (flag & SNIC_REC_SYNC_FLAG_NET)) {
                  unix_path = devObj->u.def->unix_path;
+                 clnt_id = "rec_net";
              } else if ((item->dev_type == SNIC_DEVICE_TYPE_BLK) && (flag & SNIC_REC_SYNC_FLAG_BLK)) {
                  unix_path = devObj->u.diskdef->unix_path;;
+                 clnt_id = "rec_blk";
              } else {
                  goto releaseobj;
              }
@@ -356,7 +368,7 @@ static int SnicRecSyncVdpaState(virSNICDevQueryListPtr abnormalList, SnicRecSync
              VIR_INFO("Syncing %s vf %s with vdpa",
                       item->dev_type == SNIC_DEVICE_TYPE_NET ? "net" : "blk",
                       vf_str);
-             ret = SnicVdpaAddVF(unix_path, vf_str);
+             ret = SnicVdpaAddVF(unix_path, vf_str, NULL, clnt_id);
              if (ret < 0) {
                  VIR_ERROR("Failed to sync %s with vdpa, vf: %s path: %s",
                            item->dev_type == SNIC_DEVICE_TYPE_NET ? "net dev" : "blk dev",

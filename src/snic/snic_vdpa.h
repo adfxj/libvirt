@@ -45,9 +45,11 @@ virJSONRPCClientPtr
 SnicVdpaGetRpcClient(void);
 
 int
-SnicVdpaAddVF(const char *path, const char *bdf);
+SnicVdpaAddVF(const char *path, const char *bdf,
+              const char *dom, const char *clnt_id);
 int
-SnicVdpaDelVF(const char *bdf);
+SnicVdpaDelVF(const char *path, const char *bdf,
+              const char *dom, const char *clnt_id);
 
 virSNICDevQueryListPtr
 SnicVdpaQuery(void);

@@ -330,7 +330,8 @@ SnicVdpaGetRpcClient(void)
 
 
 int
-SnicVdpaAddVF(const char *path, const char *bdf)
+SnicVdpaAddVF(const char *path, const char *bdf,
+              const char *dom, const char *clnt_id)
 {
     const char *method = "vf";
     virJSONValuePtr params = NULL;
@@ -341,6 +342,8 @@ SnicVdpaAddVF(const char *path, const char *bdf)
                                  "b:add", true,
                                  "s:vfdev", bdf,
                                  "s:socket_file", path,
+                                 "s:dom", dom ?: "",
+                                 "s:clnt", clnt_id ?: "",
                                  NULL) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        "Failed to create parameters for json-rpc method '%s'",
@@ -361,7 +364,8 @@ SnicVdpaAddVF(const char *path, const char *bdf)
 
 
 int
-SnicVdpaDelVF(const char *bdf)
+SnicVdpaDelVF(const char *path, const char *bdf,
+              const char *dom, const char *clnt_id)
 {
     const char *method = "vf";
     virJSONValuePtr params = NULL;
@@ -371,6 +375,9 @@ SnicVdpaDelVF(const char *bdf)
                                  "s:action", method,
                                  "b:remove", true,
                                  "s:vfdev", bdf,
+                                 "s:socket_file", path ?: "",
+                                 "s:dom", dom ?: "",
+                                 "s:clnt", clnt_id ?: "",
                                  NULL) < 0) {
         virReportError(VIR_ERR_INTERNAL_ERROR,
                        "Failed to create parameters for json-rpc method '%s'",
