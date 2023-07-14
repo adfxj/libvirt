@@ -1369,10 +1369,6 @@ qemuDomainAttachNetDevice(virQEMUDriverPtr driver,
         if (!(charDevAlias = qemuAliasChardevFromDevAlias(net->info.alias)))
             goto cleanup;
 
-        if (virNetDevOpenvswitchGetVhostuserIfname(net->data.snic.vhu->data.nix.path,
-                                                   &net->ifname) < 0)
-            goto cleanup;
-
         if (virSnicInterfaceAttach(vm->def, net) < 0)
             goto cleanup;
         vdpavf_attached = true;

@@ -8440,10 +8440,6 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
         if (qemuInterfaceSnicvhuConnect(driver, logManager, secManager,
                                         cmd, def, net, qemuCaps, &chardev) < 0)
             goto cleanup;
-
-        if (virNetDevOpenvswitchGetVhostuserIfname(net->data.snic.vhu->data.nix.path,
-                                                   &net->ifname) < 0)
-            goto cleanup;
         break;
 
     case VIR_DOMAIN_NET_TYPE_USER:
