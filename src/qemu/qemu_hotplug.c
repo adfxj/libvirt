@@ -783,7 +783,9 @@ qemuDomainAttachDiskGeneric(virQEMUDriverPtr driver,
 
  cleanup:
     if (ret < 0) {
-        virSnicStorageDetach(vm->def, disk);
+        if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
+            virSnicStorageDetach(vm->def, disk);
+        }
         ignore_value(qemuDomainStorageSourceChainAccessRevoke(driver, vm, disk->src));
     }
     qemuDomainSecretDiskDestroy(disk);

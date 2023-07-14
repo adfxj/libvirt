@@ -1055,7 +1055,7 @@ virSnicBF2StorageDetach(virDomainDefPtr def, virDomainDiskDefPtr disk)
     if (!disk->src) {
         return -1;
     }
-    if (!snic->vf_addr) {
+    if (!snic || !snic->vf_addr) {
         return ret;
     }
 
