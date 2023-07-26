@@ -10156,7 +10156,8 @@ qemuDomainBlockResize(virDomainPtr dom,
         goto endjob;
     }
 
-    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
         virReportError(VIR_ERR_OPERATION_UNSUPPORTED, "%s",
                        _("block resize is not supported for vhostuser disk"));
         goto endjob;
@@ -10254,7 +10255,8 @@ qemuDomainBlocksStatsGather(virQEMUDriverPtr driver,
             goto cleanup;
         }
 
-        if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+        if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+            virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
             virReportError(VIR_ERR_OPERATION_UNSUPPORTED, "%s",
                            _("block stats are not supported for vhostuser disk"));
             goto cleanup;
@@ -10316,7 +10318,8 @@ qemuDomainBlocksStatsGather(virQEMUDriverPtr driver,
             entryname = disk->info.alias;
 
             /* No stats to report for vhost-user disk */
-            if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER)
+            if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+                virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC)
                 continue;
 
             if (blockdev && QEMU_DOMAIN_DISK_PRIVATE(disk)->qomName)
@@ -10958,7 +10961,8 @@ qemuDomainBlockPeek(virDomainPtr dom,
     if (!(disk = qemuDomainDiskByName(vm->def, path)))
         goto cleanup;
 
-    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
         virReportError(VIR_ERR_OPERATION_UNSUPPORTED, "%s",
                        _("peeking is not supported for vhostuser disk"));
         goto cleanup;
@@ -11321,7 +11325,8 @@ qemuDomainGetBlockInfo(virDomainPtr dom,
         goto endjob;
     }
 
-    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
         virReportError(VIR_ERR_OPERATION_UNSUPPORTED, "%s",
                        _("block info is not supported for vhostuser disk"));
         goto endjob;
@@ -16256,7 +16261,8 @@ typedef enum {
 static bool
 qemuDomainDiskBlockIoTuneIsSupported(virStorageSourcePtr src)
 {
-    if (virStorageSourceGetActualType(src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(src) == VIR_STORAGE_TYPE_SNIC) {
         virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
                        _("a block I/O throttling is not supported for vhostuser disk"));
         return false;
@@ -18810,7 +18816,8 @@ qemuDomainGetStatsBlockExportDisk(virDomainDiskDefPtr disk,
     }
 
     /* vhost-user disk doesn't support getting block stats */
-    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
         if (qemuDomainGetStatsBlockExportHeader(disk, disk->src, *recordnr,
                                                 params) < 0) {
             return -1;
@@ -20073,7 +20080,8 @@ qemuDomainSetBlockThreshold(virDomainPtr dom,
     if (!(src = qemuDomainGetStorageSourceByDevstr(dev, vm->def)))
         goto endjob;
 
-    if (virStorageSourceGetActualType(src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(src) == VIR_STORAGE_TYPE_SNIC) {
         virReportError(VIR_ERR_OPERATION_UNSUPPORTED, "%s",
                        _("setting device threshold is not supported for vhostuser disk"));
         goto endjob;

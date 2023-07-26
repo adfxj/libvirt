@@ -1062,11 +1062,9 @@ qemuGetDriveSourceString(virStorageSourcePtr src,
             return -1;
         break;
 
-    case VIR_STORAGE_TYPE_SNIC:
-        break;
-
     case VIR_STORAGE_TYPE_VOLUME:
     case VIR_STORAGE_TYPE_NVME:
+    case VIR_STORAGE_TYPE_SNIC:
     case VIR_STORAGE_TYPE_VHOST_USER:
     case VIR_STORAGE_TYPE_NONE:
     case VIR_STORAGE_TYPE_LAST:
@@ -1682,7 +1680,8 @@ qemuBuildDiskDeviceStr(const virDomainDef *def,
         break;
 
     case VIR_DOMAIN_DISK_BUS_VIRTIO:
-        if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+        if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+            virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
             if (qemuBuildVirtioDevStr(&opt, "vhost-user-blk", qemuCaps,
                                       VIR_DOMAIN_DEVICE_DISK, disk) < 0) {
                 return NULL;
@@ -1750,7 +1749,8 @@ qemuBuildDiskDeviceStr(const virDomainDef *def,
         virQEMUCapsGet(qemuCaps, QEMU_CAPS_DISK_SHARE_RW))
         virBufferAddLit(&opt, ",share-rw=on");
 
-    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
         backendAlias = qemuDomainGetVhostUserChrAlias(disk->info.alias);
 
         virBufferAsprintf(&opt, ",chardev=%s", backendAlias);
@@ -2011,7 +2011,8 @@ qemuBuildDiskSourceCommandLine(virCommandPtr cmd,
     g_autofree char *copyOnReadPropsStr = NULL;
     size_t i;
 
-    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
         if (!(data = qemuBuildStorageSourceChainAttachPrepareChardev(disk)))
             return -1;
     } else if (virQEMUCapsGet(qemuCaps, QEMU_CAPS_BLOCKDEV) &&

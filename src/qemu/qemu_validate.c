@@ -2940,7 +2940,8 @@ qemuValidateDomainDeviceDefDisk(const virDomainDiskDef *disk,
         return -1;
     }
 
-    if (disk->src->type == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (disk->src->type == VIR_STORAGE_TYPE_VHOST_USER ||
+        disk->src->type == VIR_STORAGE_TYPE_SNIC) {
         if (!virQEMUCapsGet(qemuCaps, QEMU_CAPS_DEVICE_VHOST_USER_BLK)) {
             virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
                            _("vhostuser disk is not supported with this QEMU binary"));
@@ -4064,7 +4065,7 @@ qemuValidateDomainDeviceDefFS(virDomainFSDefPtr fs,
         }
         if (qemuValidateDomainDefVhostUserRequireSharedMemory(def, "virtiofs",
                                                               qemuCaps) < 0) {
-             return -1;
+            return -1;
         }
         break;
 

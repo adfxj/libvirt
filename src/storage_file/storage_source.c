@@ -28,6 +28,7 @@
 #include "storage_file_backend.h"
 #include "storage_file_probe.h"
 #include "storage_source.h"
+#include "storage_source_conf.h"
 #include "viralloc.h"
 #include "virerror.h"
 #include "virfile.h"
@@ -1640,6 +1641,7 @@ virStorageSourceUpdatePhysicalSize(virStorageSourcePtr src,
     /* We shouldn't get VOLUME, but the switch requires all cases */
     case VIR_STORAGE_TYPE_VOLUME:
     case VIR_STORAGE_TYPE_NVME:
+    case VIR_STORAGE_TYPE_SNIC:
     case VIR_STORAGE_TYPE_VHOST_USER:
     case VIR_STORAGE_TYPE_NONE:
     case VIR_STORAGE_TYPE_LAST:

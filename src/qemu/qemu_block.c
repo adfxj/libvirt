@@ -1116,6 +1116,7 @@ qemuBlockStorageSourceGetBackendProps(virStorageSourcePtr src,
             return NULL;
         break;
 
+    case VIR_STORAGE_TYPE_SNIC:
     case VIR_STORAGE_TYPE_VHOST_USER:
         virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
                        _("unable to create blockdev props for vhostuser disk type"));
@@ -1133,7 +1134,6 @@ qemuBlockStorageSourceGetBackendProps(virStorageSourcePtr src,
         return NULL;
 
     case VIR_STORAGE_TYPE_NETWORK:
-    case VIR_STORAGE_TYPE_SNIC:
         switch ((virStorageNetProtocol) src->protocol) {
         case VIR_STORAGE_NET_PROTOCOL_GLUSTER:
             driver = "gluster";
@@ -2539,7 +2539,6 @@ qemuBlockStorageSourceCreateGetStorageProps(virStorageSourcePtr src,
         break;
 
     case VIR_STORAGE_TYPE_NETWORK:
-    case VIR_STORAGE_TYPE_SNIC:
         switch ((virStorageNetProtocol) src->protocol) {
         case VIR_STORAGE_NET_PROTOCOL_GLUSTER:
             driver = "gluster";
@@ -2584,6 +2583,7 @@ qemuBlockStorageSourceCreateGetStorageProps(virStorageSourcePtr src,
     case VIR_STORAGE_TYPE_DIR:
     case VIR_STORAGE_TYPE_VOLUME:
     case VIR_STORAGE_TYPE_NVME:
+    case VIR_STORAGE_TYPE_SNIC:
     case VIR_STORAGE_TYPE_VHOST_USER:
         return 0;
 

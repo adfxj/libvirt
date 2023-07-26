@@ -39,6 +39,7 @@
 #include "viralloc.h"
 #include "virfile.h"
 #include "virscsihost.h"
+#include "virstoragefile.h"
 #include "virstring.h"
 #include "virlog.h"
 #include "virvhba.h"

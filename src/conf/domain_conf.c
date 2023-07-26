@@ -1383,12 +1383,6 @@ virDomainDefGetMetadataNodeContent(virDomainDefPtr def,
                                    const char *node_name);
 
 
-static void
-virDomainChrSourceDefFormat(virBufferPtr buf,
-                            virDomainChrSourceDefPtr def,
-                            unsigned int flags);
-
-
 static int
 virDomainChrSourceReconnectDefParseXML(virDomainChrSourceReconnectDefPtr def,
                                        xmlNodePtr node,
@@ -5375,7 +5369,8 @@ virDomainDiskDefPostParse(virDomainDiskDefPtr disk,
     }
 
     /* vhost-user doesn't allow us to snapshot, disable snapshots by default */
-    if (disk->src->type == VIR_STORAGE_TYPE_VHOST_USER &&
+    if ((disk->src->type == VIR_STORAGE_TYPE_VHOST_USER ||
+        disk->src->type == VIR_STORAGE_TYPE_SNIC) &&
         disk->snapshot == VIR_DOMAIN_SNAPSHOT_LOCATION_DEFAULT) {
         disk->snapshot = VIR_DOMAIN_SNAPSHOT_LOCATION_NONE;
     }
@@ -6295,12 +6290,13 @@ virDomainDiskVhostUserValidate(const virDomainDiskDef *disk)
     }
 
     /* Unsupported driver elements */
-
+#if 0
     if (disk->src->metadataCacheMaxSize > 0) {
         virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
                        _("metadata_cache is not supported with vhostuser disk"));
         return -1;
     }
+#endif
 
     /* Unsupported disk elements */
 
@@ -10067,9 +10063,6 @@ virDomainDiskSourceSnicParse(xmlNodePtr node,
     /* config file currently only works with remote disks */
     src->configFile = virXPathString("string(./config/@file)", ctxt);
 
-    if (virDomainStorageNetworkParseHosts(node, ctxt, &src->hosts, &src->nhosts) < 0)
-        return -1;
-
     virStorageSourceNetworkAssignDefaultPorts(src);
 
     virStorageSourceInitiatorParseXML(ctxt, &src->initiator);
@@ -11170,10 +11163,17 @@ virDomainDiskDefParseXML(virDomainXMLOptionPtr xmlopt,
             goto error;
         }
 
+        if (!(def->src->vhostuser = virDomainChrSourceDefNew(xmlopt))) {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           _("Missing attachment id for snic disk"));
+            goto error;
+        }
+
         virUUIDFormat(def->attachmentid, attachidstr);
-        def->src->vhu_path = g_strdup_printf(SNIC_VHU_PRIFIX"%s.blk",
-                                                       attachidstr);
-        def->src->vhu_listen = true;
+        def->src->vhostuser->type = VIR_DOMAIN_CHR_TYPE_UNIX;
+        def->src->vhostuser->data.nix.path = g_strdup_printf(SNIC_VHU_PRIFIX"%s.blk",
+                                                             attachidstr);
+        def->src->vhostuser->data.nix.listen = true;
     }
 
     /* Reset def->src->type in case when 'source' was not present */
@@ -26069,14 +26069,31 @@ virDomainDiskSourceFormatNetwork(virBufferPtr attrBuf,
     if (src->timeout)
         virBufferAsprintf(childBuf, "<timeout seconds='%llu'/>\n", src->timeout);
 
-    if (src->vhu_path) {
+    if (src->vhostuser) {
         virBufferAddLit(childBuf, "<source type='unix'");
-        virBufferEscapeString(childBuf, " path='%s'", src->vhu_path);
+        virBufferEscapeString(childBuf, " path='%s'", src->vhostuser->data.nix.path);
         virBufferAsprintf(childBuf, " mode='%s'/>\n",
-                          src->vhu_listen ?  "server" : "client");
+                          src->vhostuser->data.nix.listen ?  "server" : "client");
     }
 
     return 0;
+}
+
+
+static void
+virDomainChrSourceReconnectDefFormat(virBufferPtr buf,
+                                     virDomainChrSourceReconnectDefPtr def);
+
+
+static void
+virDomainDiskSourceVhostuserFormat(virBufferPtr attrBuf,
+                                   virBufferPtr childBuf,
+                                   virDomainChrSourceDefPtr vhostuser)
+{
+    virBufferAddLit(attrBuf, " type='unix'");
+    virBufferAsprintf(attrBuf, " path='%s'", vhostuser->data.nix.path);
+
+    virDomainChrSourceReconnectDefFormat(childBuf, &vhostuser->data.nix.reconnect);
 }
 
 
@@ -26154,23 +26171,6 @@ virDomainDiskSourceNVMeFormat(virBufferPtr attrBuf,
                           virTristateBoolTypeToString(nvme->managed));
     virBufferAsprintf(attrBuf, " namespace='%llu'", nvme->namespc);
     virPCIDeviceAddressFormat(childBuf, nvme->pciAddr, false);
-}
-
-
-static void
-virDomainChrSourceReconnectDefFormat(virBufferPtr buf,
-                                     virDomainChrSourceReconnectDefPtr def);
-
-
-static void
-virDomainDiskSourceVhostuserFormat(virBufferPtr attrBuf,
-                                   virBufferPtr childBuf,
-                                   virDomainChrSourceDefPtr vhostuser)
-{
-    virBufferAddLit(attrBuf, " type='unix'");
-    virBufferAsprintf(attrBuf, " path='%s'", vhostuser->data.nix.path);
-
-    virDomainChrSourceReconnectDefFormat(childBuf, &vhostuser->data.nix.reconnect);
 }
 
 
@@ -26632,6 +26632,7 @@ virDomainDiskDefFormat(virBufferPtr buf,
         virBufferAsprintf(buf, " sgio='%s'", sgio);
 
     if (def->snapshot &&
+        def->src->type != VIR_STORAGE_TYPE_SNIC &&
         !(def->snapshot == VIR_DOMAIN_SNAPSHOT_LOCATION_NONE &&
           def->src->readonly))
         virBufferAsprintf(buf, " snapshot='%s'",

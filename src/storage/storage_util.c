@@ -722,7 +722,7 @@ storageBackendBuildQemuImgEncriptionOpts(virBufferPtr buf,
                                          virStorageEncryptionInfoDefPtr encinfo,
                                          const char *alias)
 {
-        const char *encprefix;
+    const char *encprefix;
 
     if (format == VIR_STORAGE_FILE_QCOW2) {
         virBufferAddLit(buf, "encrypt.format=luks,");

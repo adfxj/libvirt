@@ -21,6 +21,11 @@
 
 #include <config.h>
 
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+
 #include "viralloc.h"
 #include "viruuid.h"
 #include "virerror.h"
@@ -30,6 +35,8 @@
 #include "virstring.h"
 #include "virbuffer.h"
 #include "virsecret.h"
+#include "virstoragefile.h"
+#include "virfile.h"
 
 #define VIR_FROM_THIS VIR_FROM_STORAGE
 

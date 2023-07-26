@@ -10440,7 +10440,8 @@ qemuDomainPrepareDiskSource(virDomainDiskDefPtr disk,
 {
     /* Nothing to prepare as it will use -chardev instead
      * of -blockdev/-drive option. */
-    if (disk->src->type == VIR_STORAGE_TYPE_VHOST_USER)
+    if (disk->src->type == VIR_STORAGE_TYPE_VHOST_USER ||
+        disk->src->type == VIR_STORAGE_TYPE_SNIC)
         return 0;
 
     qemuDomainPrepareDiskCachemode(disk);
@@ -10933,7 +10934,8 @@ qemuDomainDiskBlockJobIsSupported(virDomainObjPtr vm,
         return false;
     }
 
-    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
         virReportError(VIR_ERR_OPERATION_UNSUPPORTED,
                        _("block jobs are not supported on vhostuser disk '%s'"),
                        disk->dst);
