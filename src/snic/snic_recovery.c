@@ -213,8 +213,8 @@ static int SnicRecCleanAgentState(virSNICDevQueryListPtr queryList)
             devObj->status &= ~VIR_SNIC_DEV_STATUS_AGENT_DANGLING;
             if (!(devObj->status & VIR_SNIC_DEV_STATUS_DANGLING_MASK)) {
                 virSnicDevObjListRemove(devList, devObj);
-                virSnicDevObjEndAPI(&devObj);
             }
+            virSnicDevObjEndAPI(&devObj);
         }
         VIR_FREE(newUuid);
         VIR_FREE(vf_str);
@@ -312,8 +312,8 @@ static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList)
             devObj->status &= ~VIR_SNIC_DEV_STATUS_VDPA_DANGLING;
             if (!(devObj->status & VIR_SNIC_DEV_STATUS_DANGLING_MASK)) {
                 virSnicDevObjListRemove(devList, devObj);
-                virSnicDevObjEndAPI(&devObj);
             }
+            virSnicDevObjEndAPI(&devObj);
         }
         VIR_FREE(newUuid);
         VIR_FREE(vf_str);
