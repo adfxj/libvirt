@@ -152,14 +152,18 @@ virSnicDevObjListDispose(void *obj)
 {
     virSnicDevObjListPtr list = obj;
 
+    virObjectRWLockWrite(list);
     virHashFree(list->objs);
+    list->objs = NULL;
+    virObjectRWUnlock(list);
 }
 
 
 void
-virSnicDevObjListFree(virSnicDevObjListPtr list)
+virSnicDevObjListFree(virSnicDevObjListPtr *list)
 {
-    virObjectUnref(list);
+    virObjectUnref(*list);
+    *list = NULL;
 }
 
 
@@ -183,6 +187,9 @@ virSnicDevObjListAssignNetDef(virSnicDevObjListPtr list,
                               virSNICNetDefPtr def)
 {
     virSnicDevObjPtr obj = NULL;
+
+    if (!list || !list->objs)
+        return NULL;
 
     virObjectRWLockWrite(list);
     if (virHashLookup(list->objs, uuid) != NULL) {
@@ -215,6 +222,9 @@ virSnicDevObjListAssignDiskDef(virSnicDevObjListPtr list,
                                virSNICDiskDefPtr def)
 {
     virSnicDevObjPtr obj = NULL;
+
+    if (!list || !list->objs)
+        return NULL;
 
     virObjectRWLockWrite(list);
     if (virHashLookup(list->objs, uuid) != NULL) {
@@ -264,6 +274,9 @@ virSnicDevObjListLookupByUUID(virSnicDevObjListPtr list,
 {
     virSnicDevObjPtr net = NULL;
 
+    if (!list || !list->objs)
+        return NULL;
+
     virObjectRWLockWrite(list);
     net = virSnicDevObjListLookupByUUIDLocked(list, uuid);
     virObjectRWUnlock(list);
@@ -277,6 +290,9 @@ virSnicDevObjListUpdateNetDef(virSnicDevObjListPtr list,
                               virSNICNetDefPtr def)
 {
     virSnicDevObjPtr obj = NULL;
+
+    if (!list || !list->objs)
+        return NULL;
 
     virObjectRWLockWrite(list);
     obj = virSnicDevObjListLookupByUUIDLocked(list, uuid);
@@ -302,6 +318,9 @@ virSnicDevObjListUpdateDiskDef(virSnicDevObjListPtr list,
 {
     virSnicDevObjPtr obj = NULL;
 
+    if (!list || !list->objs)
+        return NULL;
+
     virObjectRWLockWrite(list);
     obj = virSnicDevObjListLookupByUUIDLocked(list, uuid);
     if (!obj) {
@@ -325,6 +344,9 @@ virSnicDevObjListAdd(virSnicDevObjListPtr list,
                         virSnicDevObjPtr obj)
 {
     int ret = -1;
+
+    if (!list || !list->objs)
+        return -1;
 
     virObjectRWLockWrite(list);
     if (virHashLookup(list->objs, uuid) != NULL) {
@@ -350,6 +372,9 @@ void
 virSnicDevObjListRemove(virSnicDevObjListPtr list,
                         virSnicDevObjPtr obj)
 {
+    if (!list || !list->objs)
+        return;
+
     virObjectRef(obj);
     virObjectUnlock(obj);
     virObjectRWLockWrite(list);
@@ -398,6 +423,9 @@ virSnicDevObjListGetDevStats(virSnicDevObjListPtr list)
     size_t size;
     virSNICDevStatsListPtr statslist = g_new0(virSNICDevStatsList, 1);;
 
+    if (!list || !list->objs)
+        return statslist;
+
     virObjectRWLockWrite(list);
     size = virHashSize(list->objs);
     if (size) {
@@ -437,6 +465,9 @@ int virSnicDevObjListForEach(virSnicDevObjListPtr list,
     struct virSnicDevObjListIterData data = {
         callback, opaque, 0,
     };
+
+    if (!list || !list->objs)
+        return 0;
 
     virObjectRWLockWrite(list);
     virHashForEach(list->objs, virSnicDevObjListHelper, &data);

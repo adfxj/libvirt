@@ -139,6 +139,9 @@ SnicRecAddDanglingSnicDevObj(virPCIDeviceAddressPtr vf_addr,
     virSNICDiskDefPtr snicblk = NULL;
     g_autofree char *newUuid = NULL;
 
+    if (devList)
+        return -1;
+
     if (type == SNIC_DEVICE_TYPE_NET) {
         snicnet = g_new0(virSNICNetDef, 1);
         snprintf(snicnet->port_uuid, sizeof(snicnet->port_uuid), "%s", uuid);
@@ -178,6 +181,9 @@ static int SnicRecCleanAgentState(virSNICDevQueryListPtr queryList)
     char *vf_str;
     int i;
     int ret;
+
+    if (!devList)
+         return 0;
 
     VIR_INFO("Deleting unused vfs from snic-agent");
     for (i = 0; i < queryList->nitems; i++) {
@@ -232,6 +238,9 @@ static int SnicRecSyncAgentState(virSNICDevQueryListPtr abnormalList)
      int i;
      int ret;
 
+     if (!devList)
+         return 0;
+
      VIR_INFO("Try to sync abnormal vfs with snic-agent, abnormal items %zu", abnormalList->nitems);
      for (i = 0; i < abnormalList->nitems; i++) {
          item = abnormalList->items[i];
@@ -274,6 +283,9 @@ static int SnicRecCleanVdpaState(virSNICDevQueryListPtr queryList)
     char *newUuid;
     char *vf_str;
     int i;
+
+    if (!devList)
+        return 0;
 
     VIR_INFO("Deleting unused vfs from vdpa");
     for (i = 0; i < queryList->nitems; i++) {
@@ -334,6 +346,9 @@ static int SnicRecSyncVdpaState(virSNICDevQueryListPtr abnormalList)
      int i;
      int ret;
 
+     if (!devList)
+         return 0;
+
      VIR_INFO("Try to sync abnormal vfs with vdpa, abnormal items %zu", abnormalList->nitems);
      for (i = 0; i < abnormalList->nitems; i++) {
          item = abnormalList->items[i];
@@ -376,8 +391,12 @@ releaseobj:
 static SnicRecSyncStats *SnicRecRefreshStats(bool isVdpa)
 {
     virSnicDevObjListPtr devList = virSnicBF2GetSnicDevObjList();
-    SnicRecSyncStats *syncStats = g_new0(SnicRecSyncStats, 1);
+    SnicRecSyncStats *syncStats = NULL;
 
+    if (!devList)
+        return NULL;
+
+    syncStats = g_new0(SnicRecSyncStats, 1);
     VIR_INFO("Refreshing vf dev stats for %s", isVdpa ? "vdpa" : "snic-agent");
     syncStats->isVdpaStats = isVdpa;
     if (isVdpa) {
@@ -444,7 +463,7 @@ SnicRecCleanDanglingDevs(virSNICDevQueryListPtr agentList,
     int i, j;
 
     VIR_INFO("Try to remove all dangling vfs that only exist in the snic dev object list");
-    if (!agentList || !vdpaList) {
+    if (!devList || !agentList || !vdpaList) {
         return 0;
     }
 

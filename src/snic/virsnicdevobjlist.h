@@ -77,9 +77,9 @@ void
 virSnicDevObjEndAPI(virSnicDevObjPtr *obj);
 
 virSnicDevObjListPtr virSnicDevObjListNew(void);
-void virSnicDevObjListFree(virSnicDevObjListPtr nets);
+void virSnicDevObjListFree(virSnicDevObjListPtr *list);
 virSnicDevObjPtr
-virSnicDevObjListLookupByUUID(virSnicDevObjListPtr nets,
+virSnicDevObjListLookupByUUID(virSnicDevObjListPtr list,
                               const char *uuid);
 virSnicDevObjPtr
 virSnicDevObjListAssignNetDef(virSnicDevObjListPtr nets,
@@ -102,7 +102,7 @@ virSnicDevObjListAdd(virSnicDevObjListPtr list,
                         const char *uuid,
                         virSnicDevObjPtr obj);
 void
-virSnicDevObjListRemove(virSnicDevObjListPtr nets,
+virSnicDevObjListRemove(virSnicDevObjListPtr list,
                         virSnicDevObjPtr obj);
 
 virSNICDevStatsListPtr

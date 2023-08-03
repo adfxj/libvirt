@@ -230,7 +230,7 @@ virSnicBF2Cleanup(void)
     virSnicConfDispose();
     SnicVdpaDeinit();
     SnicAgentDeinit();
-    virSnicDevObjListFree(bf2State.snic_devs);
+    virSnicDevObjListFree(&bf2State.snic_devs);
     virMutexDestroy(&bf2State.lock);
     return 0;
 }
