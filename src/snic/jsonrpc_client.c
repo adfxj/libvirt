@@ -330,6 +330,11 @@ virJSONRPCClientRecv(virNetSocketPtr sock)
                            "Failed to receive rpc reply");
             return NULL;
         }
+        if (size_recv == 0) {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           "Receive rpc reply timeout or peer closed");
+            return NULL;
+        }
 
         VIR_DEBUG("jrpc reply: %s", reply);
         jreply = virJSONValueFromString(reply);

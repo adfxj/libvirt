@@ -30,6 +30,7 @@
 
 #define VIR_FROM_THIS VIR_FROM_SNIC
 #define METHOD_SNIC_VDPA_HEARTBEAT "hb"
+#define SNIC_VDPA_HEARTBEAT_TIMEOUT_SEC 5
 
 VIR_LOG_INIT("snic.snic_vdpa");
 
@@ -105,7 +106,7 @@ SnicVdpaHandleHeartbeat(void *opaque G_GNUC_UNUSED)
         return -1;
     }
 
-    if (SnicVdpaRequest(METHOD_SNIC_VDPA_HEARTBEAT, params, &resp) < 0) {
+    if (SnicVdpaRequestTimeout(METHOD_SNIC_VDPA_HEARTBEAT, params, SNIC_VDPA_HEARTBEAT_TIMEOUT_SEC, &resp) < 0) {
         return -1;
     }
 
