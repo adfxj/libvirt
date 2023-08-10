@@ -2449,6 +2449,43 @@ qemuMigrationSrcBeginPhase(virQEMUDriverPtr driver,
         if (!qemuDomainCheckABIStability(driver, vm, def))
             return NULL;
 
+        if (flags & VIR_MIGRATE_LIVE && vm->def && vm->def->ndisks) {
+            size_t i, j;
+            for (i = 0; i < vm->def->ndisks; i++) {
+                virStorageSourcePtr src_disk = vm->def->disks[i]->src;
+                if (!src_disk || src_disk->type != VIR_STORAGE_TYPE_SNIC ||
+                    !src_disk->snic) {
+                    continue;
+                }
+                for (j = 0; j < def->ndisks; j++) {
+                    char uuid[VIR_UUID_STRING_BUFLEN];
+                    virStorageSourcePtr dst_disk = def->disks[j]->src;
+                    if (!dst_disk || dst_disk->type != VIR_STORAGE_TYPE_SNIC ||
+                        !dst_disk->snic) {
+                        continue;
+                    }
+                    if (memcmp(src_disk->snic->attachmentid, dst_disk->snic->attachmentid, VIR_UUID_BUFLEN)) {
+                        continue;
+                    }
+                    virUUIDFormat(src_disk->snic->attachmentid, uuid);
+                    if (!src_disk->snic->pool || !src_disk->snic->volume ||
+                        !dst_disk->snic->pool || !dst_disk->snic->volume ||
+                        strcmp(src_disk->snic->pool, dst_disk->snic->pool) ||
+                        strcmp(src_disk->snic->volume, dst_disk->snic->volume) ||
+                        memcmp(src_disk->snic->clusterid, dst_disk->snic->clusterid, VIR_UUID_BUFLEN)) {
+                        VIR_ERROR("Migrate vm %s snic block with possible conflicted attachmentid %s",
+                                  vm->def->name, uuid);
+                        continue;
+                    }
+                    VIR_ERROR("Failed to migrate vm %s snic block with conflicted attachmentid %s ",
+                              vm->def->name, uuid);
+                    virReportError(VIR_ERR_INVALID_ARG, _("conflicted snic disk attachment %s"),
+                                   uuid);
+                    return NULL;
+                }
+            }
+        }
+
         return qemuDomainDefFormatLive(driver, priv->qemuCaps, def, NULL, false, true);
     } else {
         return qemuDomainDefFormatLive(driver, priv->qemuCaps, vm->def, priv->origCPU,
