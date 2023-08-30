@@ -14,6 +14,13 @@
 #    %define supported_platform 0
 #%endif
 
+%if 0%{?ctyunos}
+	%define rhel 8
+	%define el8 1
+	%define el7 1
+	%define centos 8
+%endif
+
 # On RHEL 7 and older macro _vpath_builddir is not defined.
 %if 0%{?rhel} && 0%{?rhel} <= 7
     %define _vpath_builddir %{_target_platform}
@@ -338,6 +345,7 @@ BuildRequires: librbd-devel
 %if %{with_storage_gluster}
 BuildRequires: glusterfs-api-devel >= 3.4.1
 BuildRequires: glusterfs-devel >= 3.4.1
+BuildRequires: glusterfs-api
 %endif
 %if %{with_storage_sheepdog}
 BuildRequires: sheepdog
