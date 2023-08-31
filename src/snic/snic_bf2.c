@@ -74,19 +74,29 @@ virSnicBF2Probe(struct snicDriver *drv)
 }
 
 
-static bool virSnicBF2IsStatusOK(void)
-{
-    return SnicAgentIsStateOK() && SnicVdpaIsStateOK();
-}
-
-
 static bool virSnicBF2CheckStatus(void)
 {
-    if (!virSnicBF2IsStatusOK()) {
+    bool agent = SnicAgentIsStateOK();
+    bool vdpa = SnicVdpaIsStateOK();
+
+    if (!agent && !vdpa) {
         virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
-                       _("Can't perform action on snic-agent or vdpa that is in abnormal state"));
+                       _("Can't perform action on abnormal snic-agent and vdpa"));
         return false;
     }
+
+    if (!agent) {
+        virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
+                       _("Can't perform action on abnormal snic-agent"));
+        return false;
+    }
+
+    if (!vdpa) {
+        virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
+                       _("Can't perform action on abnormal vdpa"));
+        return false;
+    }
+
     return true;
 }
 

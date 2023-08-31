@@ -111,7 +111,7 @@ static void virSnicDeviceTypeFree(virSnicDeviceTypePtr obj)
  */
 void virSnicConfDispose(void)
 {
-    if (!snic_conf.rpc_server.ip) {
+    if (snic_conf.rpc_server.ip) {
         VIR_FREE(snic_conf.rpc_server.ip);
     }
 
