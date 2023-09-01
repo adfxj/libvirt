@@ -1333,6 +1333,7 @@ qemuValidateNetSupportsCoalesce(virDomainNetType type)
     case VIR_DOMAIN_NET_TYPE_INTERNAL:
     case VIR_DOMAIN_NET_TYPE_UDP:
     case VIR_DOMAIN_NET_TYPE_VDPA:
+    case VIR_DOMAIN_NET_TYPE_SNIC:
     case VIR_DOMAIN_NET_TYPE_LAST:
         break;
     }
@@ -1365,11 +1366,59 @@ qemuValidateDomainVirtioOptions(const virDomainVirtioOptions *virtio,
 
     if (virtio->packed != VIR_TRISTATE_SWITCH_ABSENT &&
         !virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_PACKED_QUEUES)) {
-            virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
-                           _("the packed setting is not supported with this "
-                             "QEMU binary"));
-            return -1;
-        }
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("the packed setting is not supported with this "
+                         "QEMU binary"));
+        return -1;
+    }
+
+    if (virtio->indirect_desc != VIR_TRISTATE_SWITCH_ABSENT &&
+        !virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_INDIRECT_DESC)) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("the indirect_desc setting is not supported with this "
+                         "QEMU binary"));
+        return -1;
+    }
+
+    if (virtio->notify_on_empty != VIR_TRISTATE_SWITCH_ABSENT &&
+        !virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_NOTIFY_ON_EMPTY)) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("the notify_on_empty setting is not supported with this "
+                         "QEMU binary"));
+        return -1;
+    }
+    if (virtio->any_layout != VIR_TRISTATE_SWITCH_ABSENT &&
+        !virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_ANY_LAYOUT)) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("the any_layout setting is not supported with this "
+                         "QEMU binary"));
+        return -1;
+    }
+
+    if (virtio->page_per_vq != VIR_TRISTATE_SWITCH_ABSENT &&
+        !virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_PCI_PAGE_PER_VQ)) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("the page-per-vq setting is not supported with this "
+                         "QEMU binary"));
+        return -1;
+    }
+
+    if (virtio->legacy != VIR_TRISTATE_SWITCH_ABSENT &&
+        !virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_PCI_DISABLE_LEGACY)) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("the disable-legacy setting is not supported with this "
+                         "QEMU binary"));
+        return -1;
+    }
+
+    if (virtio->modern != VIR_TRISTATE_SWITCH_ABSENT &&
+        !virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_PCI_DISABLE_MODERN)) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("the disable-modern setting is not supported with this "
+                         "QEMU binary"));
+        return -1;
+    }
+
     return 0;
 }
 
@@ -1544,6 +1593,14 @@ qemuValidateDomainDeviceDefNetwork(const virDomainNetDef *net,
             virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
                            _("setting MTU is not supported with this "
                              "QEMU binary"));
+            return -1;
+        }
+
+        if (net->driver.virtio.guest.rsc_ext != VIR_TRISTATE_SWITCH_ABSENT &&
+            !virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_NET_GUEST_RSC_EXT)) {
+            virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                           _("virtio guest_rsc_ext option is not supported "
+                             "with this QEMU binary"));
             return -1;
         }
 
@@ -2638,6 +2695,18 @@ qemuValidateDomainDeviceDefDiskFrontend(const virDomainDiskDef *disk,
                              "QEMU binary"));
             return -1;
         }
+        if (disk->queue_size > 0 &&
+            !virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_BLK_QUEUE_SIZE)) {
+            virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                           _("queue-size property isn't supported by this QEMU binary"));
+            return -1;
+        }
+        if (disk->queue_size > 0 &&
+            !virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_BLK_NUM_QUEUES)) {
+            virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                           _("queue-size property isn't supported by this QEMU binary"));
+            return -1;
+        }
         break;
 
     case VIR_DOMAIN_DISK_BUS_USB:
@@ -2939,7 +3008,8 @@ qemuValidateDomainDeviceDefDisk(const virDomainDiskDef *disk,
         return -1;
     }
 
-    if (disk->src->type == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (disk->src->type == VIR_STORAGE_TYPE_VHOST_USER ||
+        disk->src->type == VIR_STORAGE_TYPE_SNIC) {
         if (!virQEMUCapsGet(qemuCaps, QEMU_CAPS_DEVICE_VHOST_USER_BLK)) {
             virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
                            _("vhostuser disk is not supported with this QEMU binary"));

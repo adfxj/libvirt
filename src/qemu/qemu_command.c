@@ -30,6 +30,7 @@
 #include "qemu_security.h"
 #include "qemu_slirp.h"
 #include "qemu_block.h"
+#include "snic/snic.h"
 #include "cpu/cpu.h"
 #include "viralloc.h"
 #include "virlog.h"
@@ -53,7 +54,7 @@
 #include "virnetdevtap.h"
 #include "virnetdevopenvswitch.h"
 #include "device_conf.h"
-#include "virstoragefile.h"
+#include "storage_source_conf.h"
 #include "virtpm.h"
 #include "virscsi.h"
 #include "virnuma.h"
@@ -588,6 +589,32 @@ qemuBuildVirtioOptionsStr(virBufferPtr buf,
         virBufferAsprintf(buf, ",packed=%s",
                           virTristateSwitchTypeToString(virtio->packed));
     }
+    if (virtio->indirect_desc != VIR_TRISTATE_SWITCH_ABSENT) {
+        virBufferAsprintf(buf, ",indirect_desc=%s",
+                          virTristateSwitchTypeToString(virtio->indirect_desc));
+    }
+    if (virtio->notify_on_empty != VIR_TRISTATE_SWITCH_ABSENT) {
+        virBufferAsprintf(buf, ",notify_on_empty=%s",
+                          virTristateSwitchTypeToString(virtio->notify_on_empty));
+    }
+    if (virtio->any_layout != VIR_TRISTATE_SWITCH_ABSENT) {
+        virBufferAsprintf(buf, ",any_layout=%s",
+                          virTristateSwitchTypeToString(virtio->any_layout));
+    }
+    if (virtio->page_per_vq != VIR_TRISTATE_SWITCH_ABSENT) {
+        virBufferAsprintf(buf, ",page-per-vq=%s",
+                          virTristateSwitchTypeToString(virtio->page_per_vq));
+    }
+    if (virtio->legacy == VIR_TRISTATE_SWITCH_ON) {
+        virBufferAsprintf(buf, ",disable-legacy=off");
+    } else if (virtio->legacy == VIR_TRISTATE_SWITCH_OFF) {
+        virBufferAsprintf(buf, ",disable-legacy=on");
+    }
+    if (virtio->modern == VIR_TRISTATE_SWITCH_ON) {
+        virBufferAsprintf(buf, ",disable-modern=off");
+    } else if (virtio->modern == VIR_TRISTATE_SWITCH_OFF) {
+        virBufferAsprintf(buf, ",disable-modern=on");
+    }
 }
 
 static int
@@ -1063,6 +1090,7 @@ qemuGetDriveSourceString(virStorageSourcePtr src,
 
     case VIR_STORAGE_TYPE_VOLUME:
     case VIR_STORAGE_TYPE_NVME:
+    case VIR_STORAGE_TYPE_SNIC:
     case VIR_STORAGE_TYPE_VHOST_USER:
     case VIR_STORAGE_TYPE_NONE:
     case VIR_STORAGE_TYPE_LAST:
@@ -1548,6 +1576,9 @@ qemuBuildDriveDevCacheStr(virDomainDiskDefPtr disk,
     if (disk->device == VIR_DOMAIN_DISK_DEVICE_LUN)
         return 0;
 
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC)
+        return 0;
+
     if (!virQEMUCapsGet(qemuCaps, QEMU_CAPS_DISK_WRITE_CACHE))
         return 0;
 
@@ -1678,7 +1709,8 @@ qemuBuildDiskDeviceStr(const virDomainDef *def,
         break;
 
     case VIR_DOMAIN_DISK_BUS_VIRTIO:
-        if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+        if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+            virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
             if (qemuBuildVirtioDevStr(&opt, "vhost-user-blk", qemuCaps,
                                       VIR_DOMAIN_DEVICE_DISK, disk) < 0) {
                 return NULL;
@@ -1700,6 +1732,7 @@ qemuBuildDiskDeviceStr(const virDomainDef *def,
                               virTristateSwitchTypeToString(disk->event_idx));
         }
         if ((virStorageSourceGetActualType(disk->src) != VIR_STORAGE_TYPE_VHOST_USER &&
+             virStorageSourceGetActualType(disk->src) != VIR_STORAGE_TYPE_SNIC &&
              virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_BLK_SCSI)) &&
             !(virQEMUCapsGet(qemuCaps, QEMU_CAPS_VIRTIO_BLK_SCSI_DEFAULT_DISABLED) &&
               disk->device != VIR_DOMAIN_DISK_DEVICE_LUN)) {
@@ -1713,6 +1746,9 @@ qemuBuildDiskDeviceStr(const virDomainDef *def,
 
         if (disk->queues) {
             virBufferAsprintf(&opt, ",num-queues=%u", disk->queues);
+        }
+        if (disk->queue_size > 0) {
+            virBufferAsprintf(&opt, ",queue-size=%u", disk->queue_size);
         }
 
         qemuBuildVirtioOptionsStr(&opt, disk->virtio);
@@ -1747,7 +1783,8 @@ qemuBuildDiskDeviceStr(const virDomainDef *def,
         virQEMUCapsGet(qemuCaps, QEMU_CAPS_DISK_SHARE_RW))
         virBufferAddLit(&opt, ",share-rw=on");
 
-    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
         backendAlias = qemuDomainGetVhostUserChrAlias(disk->info.alias);
 
         virBufferAsprintf(&opt, ",chardev=%s", backendAlias);
@@ -1800,7 +1837,11 @@ qemuBuildDiskDeviceStr(const virDomainDef *def,
     if (qemuBuildDriveDevCacheStr(disk, &opt, qemuCaps) < 0)
         return NULL;
 
-    qemuBuildDiskFrontendAttributes(disk, &opt);
+    if (virStorageSourceGetActualType(disk->src) != VIR_STORAGE_TYPE_SNIC) {
+        qemuBuildDiskFrontendAttributes(disk, &opt);
+    } else if (virSnicStorageAttach((const virDomainDefPtr)def, disk) < 0) {
+        return NULL;
+    }
 
     if (virQEMUCapsGet(qemuCaps, QEMU_CAPS_STORAGE_WERROR))
         qemuBuildDiskFrontendAttributeErrorPolicy(disk, &opt, qemuCaps);
@@ -2008,7 +2049,8 @@ qemuBuildDiskSourceCommandLine(virCommandPtr cmd,
     g_autofree char *copyOnReadPropsStr = NULL;
     size_t i;
 
-    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
         if (!(data = qemuBuildStorageSourceChainAttachPrepareChardev(disk)))
             return -1;
     } else if (virQEMUCapsGet(qemuCaps, QEMU_CAPS_BLOCKDEV) &&
@@ -3410,6 +3452,34 @@ qemuBuildNicDevStr(virDomainDefPtr def,
             virBufferAsprintf(&buf, ",mrg_rxbuf=%s",
                               virTristateSwitchTypeToString(net->driver.virtio.host.mrg_rxbuf));
         }
+        if (net->driver.virtio.host.ctrl_vq) {
+            virBufferAsprintf(&buf, ",ctrl_vq=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.host.ctrl_vq));
+        }
+        if (net->driver.virtio.host.ctrl_rx) {
+            virBufferAsprintf(&buf, ",ctrl_rx=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.host.ctrl_rx));
+        }
+        if (net->driver.virtio.host.ctrl_vlan) {
+            virBufferAsprintf(&buf, ",ctrl_vlan=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.host.ctrl_vlan));
+        }
+        if (net->driver.virtio.host.ctrl_rx_extra) {
+            virBufferAsprintf(&buf, ",ctrl_rx_extra=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.host.ctrl_rx_extra));
+        }
+        if (net->driver.virtio.host.ctrl_mac_addr) {
+            virBufferAsprintf(&buf, ",ctrl_mac_addr=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.host.ctrl_mac_addr));
+        }
+        if (net->driver.virtio.host.ctrl_guest_offloads) {
+            virBufferAsprintf(&buf, ",ctrl_guest_offloads=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.host.ctrl_guest_offloads));
+        }
+        if (net->driver.virtio.host.status) {
+            virBufferAsprintf(&buf, ",status=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.host.status));
+        }
         if (net->driver.virtio.guest.csum) {
             virBufferAsprintf(&buf, ",guest_csum=%s",
                               virTristateSwitchTypeToString(net->driver.virtio.guest.csum));
@@ -3430,19 +3500,35 @@ qemuBuildNicDevStr(virDomainDefPtr def,
             virBufferAsprintf(&buf, ",guest_ufo=%s",
                               virTristateSwitchTypeToString(net->driver.virtio.guest.ufo));
         }
+        if (net->driver.virtio.guest.announce) {
+            virBufferAsprintf(&buf, ",guest_announce=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.guest.announce));
+        }
+        if (net->driver.virtio.guest.rsc_ext) {
+            virBufferAsprintf(&buf, ",guest_rsc_ext=%s",
+                              virTristateSwitchTypeToString(net->driver.virtio.guest.rsc_ext));
+        }
 
-        if (vhostfdSize > 1) {
-            if (net->info.type == VIR_DOMAIN_DEVICE_ADDRESS_TYPE_CCW) {
+        if (net->info.type == VIR_DOMAIN_DEVICE_ADDRESS_TYPE_CCW) {
+            if (vhostfdSize > 1) {
                 /* ccw provides a one to one relation of fds to queues and
                  * does not support the vectors option
                  */
                 virBufferAddLit(&buf, ",mq=on");
-            } else {
-                /* As advised at https://www.linux-kvm.org/page/Multiqueue
-                 * we should add vectors=2*N+2 where N is the vhostfdSize
-                 */
-                virBufferAsprintf(&buf, ",mq=on,vectors=%zu", 2 * vhostfdSize + 2);
             }
+        } else if (net->driver.virtio.host.mq || net->driver.virtio.host.vectors) {
+            if (net->driver.virtio.host.mq) {
+                virBufferAsprintf(&buf, ",mq=%s",
+                                  virTristateSwitchTypeToString(net->driver.virtio.host.mq));
+            }
+            if (net->driver.virtio.host.vectors) {
+                virBufferAsprintf(&buf, ",vectors=%u", net->driver.virtio.host.vectors);
+            }
+        } else if (vhostfdSize > 1) {
+            /* As advised at https://www.linux-kvm.org/page/Multiqueue
+             * we should add vectors=2*N+2 where N is the vhostfdSize
+             */
+            virBufferAsprintf(&buf, ",mq=on,vectors=%zu", 2 * vhostfdSize + 2);
         }
 
         if (net->driver.virtio.rx_queue_size)
@@ -3612,8 +3698,14 @@ qemuBuildHostNetStr(virDomainNetDefPtr net,
         break;
 
     case VIR_DOMAIN_NET_TYPE_VHOSTUSER:
+    case VIR_DOMAIN_NET_TYPE_SNIC:
         if (virJSONValueObjectCreate(&netprops, "s:type", "vhost-user", NULL) < 0 ||
             virJSONValueObjectAppendStringPrintf(netprops, "chardev", "char%s", net->info.alias) < 0)
+            return NULL;
+
+        if (net->driver.virtio.vhostforce &&
+            virJSONValueObjectAppendBoolean(netprops, "vhostforce", VIR_TRISTATE_SWITCH_ON ==
+                                            net->driver.virtio.vhostforce) < 0)
             return NULL;
 
         if (net->driver.virtio.queues > 1 &&
@@ -3659,6 +3751,10 @@ qemuBuildHostNetStr(virDomainNetDefPtr net,
                     return NULL;
             }
         }
+        if (net->driver.virtio.vhostforce &&
+            virJSONValueObjectAppendBoolean(netprops, "vhostforce", VIR_TRISTATE_SWITCH_ON ==
+                                            net->driver.virtio.vhostforce) < 0)
+            return NULL;
 
         if (net->tune.sndbuf_specified &&
             virJSONValueObjectAppendNumberUlong(netprops, "sndbuf", net->tune.sndbuf) < 0)
@@ -8176,6 +8272,49 @@ qemuInterfaceVhostuserConnect(virQEMUDriverPtr driver,
 }
 
 static int
+qemuInterfaceSnicvhuConnect(virQEMUDriverPtr driver,
+                            virLogManagerPtr logManager,
+                            virSecurityManagerPtr secManager,
+                            virCommandPtr cmd,
+                            virDomainDefPtr def,
+                            virDomainNetDefPtr net,
+                            virQEMUCapsPtr qemuCaps,
+                            char **chardev)
+{
+    g_autoptr(virQEMUDriverConfig) cfg = virQEMUDriverGetConfig(driver);
+
+    switch ((virDomainChrType)net->data.snic.vhu->type) {
+    case VIR_DOMAIN_CHR_TYPE_UNIX:
+        if (!(*chardev = qemuBuildChrChardevStr(logManager, secManager,
+                                                cmd, cfg, def,
+                                                net->data.snic.vhu,
+                                                net->info.alias, qemuCaps, 0)))
+            return -1;
+        break;
+
+    case VIR_DOMAIN_CHR_TYPE_NULL:
+    case VIR_DOMAIN_CHR_TYPE_VC:
+    case VIR_DOMAIN_CHR_TYPE_PTY:
+    case VIR_DOMAIN_CHR_TYPE_DEV:
+    case VIR_DOMAIN_CHR_TYPE_FILE:
+    case VIR_DOMAIN_CHR_TYPE_PIPE:
+    case VIR_DOMAIN_CHR_TYPE_STDIO:
+    case VIR_DOMAIN_CHR_TYPE_UDP:
+    case VIR_DOMAIN_CHR_TYPE_TCP:
+    case VIR_DOMAIN_CHR_TYPE_SPICEVMC:
+    case VIR_DOMAIN_CHR_TYPE_SPICEPORT:
+    case VIR_DOMAIN_CHR_TYPE_NMDM:
+    case VIR_DOMAIN_CHR_TYPE_QEMU_VDAGENT:
+    case VIR_DOMAIN_CHR_TYPE_LAST:
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       _("snic vhu type '%s' not supported"),
+                       virDomainChrTypeToString(net->data.snic.vhu->type));
+        return -1;
+    }
+    return 0;
+}
+
+static int
 qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
                               virDomainObjPtr vm,
                               virLogManagerPtr logManager,
@@ -8207,6 +8346,7 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
     virDomainNetType actualType = virDomainNetGetActualType(net);
     const virNetDevBandwidth *actualBandwidth;
     bool requireNicdev = false;
+    bool snicvf_attached = false;
     qemuSlirpPtr slirp;
     size_t i;
     g_autoptr(virJSONValue) hostnetprops = NULL;
@@ -8291,6 +8431,19 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
             goto cleanup;
         break;
 
+    case VIR_DOMAIN_NET_TYPE_SNIC:
+        requireNicdev = true;
+
+        if (virSnicInterfaceAttach(def, net) < 0) {
+            goto cleanup;
+        }
+        snicvf_attached = true;
+
+        if (qemuInterfaceSnicvhuConnect(driver, logManager, secManager,
+                                        cmd, def, net, qemuCaps, &chardev) < 0)
+            goto cleanup;
+        break;
+
     case VIR_DOMAIN_NET_TYPE_USER:
     case VIR_DOMAIN_NET_TYPE_SERVER:
     case VIR_DOMAIN_NET_TYPE_CLIENT:
@@ -8334,6 +8487,7 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
     case VIR_DOMAIN_NET_TYPE_INTERNAL:
     case VIR_DOMAIN_NET_TYPE_HOSTDEV:
     case VIR_DOMAIN_NET_TYPE_VDPA:
+    case VIR_DOMAIN_NET_TYPE_SNIC:
     case VIR_DOMAIN_NET_TYPE_LAST:
        /* These types don't use a network device on the host, but
         * instead use some other type of connection to the emulated
@@ -8365,6 +8519,7 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
     qemuDomainInterfaceSetDefaultQDisc(driver, net);
 
     if (net->mtu &&
+        actualType != VIR_DOMAIN_NET_TYPE_SNIC &&
         virNetDevSetMTU(net->ifname, net->mtu) < 0)
         goto cleanup;
 
@@ -8478,10 +8633,15 @@ qemuBuildInterfaceCommandLine(virQEMUDriverPtr driver,
     if (ret < 0) {
         virErrorPtr saved_err;
 
+        if (snicvf_attached) {
+            virSnicInterfaceDetach(def, net);
+        }
+
         virErrorPreserveLast(&saved_err);
         virDomainConfNWFilterTeardown(net);
         virErrorRestore(&saved_err);
     }
+
     for (i = 0; vhostfd && i < vhostfdSize; i++) {
         if (ret < 0)
             VIR_FORCE_CLOSE(vhostfd[i]);
@@ -8797,6 +8957,14 @@ qemuBuildInterfaceCommandLineUpgrade(virQEMUDriverPtr driver,
                                                    &net->ifname) < 0)
             goto cleanup;
 
+        break;
+
+    case VIR_DOMAIN_NET_TYPE_SNIC:
+        requireNicdev = true;
+
+        if (qemuInterfaceVhostuserConnect(driver, logManager, secManager,
+                                          cmd, def, net, qemuCaps, &chardev) < 0)
+            goto cleanup;
         break;
 
     case VIR_DOMAIN_NET_TYPE_USER:
@@ -10889,6 +11057,10 @@ qemuBuildStorageSourceAttachPrepareChardev(virDomainDiskDefPtr disk)
     virBufferAsprintf(&chardev, ",id=%s", data->chardevAlias);
     virBufferAddLit(&chardev, ",path=");
     virQEMUBuildBufferEscapeComma(&chardev, disk->src->vhostuser->data.nix.path);
+
+    if (disk->src->vhostuser->data.nix.listen) {
+        virBufferAddLit(&chardev, ",server");
+    }
 
     qemuBuildChrChardevReconnectStr(&chardev,
                                     &disk->src->vhostuser->data.nix.reconnect);

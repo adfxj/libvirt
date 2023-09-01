@@ -22,8 +22,8 @@
 #pragma once
 
 #include "internal.h"
-#include "virstorageencryption.h"
-#include "virstoragefile.h"
+#include "storage_encryption_conf.h"
+#include "storage_source_conf.h"
 #include "virbitmap.h"
 #include "virthread.h"
 #include "device_conf.h"

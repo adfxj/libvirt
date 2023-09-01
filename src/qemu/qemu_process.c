@@ -61,6 +61,7 @@
 #include "qemu_backup.h"
 #include "qemu_dbus.h"
 #include "qemu_snapshot.h"
+#include "snic/snic.h"
 
 #include "cpu/cpu.h"
 #include "cpu/cpu_x86.h"
@@ -94,6 +95,7 @@
 #include "viridentity.h"
 #include "virthreadjob.h"
 #include "virutil.h"
+#include "storage_source.h"
 
 #define VIR_FROM_THIS VIR_FROM_QEMU
 
@@ -3480,6 +3482,7 @@ qemuProcessNotifyNets(virDomainDefPtr def)
         case VIR_DOMAIN_NET_TYPE_HOSTDEV:
         case VIR_DOMAIN_NET_TYPE_UDP:
         case VIR_DOMAIN_NET_TYPE_VDPA:
+        case VIR_DOMAIN_NET_TYPE_SNIC:
         case VIR_DOMAIN_NET_TYPE_LAST:
             break;
         }
@@ -7976,6 +7979,11 @@ void qemuProcessStop(virQEMUDriverPtr driver,
         dev.type = VIR_DOMAIN_DEVICE_DISK;
         dev.data.disk = disk;
         ignore_value(qemuRemoveSharedDevice(driver, &dev, vm->def->name));
+
+        if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
+            virSnicStorageDetach(vm->def, disk);
+        }
+
     }
 
     /* Clear out dynamically assigned labels */
@@ -8012,6 +8020,9 @@ void qemuProcessStop(virQEMUDriverPtr driver,
             if (!(vport && vport->virtPortType == VIR_NETDEV_VPORT_PROFILE_OPENVSWITCH))
                 ignore_value(virNetDevTapDelete(net->ifname, net->backend.tap));
 #endif
+            break;
+        case VIR_DOMAIN_NET_TYPE_SNIC:
+            virSnicInterfaceDetach(def, net);
             break;
         case VIR_DOMAIN_NET_TYPE_USER:
         case VIR_DOMAIN_NET_TYPE_VHOSTUSER:

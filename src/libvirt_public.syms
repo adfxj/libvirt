@@ -881,6 +881,7 @@ LIBVIRT_6.9.1 {
         virDomainGetCPUPriorityFlags;
         virDomainStartDirtyRateCalc;
         virDomainUpgrade;
+        virNodeGetDPUStats;
 } LIBVIRT_6.0.0;
 
 

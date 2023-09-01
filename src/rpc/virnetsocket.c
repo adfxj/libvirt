@@ -1616,6 +1616,35 @@ int virNetSocketGetSELinuxContext(virNetSocketPtr sock G_GNUC_UNUSED,
 }
 #endif
 
+int virNetSocketSetSendTimeout(virNetSocketPtr sock,
+                               int nsec)
+{
+    struct timeval timeout;
+    int ret;
+
+    timeout.tv_sec = nsec;
+    timeout.tv_usec = 0;
+
+    virObjectLock(sock);
+    ret = setsockopt(sock->fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
+    virObjectUnlock(sock);
+    return ret;
+}
+
+int virNetSocketSetRecvTimeout(virNetSocketPtr sock,
+                               int nsec)
+{
+    struct timeval timeout;
+    int ret;
+
+    timeout.tv_sec = nsec;
+    timeout.tv_usec = 0;
+
+    virObjectLock(sock);
+    ret = setsockopt(sock->fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+    virObjectUnlock(sock);
+    return ret;
+}
 
 int virNetSocketSetBlocking(virNetSocketPtr sock,
                             bool blocking)

@@ -340,6 +340,7 @@ virCPUDefPtr virQEMUDriverGetHostCPU(virQEMUDriverPtr driver);
 virCapsPtr virQEMUDriverCreateCapabilities(virQEMUDriverPtr driver);
 virCapsPtr virQEMUDriverGetCapabilities(virQEMUDriverPtr driver,
                                         bool refresh);
+int virQEMUDriverGetHostSnic(virQEMUDriverPtr driver, bool *snic);
 
 virDomainCapsPtr
 virQEMUDriverGetDomainCapabilities(virQEMUDriverPtr driver,

@@ -41,6 +41,7 @@
 #include "virxml.h"
 #include "virlog.h"
 #include "cpu/cpu.h"
+#include "snic/snic.h"
 #include "domain_driver.h"
 #include "domain_nwfilter.h"
 #include "virfile.h"
@@ -1370,6 +1371,19 @@ virQEMUDriverGetHostCPU(virQEMUDriverPtr driver)
 }
 
 
+int
+virQEMUDriverGetHostSnic(virQEMUDriverPtr driver, bool *snic)
+{
+    qemuDriverLock(driver);
+
+    *snic = virSnicSupportType(VIR_SNIC_TYPE_DPU);
+
+    qemuDriverUnlock(driver);
+
+    return 0;
+}
+
+
 virCapsPtr virQEMUDriverCreateCapabilities(virQEMUDriverPtr driver)
 {
     size_t i, j;
@@ -1422,6 +1436,9 @@ virCapsPtr virQEMUDriverCreateCapabilities(virQEMUDriverPtr driver)
 
     caps->host.numa = virQEMUDriverGetHostNUMACaps(driver);
     caps->host.cpu = virQEMUDriverGetHostCPU(driver);
+
+    virQEMUDriverGetHostSnic(driver, &caps->host.dpu);
+
     return g_steal_pointer(&caps);
 }
 

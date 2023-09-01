@@ -79,10 +79,14 @@
 #include "libvirt_internal.h"
 #include "virxml.h"
 #include "cpu/cpu.h"
+#include "snic/snic.h"
 #include "virsysinfo.h"
 #include "domain_nwfilter.h"
 #include "virhook.h"
 #include "virstoragefile.h"
+#include "storage_source_conf.h"
+#include "storage_file_probe.h"
+#include "storage_source.h"
 #include "virfile.h"
 #include "virfdstream.h"
 #include "configmake.h"
@@ -990,6 +994,10 @@ qemuStateInitialize(bool privileged,
     if (autostart)
         qemuAutostartDomains(qemu_driver);
 
+    if (virSnicInitialize(qemu_driver) < 0)
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                _("Failed to initialize snic env"));
+
     return VIR_DRV_STATE_INIT_COMPLETE;
 
  error:
@@ -1094,6 +1102,9 @@ qemuStateStop(void)
 static int
 qemuStateShutdownPrepare(void)
 {
+    if (!qemu_driver)
+        return 0;
+
     virThreadPoolStop(qemu_driver->workerPool);
     return 0;
 }
@@ -1113,6 +1124,9 @@ qemuDomainObjStopWorkerIter(virDomainObjPtr vm,
 static int
 qemuStateShutdownWait(void)
 {
+    if (!qemu_driver)
+        return 0;
+
     virDomainObjListForEach(qemu_driver->domains, false,
                             qemuDomainObjStopWorkerIter, NULL);
     virThreadPoolDrain(qemu_driver->workerPool);
@@ -1151,6 +1165,7 @@ qemuStateCleanup(void)
     VIR_FREE(qemu_driver->qemuImgBinary);
     virObjectUnref(qemu_driver->domains);
     virThreadPoolFree(qemu_driver->workerPool);
+    virSnicCleanup();
 
     if (qemu_driver->lockFD != -1)
         virPidFileRelease(qemu_driver->config->stateDir, "driver", qemu_driver->lockFD);
@@ -10151,7 +10166,16 @@ qemuDomainBlockResize(virDomainPtr dom,
         virReportError(VIR_ERR_OPERATION_UNSUPPORTED, "%s",
                        _("block resize is not supported for vhostuser disk"));
         goto endjob;
+    } else if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
+        if (virSnicStorageResize(vm->def, disk, size)) {
+            virReportError(VIR_ERR_INTERNAL_ERROR, "%s",
+                           _("Failed to resize snic disk"));
+        } else {
+            ret = 0;
+        }
+        goto endjob;
     }
+
 
     /* qcow2 and qed must be sized on 512 byte blocks/sectors,
      * so adjust size if necessary to round up.
@@ -10245,7 +10269,8 @@ qemuDomainBlocksStatsGather(virQEMUDriverPtr driver,
             goto cleanup;
         }
 
-        if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+        if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+            virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
             virReportError(VIR_ERR_OPERATION_UNSUPPORTED, "%s",
                            _("block stats are not supported for vhostuser disk"));
             goto cleanup;
@@ -10307,7 +10332,8 @@ qemuDomainBlocksStatsGather(virQEMUDriverPtr driver,
             entryname = disk->info.alias;
 
             /* No stats to report for vhost-user disk */
-            if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER)
+            if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+                virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC)
                 continue;
 
             if (blockdev && QEMU_DOMAIN_DISK_PRIVATE(disk)->qomName)
@@ -10949,7 +10975,8 @@ qemuDomainBlockPeek(virDomainPtr dom,
     if (!(disk = qemuDomainDiskByName(vm->def, path)))
         goto cleanup;
 
-    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
         virReportError(VIR_ERR_OPERATION_UNSUPPORTED, "%s",
                        _("peeking is not supported for vhostuser disk"));
         goto cleanup;
@@ -11312,7 +11339,8 @@ qemuDomainGetBlockInfo(virDomainPtr dom,
         goto endjob;
     }
 
-    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
         virReportError(VIR_ERR_OPERATION_UNSUPPORTED, "%s",
                        _("block info is not supported for vhostuser disk"));
         goto endjob;
@@ -16247,7 +16275,8 @@ typedef enum {
 static bool
 qemuDomainDiskBlockIoTuneIsSupported(virStorageSourcePtr src)
 {
-    if (virStorageSourceGetActualType(src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(src) == VIR_STORAGE_TYPE_SNIC) {
         virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
                        _("a block I/O throttling is not supported for vhostuser disk"));
         return false;
@@ -17488,6 +17517,25 @@ qemuNodeGetMemoryStats(virConnectPtr conn,
     return virHostMemGetStats(cellNum, params, nparams, flags);
 }
 
+static char *
+qemuNodeGetDPUStats(virConnectPtr conn, unsigned int flags)
+{
+    char *xml = NULL;
+
+    virCheckFlags(VIR_NODE_GET_DPU_STATS_VF, NULL);
+
+    if (virNodeGetDPUStatsEnsureACL(conn) < 0)
+        return NULL;
+
+    xml = virSnicGetXMLDesc(flags);
+    if (!xml) {
+        virReportError(VIR_ERR_CONFIG_UNSUPPORTED, "%s",
+                       _("Host DPU information is not available"));
+        return NULL;
+    }
+
+    return xml;
+}
 
 static int
 qemuNodeGetCellsFreeMemory(virConnectPtr conn,
@@ -18782,7 +18830,8 @@ qemuDomainGetStatsBlockExportDisk(virDomainDiskDefPtr disk,
     }
 
     /* vhost-user disk doesn't support getting block stats */
-    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
         if (qemuDomainGetStatsBlockExportHeader(disk, disk->src, *recordnr,
                                                 params) < 0) {
             return -1;
@@ -20045,7 +20094,8 @@ qemuDomainSetBlockThreshold(virDomainPtr dom,
     if (!(src = qemuDomainGetStorageSourceByDevstr(dev, vm->def)))
         goto endjob;
 
-    if (virStorageSourceGetActualType(src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(src) == VIR_STORAGE_TYPE_SNIC) {
         virReportError(VIR_ERR_OPERATION_UNSUPPORTED, "%s",
                        _("setting device threshold is not supported for vhostuser disk"));
         goto endjob;
@@ -20917,6 +20967,7 @@ static virHypervisorDriver qemuHypervisorDriver = {
     .domainBackupGetXMLDesc = qemuDomainBackupGetXMLDesc, /* 6.0.0 */
     .domainStartDirtyRateCalc = qemuDomainStartDirtyRateCalc, /* 6.9.0 */
     .domainUpgrade = qemuDomainUpgrade, /* 6.9.1 */
+    .nodeGetDPUStats = qemuNodeGetDPUStats, /* 6.9.1 */
 };
 
 
@@ -20944,5 +20995,6 @@ int qemuRegister(void)
         return -1;
     if (virRegisterStateDriver(&qemuStateDriver) < 0)
         return -1;
+    virSnicLoadDrivers();
     return 0;
 }

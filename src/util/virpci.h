@@ -283,3 +283,6 @@ void virPCIDeviceAddressFree(virPCIDeviceAddressPtr address);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(virPCIDevice, virPCIDeviceFree);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(virPCIDeviceAddress, virPCIDeviceAddressFree);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(virPCIEDeviceInfo, virPCIEDeviceInfoFree);
+
+virPCIDeviceListPtr
+virPCIDeviceFindByVPID(const char *vendor, const char *product);

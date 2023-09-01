@@ -29,7 +29,7 @@
 #include "internal.h"
 #include "virconftypes.h"
 #include "capabilities.h"
-#include "virstorageencryption.h"
+#include "storage_encryption_conf.h"
 #include "cpu_conf.h"
 #include "virthread.h"
 #include "virhash.h"
@@ -48,7 +48,7 @@
 #include "virobject.h"
 #include "device_conf.h"
 #include "virbitmap.h"
-#include "virstoragefile.h"
+#include "storage_source_conf.h"
 #include "virseclabel.h"
 #include "virprocess.h"
 #include "virgic.h"
@@ -359,7 +359,7 @@ struct _virDomainHostdevDef {
 
 
 /* Types of disk frontend (guest view).  For backends (host view), see
- * virStorageType in util/virstoragefile.h */
+ * virStorageType in conf/storage_source_conf.h */
 typedef enum {
     VIR_DOMAIN_DISK_DEVICE_DISK,
     VIR_DOMAIN_DISK_DEVICE_CDROM,
@@ -584,6 +584,7 @@ struct _virDomainDiskDef {
     int detect_zeroes; /* enum virDomainDiskDetectZeroes */
     char *domain_name; /* backend domain name */
     unsigned int queues;
+    unsigned int queue_size;
     int model; /* enum virDomainDiskModel */
     virDomainVirtioOptionsPtr virtio;
 
@@ -887,6 +888,7 @@ typedef enum {
     VIR_DOMAIN_NET_TYPE_HOSTDEV,
     VIR_DOMAIN_NET_TYPE_UDP,
     VIR_DOMAIN_NET_TYPE_VDPA,
+    VIR_DOMAIN_NET_TYPE_SNIC,
 
     VIR_DOMAIN_NET_TYPE_LAST
 } virDomainNetType;
@@ -991,6 +993,7 @@ struct _virDomainActualNetDef {
     unsigned int class_id; /* class ID for bandwidth 'floor' */
 };
 
+
 /* Stores the virtual network interface configuration */
 struct _virDomainNetDef {
     virDomainNetType type;
@@ -1009,6 +1012,7 @@ struct _virDomainNetDef {
             unsigned int queues; /* Multiqueue virtio-net */
             unsigned int rx_queue_size;
             unsigned int tx_queue_size;
+            virTristateSwitch vhostforce;
             struct {
                 virTristateSwitch csum;
                 virTristateSwitch gso;
@@ -1017,6 +1021,15 @@ struct _virDomainNetDef {
                 virTristateSwitch ecn;
                 virTristateSwitch ufo;
                 virTristateSwitch mrg_rxbuf;
+                virTristateSwitch ctrl_vq;
+                virTristateSwitch ctrl_rx;
+                virTristateSwitch ctrl_vlan;
+                virTristateSwitch ctrl_rx_extra;
+                virTristateSwitch ctrl_mac_addr;
+                virTristateSwitch ctrl_guest_offloads;
+                virTristateSwitch status;
+                virTristateSwitch mq;
+                unsigned int vectors;
             } host;
             struct {
                 virTristateSwitch csum;
@@ -1024,6 +1037,8 @@ struct _virDomainNetDef {
                 virTristateSwitch tso6;
                 virTristateSwitch ecn;
                 virTristateSwitch ufo;
+                virTristateSwitch announce;
+                virTristateSwitch rsc_ext;
             } guest;
         } virtio;
     } driver;
@@ -1076,6 +1091,13 @@ struct _virDomainNetDef {
         struct {
             virDomainHostdevDef def;
         } hostdev;
+        struct {
+            unsigned char uuid[VIR_UUID_BUFLEN];
+            char *port_name;
+            virDomainChrSourceDefPtr vhu;
+            virPCIDeviceAddressPtr vf_addr;
+            virSNICVirtualFuncitonState state;
+        } snic;
     } data;
     /* virtPortProfile is used by network/bridge/direct/hostdev */
     virNetDevVPortProfilePtr virtPortProfile;
@@ -2556,6 +2578,12 @@ struct _virDomainVirtioOptions {
     virTristateSwitch iommu;
     virTristateSwitch ats;
     virTristateSwitch packed;
+    virTristateSwitch indirect_desc;
+    virTristateSwitch notify_on_empty;
+    virTristateSwitch any_layout;
+    virTristateSwitch page_per_vq;
+    virTristateSwitch legacy;
+    virTristateSwitch modern;
 };
 
 struct _virDomainUpgradeConf {
@@ -3074,6 +3102,11 @@ int virDomainDiskSetDriver(virDomainDiskDefPtr def, const char *name)
     G_GNUC_WARN_UNUSED_RESULT;
 int virDomainDiskGetFormat(virDomainDiskDefPtr def);
 void virDomainDiskSetFormat(virDomainDiskDefPtr def, int format);
+void virDomainDiskSetSnicVFState(virDomainDiskDefPtr def,
+                                 virSNICVirtualFuncitonState state);
+virSNICVirtualFuncitonState
+virDomainDiskGetSnicVFState(virDomainDiskDefPtr def);
+
 virDomainControllerDefPtr
 virDomainDeviceFindSCSIController(const virDomainDef *def,
                                   const virDomainDeviceDriveAddress *addr);
@@ -3913,6 +3946,12 @@ int
 virDomainNetResolveActualType(virDomainNetDefPtr iface)
     ATTRIBUTE_NONNULL(1);
 
+void
+virDomainNetSetSnicVFState(virDomainNetDefPtr net,
+                           virSNICVirtualFuncitonState state);
+
+virSNICVirtualFuncitonState
+virDomainNetGetSnicVFState(virDomainNetDefPtr net);
 
 int virDomainDiskTranslateSourcePool(virDomainDiskDefPtr def);
 

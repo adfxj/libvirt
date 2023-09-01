@@ -1652,6 +1652,7 @@
       <ref name="diskSourceVolume"/>
       <ref name="diskSourceNvme"/>
       <ref name="diskSourceVhostUser"/>
+      <ref name="diskSourceSnic"/>
     </choice>
   </define>
 
@@ -2145,6 +2146,61 @@
     </element>
   </define>
 
+  <define name="diskSourceSnic">
+    <attribute name="type">
+      <value>snic</value>
+    </attribute>
+    <element name="source">
+      <attribute name="type">
+        <value>unix</value>
+      </attribute>
+      <optional>
+        <attribute name="path">
+          <ref name="absFilePath"/>
+        </attribute>
+      </optional>
+      <attribute name="mode">
+        <choice>
+          <value>server</value>
+          <value>client</value>
+        </choice>
+      </attribute>
+      <interleave>
+        <optional>
+          <ref name="reconnect"/>
+        </optional>
+        <element name="backend">
+          <attribute name="type">
+            <choice>
+              <value>rbd</value>
+            </choice>
+          </attribute>
+          <interleave>
+            <element name="attachment">
+              <ref name="UUID"/>
+            </element>
+            <element name="volume">
+              <text/>
+            </element>
+            <element name="pool">
+              <text/>
+            </element>
+            <element name="clusterid">
+              <ref name="UUID"/>
+            </element>
+          </interleave>
+        </element>
+        <optional>
+          <ref name="virtualfunction"/>
+        </optional>
+        <optional>
+          <ref name="diskAuth"/>
+        </optional>
+      </interleave>
+      <empty/>
+    </element>
+  </define>
+
   <define name="diskTarget">
     <data type="string">
       <param name="pattern">(ioemu:)?(fd|hd|sd|vd|xvd|ubd)[a-zA-Z0-9_]+</param>
@@ -2267,6 +2323,11 @@
       </optional>
       <optional>
         <attribute name="queues">
+          <ref name="positiveInteger"/>
+        </attribute>
+      </optional>
+      <optional>
+        <attribute name="queue_size">
           <ref name="positiveInteger"/>
         </attribute>
       </optional>
@@ -3176,6 +3237,23 @@
             <ref name="interface-options"/>
           </interleave>
         </group>
+        <group>
+          <attribute name="type">
+            <value>snic</value>
+          </attribute>
+          <interleave>
+            <ref name="unixSocketSource"/>
+            <ref name="interface-options"/>
+            <optional>
+              <ref name="virtualfunction"/>
+            </optional>
+            <optional>
+              <element name="uuid">
+                <ref name="UUID"/>
+              </element>
+            </optional>
+          </interleave>
+        </group>
 
         <group>
           <attribute name="type">
@@ -3198,6 +3276,139 @@
         </attribute>
       </optional>
     </element>
+  </define>
+  <!-- The virtio-net host features possible -->
+  <define name="hostFeatures">
+    <interleave>
+      <optional>
+        <element name="host">
+          <optional>
+            <attribute name="csum">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="gso">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="tso4">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="tso6">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="ecn">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="ufo">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="mrg_rxbuf">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="ctrl_vq">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="ctrl_rx">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="ctrl_vlan">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="ctrl_mac_addr">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="ctrl_guest_offloads">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="ctrl_rx_extra">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="status">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="mq">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="vectors">
+              <ref name="positiveInteger"/>
+            </attribute>
+          </optional>
+        </element>
+      </optional>
+    </interleave>
+  </define>
+  <!-- The virtio-net guest features -->
+  <define name="guestFeatures">
+    <interleave>
+      <optional>
+        <element name="guest">
+          <optional>
+            <attribute name="csum">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="tso4">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="tso6">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="ecn">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="ufo">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="announce">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+          <optional>
+            <attribute name="rsc_ext">
+              <ref name="virOnOff"/>
+            </attribute>
+          </optional>
+        </element>
+      </optional>
+    </interleave>
   </define>
   <!--
       The interface options possible are:
@@ -3377,78 +3588,21 @@
               <optional>
                 <ref name="event_idx"/>
               </optional>
+              <optional>
+                <attribute name="vhostforce">
+                  <ref name="virOnOff"/>
+                </attribute>
+              </optional>
             </group>
           </choice>
           <ref name="virtioOptions"/>
           <interleave>
-            <optional>
-              <element name="host">
-                <optional>
-                  <attribute name="csum">
-                    <ref name="virOnOff"/>
-                  </attribute>
-                </optional>
-                <optional>
-                  <attribute name="gso">
-                    <ref name="virOnOff"/>
-                  </attribute>
-                </optional>
-                <optional>
-                  <attribute name="tso4">
-                    <ref name="virOnOff"/>
-                  </attribute>
-                </optional>
-                <optional>
-                  <attribute name="tso6">
-                    <ref name="virOnOff"/>
-                  </attribute>
-                </optional>
-                <optional>
-                  <attribute name="ecn">
-                    <ref name="virOnOff"/>
-                  </attribute>
-                </optional>
-                <optional>
-                  <attribute name="ufo">
-                    <ref name="virOnOff"/>
-                  </attribute>
-                </optional>
-                <optional>
-                  <attribute name="mrg_rxbuf">
-                    <ref name="virOnOff"/>
-                  </attribute>
-                </optional>
-              </element>
-            </optional>
-            <optional>
-              <element name="guest">
-                <optional>
-                  <attribute name="csum">
-                    <ref name="virOnOff"/>
-                  </attribute>
-                </optional>
-                <optional>
-                  <attribute name="tso4">
-                    <ref name="virOnOff"/>
-                  </attribute>
-                </optional>
-                <optional>
-                  <attribute name="tso6">
-                    <ref name="virOnOff"/>
-                  </attribute>
-                </optional>
-                <optional>
-                  <attribute name="ecn">
-                    <ref name="virOnOff"/>
-                  </attribute>
-                </optional>
-                <optional>
-                  <attribute name="ufo">
-                    <ref name="virOnOff"/>
-                  </attribute>
-                </optional>
-              </element>
-            </optional>
+            <zeroOrMore>
+              <ref name="hostFeatures"/>
+            </zeroOrMore>
+            <zeroOrMore>
+              <ref name="guestFeatures"/>
+            </zeroOrMore>
           </interleave>
         </element>
       </optional>
@@ -6217,6 +6371,36 @@
         <ref name="virOnOff"/>
       </attribute>
     </optional>
+    <optional>
+      <attribute name="indirect_desc">
+        <ref name="virOnOff"/>
+      </attribute>
+    </optional>
+    <optional>
+      <attribute name="notify_on_empty">
+        <ref name="virOnOff"/>
+      </attribute>
+    </optional>
+    <optional>
+      <attribute name="any_layout">
+        <ref name="virOnOff"/>
+      </attribute>
+    </optional>
+    <optional>
+      <attribute name="page_per_vq">
+        <ref name="virOnOff"/>
+      </attribute>
+    </optional>
+    <optional>
+      <attribute name="legacy">
+        <ref name="virOnOff"/>
+      </attribute>
+    </optional>
+    <optional>
+      <attribute name="modern">
+        <ref name="virOnOff"/>
+      </attribute>
+    </optional>
   </define>
 
   <define name="usbmaster">
@@ -7286,6 +7470,33 @@
           </element>
         </optional>
         -->
+      </interleave>
+    </element>
+  </define>
+  <!--
+      Virtual function info for snic interface or storage
+  -->
+  <define name="virtualfunction">
+    <element name="virtual_function">
+      <optional>
+        <attribute name="state">
+          <choice>
+            <value>none</value>
+            <value>allocated</value>
+            <value>provisioned</value>
+            <value>connected</value>
+          </choice>
+        </attribute>
+      </optional>
+      <interleave>
+        <optional>
+          <element name="address">
+            <attribute name="type">
+              <value>pci</value>
+            </attribute>
+            <ref name="pciaddress"/>
+          </element>
+        </optional>
       </interleave>
     </element>
   </define>

@@ -2391,7 +2391,7 @@ paravirtualized driver is specified via the ``disk`` element.
        <target dev='vdc' bus='virtio'/>
      </disk>
      <disk type='file' device='disk'>
-       <driver name='qemu' type='qcow2' queues='4'/>
+       <driver name='qemu' type='qcow2' queues='4' queue_size='256'/>
        <source file='/var/lib/libvirt/images/domain.qcow'/>
        <backingStore type='file'>
          <format type='qcow2'/>
@@ -2418,6 +2418,18 @@ paravirtualized driver is specified via the ``disk`` element.
        </source>
        <target dev='vdf' bus='virtio'/>
      </disk>
+     <disk type='snic' device='disk'>
+       <driver name='qemu' type='raw' queues='4' queue_size='256'/>
+       <source type='unix' path='/var/run/dpdk-vdpa/vhost-blk.sock' mode='server'>
+         <backend type='rbd'>
+           <attachment>a11573a1-0031-4f50-b264-dade70cc37fa</attachment>
+           <volume>testvolume</volume>
+           <pool>volumes</pool>
+           <clusterid>a11573a1-0031-4f50-b264-dade70cc3123</clusterid>
+         </backend>
+       </source>
+       <target dev='vdg' bus='virtio'/>
+     </disk>
    </devices>
    ...
 
@@ -2428,8 +2440,9 @@ paravirtualized driver is specified via the ``disk`` element.
    ``type``
       Valid values are "file", "block", "dir" ( :since:`since 0.7.5` ),
       "network" ( :since:`since 0.8.7` ), or "volume" ( :since:`since 1.0.5` ),
-      or "nvme" ( :since:`since 6.0.0` ), or "vhostuser" ( :since:`since 7.1.0` )
-      and refer to the underlying source for the disk. :since:`Since 0.0.3`
+      or "nvme" ( :since:`since 6.0.0` ), or "vhostuser" ( :since:`since 7.1.0` ),
+      or "snic" ( :since:`since 6.9.1` ) and refer to the underlying source for
+      the disk. :since:`Since 0.0.3`
    ``device``
       Indicates how the disk is to be exposed to the guest OS. Possible values
       for this attribute are "floppy", "disk", "cdrom", and "lun", defaulting to
@@ -2579,6 +2592,18 @@ paravirtualized driver is specified via the ``disk`` element.
       NVMe disk is unbinded from its PCI driver, the host kernel storage stack
       is not involved (compared to passing say ``/dev/nvme0n1`` via
       ``<disk type='block'>`` and therefore lower latencies can be achieved.
+   ``snic``
+      To specify disk source for snic disk the ``source`` element has the
+      following attributes:
+
+      ``attachment``
+         Attachment uuid.
+      ``volume``
+         Volume path.
+      ``pool``
+         Volume pool.
+      ``clusterid``
+         Cluster uuid.
 
    ``vhostuser``
       Enables the hypervisor to connect to another process using vhost-user
@@ -2978,6 +3003,8 @@ paravirtualized driver is specified via the ``disk`` element.
       (QEMU 2.1)`
    -  The optional ``queues`` attribute specifies the number of virt queues for
       virtio-blk. ( :since:`Since 3.9.0` )
+   -  The optional ``queue_size`` attribute specifies the size of each virt
+      queue for virtio-blk. ( :since:`Since 6.9.1` )
    -  For virtio disks, `Virtio-specific options <#elementsVirtio>`__ can also
       be set. ( :since:`Since 3.5.0` )
 
@@ -3356,6 +3383,27 @@ This can result in better cache utilization and performance. If packed
 virtqueues are actually used depends on the feature negotiation between QEMU,
 vhost backends and guest drivers. Possible values are ``on`` or ``off``.
 :since:`Since 6.3.0 (QEMU and KVM only)`
+
+The attribute ``indirect_desc`` allows the virtio driver storing a table
+of indirect descriptors anywhere in memory to increase ring capacity.
+Possible values are ``on`` or ``off``. :since:`Since 6.9.1`
+
+The attribute ``notify_on_empty`` indicates the device must issue a used
+buffer notification if the device runs out of available descriptors.
+Possible values are ``on`` or ``off``. :since:`Since 6.9.1`
+
+The attribute ``any_layout`` indicates the device accepts arbitrary descriptor
+layouts. Possible values are ``on`` or ``off``. :since:`Since 6.9.1`
+
+The attribute ``page_per_vq`` controls the layout of the notification
+capabilities exposed to the guest. When enabled, each virtio queue will have a
+dedicated page on the device BAR exposed to the guest. It is recommended to be
+used when vDPA is enabled on the hypervisor, as it enables mapping the
+notification area to the physical device, which is only supported in page
+granularity. Possible values are ``on`` or ``off``. :since:`Since 6.9.1`
+
+The attribute ``legacy`` and ``modern`` affect the compliance with virtio spec
+v1.0 or newer. Possible values are ``on`` or ``off``. :since:`Since 6.9.1`
 
 :anchor:`<a id="elementsVirtioTransitional"/>`
 
@@ -4910,9 +4958,30 @@ Setting NIC driver-specific options
        <source network='default'/>
        <target dev='vnet1'/>
        <model type='virtio'/>
-       <driver name='vhost' txmode='iothread' ioeventfd='on' event_idx='off' queues='5' rx_queue_size='256' tx_queue_size='256'>
-         <host csum='off' gso='off' tso4='off' tso6='off' ecn='off' ufo='off' mrg_rxbuf='off'/>
-         <guest csum='off' tso4='off' tso6='off' ecn='off' ufo='off'/>
+       <driver name='vhost' txmode='iothread' ioeventfd='on' event_idx='off' queues='5' rx_queue_size='256' tx_queue_size='256' vhostforce='on'>
+         <host csum='off'/>
+         <host gso='off'/>
+         <host tso4='off'/>
+         <host tso6='off'/>
+         <host ecn='off'/>
+         <host ufo='off'/>
+         <host mrg_rxbuf='off'/>
+         <host ctrl_vq='off'/>
+         <host ctrl_rx='off'/>
+         <host ctrl_vlan='off'/>
+         <host ctrl_rx_extra='off'/>
+         <host ctrl_mac_addr='off'/>
+         <host ctrl_guest_offloads='off'/>
+         <host status='off'/>
+         <host mq='on'/>
+         <host vectors='12'/>
+         <guest csum='off'/>
+         <guest tso4='off'/>
+         <guest tso6='off'/>
+         <guest ecn='off'/>
+         <guest ufo='off'/>
+         <guest announce='off'/>
+         <guest rsc_ext='on'/>
        </driver>
        </interface>
    </devices>
@@ -5005,6 +5074,10 @@ following attributes are available for the ``"virtio"`` NIC driver:
    only for ``vhostuser`` type. :since:`Since 3.7.0 (QEMU and KVM only)`
    **In general you should leave this option alone, unless you are very certain
    you know what you are doing.**
+``vhostforce``
+   The ``vhostforce`` attribute controls the virtio-net vhostforce property.
+   The value can be either 'on' or 'off'. If it is on, it will force vhost on
+   for non-MSIX virtio guests, default is 'off'. :since:`Since 6.9.1`
 virtio options
    For virtio interfaces, `Virtio-specific options <#elementsVirtio>`__ can also
    be set. ( :since:`Since 3.5.0` )
@@ -5013,17 +5086,20 @@ Offloading options for the host and guest can be configured using the following
 sub-elements:
 
 ``host``
-   The ``csum``, ``gso``, ``tso4``, ``tso6``, ``ecn`` and ``ufo`` attributes
-   with possible values ``on`` and ``off`` can be used to turn off host
-   offloading options. By default, the supported offloads are enabled by QEMU.
-   :since:`Since 1.2.9 (QEMU only)` The ``mrg_rxbuf`` attribute can be used to
+   The ``csum``, ``gso``, ``tso4``, ``tso6``, ``ecn``, ``ufo``, ``ctrl_vq``,
+   ``ctrl_rx``, ``ctrl_vlan``, ``ctrl_rx_extra``, ``ctrl_mac_addr``, ``status``,
+   ``mq`` and ``ctrl_guest_offloads`` attributes with possible values ``on`` and
+   ``off`` can be used to turn off host offloading options. The ``vectors`` attribute
+   controls the msi/msix vectors number. By default, the supported offloads are
+   enabled by QEMU. :since:`Since 1.2.9 (QEMU only)`
+   The ``mrg_rxbuf`` attribute can be used to
    control mergeable rx buffers on the host side. Possible values are ``on``
    (default) and ``off``. :since:`Since 1.2.13 (QEMU only)`
 ``guest``
-   The ``csum``, ``tso4``, ``tso6``, ``ecn`` and ``ufo`` attributes with
-   possible values ``on`` and ``off`` can be used to turn off guest offloading
-   options. By default, the supported offloads are enabled by QEMU.
-   :since:`Since 1.2.9 (QEMU only)`
+   The ``csum``, ``tso4``, ``tso6``, ``ecn``, ``ufo``, ``announce`` and ``rsc_ext``
+   attributes with possible values ``on`` and ``off`` can be used to turn off
+   guest offloading options. By default, the supported offloads are enabled by
+   QEMU. :since:`Since 1.2.9 (QEMU only)`
 
 :anchor:`<a id="elementsBackendOptions"/>`
 
@@ -5460,6 +5536,35 @@ optional child element ``reconnect`` which configures reconnect timeout if the
 connection is lost. It has two attributes ``enabled`` (which accepts ``yes`` and
 ``no``) and ``timeout`` which specifies the amount of seconds after which
 hypervisor tries to reconnect.
+
+:anchor:`<a id="elementSnic"/>`
+
+snic interface
+^^^^^^^^^^^^^^
+
+:since:`Since 6.9.1` the snic enables the communication between a QEMU virtual
+machine and other userspace smart nic vdpa process using the Virtio transport
+protocol. A char dev (e.g. Unix socket) is used for the control plane, while the data
+plane is based on shared memory.
+
+::
+
+   ...
+   <devices>
+     <interface type='snic'>
+       <mac address='52:54:00:3b:83:1b'/>
+       <uuid>4dea22b3-1d52-d8f3-2516-782e98ab3f41</uuid>
+       <vlan>
+         <tag id='42'/>
+       </vlan>
+       <model type='virtio'/>
+       <mtu>1500</mtu>
+     </interface>
+   </devices>
+   ...
+
+The ``<uuid>`` element has to be specified to build the path of unix socket,
+Also, the ``<mac>`` element is mandatory.
 
 :anchor:`<a id="elementNwfilter"/>`
 

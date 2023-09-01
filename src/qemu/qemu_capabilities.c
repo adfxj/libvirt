@@ -616,6 +616,15 @@ VIR_ENUM_IMPL(virQEMUCaps,
               "vhost-user-blk",
               "accel", /* QEMU_CAPS_ACCEL */
               "memory-backend-file.prealloc_async",
+              "virtio-blk.queue-size",
+              "virtio-net.guest_rsc_ext",
+              "virtio.indirect_desc",
+              "virtio.notify_on_empty",
+
+              /* 395 */
+              "virtio.any_layout",
+              "virtio.page-per-vq",
+              "virtio.disable-modern",
     );
 
 
@@ -1365,6 +1374,11 @@ static struct virQEMUCapsDevicePropsFlags virQEMUCapsDevicePropsVirtioBalloon[] 
     { "ats", QEMU_CAPS_VIRTIO_PCI_ATS, NULL },
     { "packed", QEMU_CAPS_VIRTIO_PACKED_QUEUES, NULL },
     { "free-page-reporting", QEMU_CAPS_VIRTIO_BALLOON_FREE_PAGE_REPORTING, NULL },
+    { "indirect_desc", QEMU_CAPS_VIRTIO_INDIRECT_DESC, NULL },
+    { "notify_on_empty", QEMU_CAPS_VIRTIO_NOTIFY_ON_EMPTY, NULL },
+    { "any_layout", QEMU_CAPS_VIRTIO_ANY_LAYOUT, NULL },
+    { "page-per-vq", QEMU_CAPS_VIRTIO_PCI_PAGE_PER_VQ, NULL },
+    { "disable-modern", QEMU_CAPS_VIRTIO_PCI_DISABLE_MODERN, NULL },
 };
 
 
@@ -1390,6 +1404,7 @@ static struct virQEMUCapsDevicePropsFlags virQEMUCapsDevicePropsVirtioBlk[] = {
     { "scsi", QEMU_CAPS_VIRTIO_BLK_SCSI, virQEMUCapsDevicePropsVirtioBlkSCSIDefault },
     { "logical_block_size", QEMU_CAPS_BLOCKIO, NULL },
     { "num-queues", QEMU_CAPS_VIRTIO_BLK_NUM_QUEUES, NULL },
+    { "queue-size", QEMU_CAPS_VIRTIO_BLK_QUEUE_SIZE, NULL },
     { "share-rw", QEMU_CAPS_DISK_SHARE_RW, NULL },
     { "disable-legacy", QEMU_CAPS_VIRTIO_PCI_DISABLE_LEGACY, NULL },
     { "iommu_platform", QEMU_CAPS_VIRTIO_PCI_IOMMU_PLATFORM, NULL },
@@ -1398,6 +1413,11 @@ static struct virQEMUCapsDevicePropsFlags virQEMUCapsDevicePropsVirtioBlk[] = {
     { "werror", QEMU_CAPS_STORAGE_WERROR, NULL },
     { "packed", QEMU_CAPS_VIRTIO_PACKED_QUEUES, NULL },
     { "retry_timeout", QEMU_CAPS_WERROR_RETRY, NULL },
+    { "indirect_desc", QEMU_CAPS_VIRTIO_INDIRECT_DESC, NULL },
+    { "notify_on_empty", QEMU_CAPS_VIRTIO_NOTIFY_ON_EMPTY, NULL },
+    { "any_layout", QEMU_CAPS_VIRTIO_ANY_LAYOUT, NULL },
+    { "page-per-vq", QEMU_CAPS_VIRTIO_PCI_PAGE_PER_VQ, NULL },
+    { "disable-modern", QEMU_CAPS_VIRTIO_PCI_DISABLE_MODERN, NULL },
 };
 
 static struct virQEMUCapsDevicePropsFlags virQEMUCapsDevicePropsVirtioNet[] = {
@@ -1411,6 +1431,12 @@ static struct virQEMUCapsDevicePropsFlags virQEMUCapsDevicePropsVirtioNet[] = {
     { "ats", QEMU_CAPS_VIRTIO_PCI_ATS, NULL },
     { "failover", QEMU_CAPS_VIRTIO_NET_FAILOVER, NULL },
     { "packed", QEMU_CAPS_VIRTIO_PACKED_QUEUES, NULL },
+    { "guest_rsc_ext", QEMU_CAPS_VIRTIO_NET_GUEST_RSC_EXT, NULL },
+    { "indirect_desc", QEMU_CAPS_VIRTIO_INDIRECT_DESC, NULL },
+    { "notify_on_empty", QEMU_CAPS_VIRTIO_NOTIFY_ON_EMPTY, NULL },
+    { "any_layout", QEMU_CAPS_VIRTIO_ANY_LAYOUT, NULL },
+    { "page-per-vq", QEMU_CAPS_VIRTIO_PCI_PAGE_PER_VQ, NULL },
+    { "disable-modern", QEMU_CAPS_VIRTIO_PCI_DISABLE_MODERN, NULL },
 };
 
 static struct virQEMUCapsDevicePropsFlags virQEMUCapsDevicePropsPCIeRootPort[] = {
@@ -1431,6 +1457,11 @@ static struct virQEMUCapsDevicePropsFlags virQEMUCapsDevicePropsVirtioSCSI[] = {
     { "iommu_platform", QEMU_CAPS_VIRTIO_PCI_IOMMU_PLATFORM, NULL },
     { "ats", QEMU_CAPS_VIRTIO_PCI_ATS, NULL },
     { "packed", QEMU_CAPS_VIRTIO_PACKED_QUEUES, NULL },
+    { "indirect_desc", QEMU_CAPS_VIRTIO_INDIRECT_DESC, NULL },
+    { "notify_on_empty", QEMU_CAPS_VIRTIO_NOTIFY_ON_EMPTY, NULL },
+    { "any_layout", QEMU_CAPS_VIRTIO_ANY_LAYOUT, NULL },
+    { "page-per-vq", QEMU_CAPS_VIRTIO_PCI_PAGE_PER_VQ, NULL },
+    { "disable-modern", QEMU_CAPS_VIRTIO_PCI_DISABLE_MODERN, NULL },
 };
 
 static struct virQEMUCapsDevicePropsFlags virQEMUCapsDevicePropsVfioPCI[] = {
@@ -1501,6 +1532,11 @@ static struct virQEMUCapsDevicePropsFlags virQEMUCapsDevicePropsVirtioGpu[] = {
     { "iommu_platform", QEMU_CAPS_VIRTIO_PCI_IOMMU_PLATFORM, NULL },
     { "ats", QEMU_CAPS_VIRTIO_PCI_ATS, NULL },
     { "packed", QEMU_CAPS_VIRTIO_PACKED_QUEUES, NULL },
+    { "indirect_desc", QEMU_CAPS_VIRTIO_INDIRECT_DESC, NULL },
+    { "notify_on_empty", QEMU_CAPS_VIRTIO_NOTIFY_ON_EMPTY, NULL },
+    { "any_layout", QEMU_CAPS_VIRTIO_ANY_LAYOUT, NULL },
+    { "page-per-vq", QEMU_CAPS_VIRTIO_PCI_PAGE_PER_VQ, NULL },
+    { "disable-modern", QEMU_CAPS_VIRTIO_PCI_DISABLE_MODERN, NULL },
 };
 
 static struct virQEMUCapsDevicePropsFlags virQEMUCapsDevicePropsICH9[] = {

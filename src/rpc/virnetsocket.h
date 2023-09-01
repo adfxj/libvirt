@@ -139,6 +139,12 @@ int virNetSocketGetSELinuxContext(virNetSocketPtr sock,
                                   char **context)
     G_GNUC_NO_INLINE;
 
+int virNetSocketSetSendTimeout(virNetSocketPtr sock,
+                               int nsec);
+ 
+int virNetSocketSetRecvTimeout(virNetSocketPtr sock,
+                               int nsec);
+
 int virNetSocketSetBlocking(virNetSocketPtr sock,
                             bool blocking);
 

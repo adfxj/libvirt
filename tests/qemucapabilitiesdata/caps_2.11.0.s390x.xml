@@ -121,6 +121,11 @@
   <flag name='migration-param.downtime'/>
   <flag name='migration-param.xbzrle-cache-size'/>
   <flag name='accel'/>
+  <flag name='virtio.indirect_desc'/>
+  <flag name='virtio.notify_on_empty'/>
+  <flag name='virtio.any_layout'/>
+  <flag name='virtio.page-per-vq'/>
+  <flag name='virtio.disable-modern'/>
   <version>2011000</version>
   <kvmVersion>0</kvmVersion>
   <microcodeVersion>39100288</microcodeVersion>

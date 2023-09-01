@@ -158,6 +158,13 @@
   <flag name='chardev.qemu-vdagent'/>
   <flag name='vhost-user-blk'/>
   <flag name='accel'/>
+  <flag name='virtio-blk.queue-size'/>
+  <flag name='virtio-net.guest_rsc_ext'/>
+  <flag name='virtio.indirect_desc'/>
+  <flag name='virtio.notify_on_empty'/>
+  <flag name='virtio.any_layout'/>
+  <flag name='virtio.page-per-vq'/>
+  <flag name='virtio.disable-modern'/>
   <version>4002000</version>
   <kvmVersion>0</kvmVersion>
   <microcodeVersion>39100242</microcodeVersion>

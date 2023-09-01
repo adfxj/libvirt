@@ -34,6 +34,7 @@
 #include "qemu_process.h"
 #include "qemu_security.h"
 #include "qemu_block.h"
+#include "snic/snic.h"
 #include "domain_audit.h"
 #include "netdev_bandwidth_conf.h"
 #include "domain_nwfilter.h"
@@ -43,6 +44,7 @@
 #include "viralloc.h"
 #include "virpci.h"
 #include "virfile.h"
+#include "snic/snic.h"
 #include "virprocess.h"
 #include "qemu_cgroup.h"
 #include "locking/domain_lock.h"
@@ -52,7 +54,8 @@
 #include "virnetdevopenvswitch.h"
 #include "virnetdevmidonet.h"
 #include "device_conf.h"
-#include "virstoragefile.h"
+#include "storage_source.h"
+#include "storage_source_conf.h"
 #include "virstring.h"
 #include "virtime.h"
 #include "virqemu.h"
@@ -703,7 +706,8 @@ qemuDomainAttachDiskGeneric(virQEMUDriverPtr driver,
     if (qemuDomainPrepareDiskSource(disk, priv, cfg) < 0)
         goto cleanup;
 
-    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
         if (!(data = qemuBuildStorageSourceChainAttachPrepareChardev(disk)))
             goto cleanup;
     } else if (blockdev) {
@@ -778,8 +782,12 @@ qemuDomainAttachDiskGeneric(virQEMUDriverPtr driver,
     ret = 0;
 
  cleanup:
-    if (ret < 0)
+    if (ret < 0) {
+        if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
+            virSnicStorageDetach(vm->def, disk);
+        }
         ignore_value(qemuDomainStorageSourceChainAccessRevoke(driver, vm, disk->src));
+    }
     qemuDomainSecretDiskDestroy(disk);
     return ret;
 
@@ -1185,6 +1193,7 @@ qemuDomainAttachNetDevice(virQEMUDriverPtr driver,
     g_autofree char *netdev_name = NULL;
     g_autoptr(virConnect) conn = NULL;
     virErrorPtr save_err = NULL;
+    bool vdpavf_attached = false;
 
     /* preallocate new slot for device */
     if (VIR_REALLOC_N(vm->def->nets, vm->def->nnets + 1) < 0)
@@ -1347,6 +1356,25 @@ qemuDomainAttachNetDevice(virQEMUDriverPtr driver,
             goto cleanup;
         break;
 
+    case VIR_DOMAIN_NET_TYPE_SNIC:
+        queueSize = net->driver.virtio.queues;
+        if (!queueSize)
+            queueSize = 1;
+        if (!qemuDomainSupportsNicdev(vm->def, net)) {
+            virReportError(VIR_ERR_INTERNAL_ERROR,
+                           "%s", _("Nicdev support unavailable"));
+            goto cleanup;
+        }
+
+        if (!(charDevAlias = qemuAliasChardevFromDevAlias(net->info.alias)))
+            goto cleanup;
+
+        if (virSnicInterfaceAttach(vm->def, net) < 0)
+            goto cleanup;
+        vdpavf_attached = true;
+
+        break;
+
     case VIR_DOMAIN_NET_TYPE_SERVER:
     case VIR_DOMAIN_NET_TYPE_CLIENT:
     case VIR_DOMAIN_NET_TYPE_MCAST:
@@ -1429,6 +1457,13 @@ qemuDomainAttachNetDevice(virQEMUDriverPtr driver,
             goto cleanup;
         }
         charDevPlugged = true;
+    } else if (actualType == VIR_DOMAIN_NET_TYPE_SNIC) {
+        if (qemuMonitorAttachCharDev(priv->mon, charDevAlias, net->data.snic.vhu) < 0) {
+            ignore_value(qemuDomainObjExitMonitor(driver, vm));
+            virDomainAuditNet(vm, NULL, net, "attach", false);
+            goto cleanup;
+        }
+        charDevPlugged = true;
     }
 
     if (qemuMonitorAddNetdev(priv->mon, &netprops,
@@ -1501,6 +1536,10 @@ qemuDomainAttachNetDevice(virQEMUDriverPtr driver,
         virErrorPreserveLast(&save_err);
         if (releaseaddr)
             qemuDomainReleaseDeviceAddress(vm, &net->info);
+
+        if (vdpavf_attached) {
+            virSnicInterfaceDetach(vm->def, net);
+        }
 
         if (iface_connected) {
             virErrorPreserveLast(&originalError);
@@ -3465,6 +3504,7 @@ qemuDomainChangeNetFilter(virDomainObjPtr vm,
     case VIR_DOMAIN_NET_TYPE_HOSTDEV:
     case VIR_DOMAIN_NET_TYPE_UDP:
     case VIR_DOMAIN_NET_TYPE_VDPA:
+    case VIR_DOMAIN_NET_TYPE_SNIC:
         virReportError(VIR_ERR_CONFIG_UNSUPPORTED,
                        _("filters not supported on interfaces of type %s"),
                        virDomainNetTypeToString(virDomainNetGetActualType(newdev)));
@@ -3617,6 +3657,7 @@ qemuDomainChangeNet(virQEMUDriverPtr driver,
          olddev->driver.virtio.queues != newdev->driver.virtio.queues ||
          olddev->driver.virtio.rx_queue_size != newdev->driver.virtio.rx_queue_size ||
          olddev->driver.virtio.tx_queue_size != newdev->driver.virtio.tx_queue_size ||
+         olddev->driver.virtio.vhostforce != newdev->driver.virtio.vhostforce ||
          olddev->driver.virtio.host.csum != newdev->driver.virtio.host.csum ||
          olddev->driver.virtio.host.gso != newdev->driver.virtio.host.gso ||
          olddev->driver.virtio.host.tso4 != newdev->driver.virtio.host.tso4 ||
@@ -3624,11 +3665,22 @@ qemuDomainChangeNet(virQEMUDriverPtr driver,
          olddev->driver.virtio.host.ecn != newdev->driver.virtio.host.ecn ||
          olddev->driver.virtio.host.ufo != newdev->driver.virtio.host.ufo ||
          olddev->driver.virtio.host.mrg_rxbuf != newdev->driver.virtio.host.mrg_rxbuf ||
+         olddev->driver.virtio.host.ctrl_vq != newdev->driver.virtio.host.ctrl_vq ||
+         olddev->driver.virtio.host.ctrl_rx != newdev->driver.virtio.host.ctrl_rx ||
+         olddev->driver.virtio.host.ctrl_vlan != newdev->driver.virtio.host.ctrl_vlan ||
+         olddev->driver.virtio.host.ctrl_rx_extra != newdev->driver.virtio.host.ctrl_rx_extra ||
+         olddev->driver.virtio.host.ctrl_mac_addr != newdev->driver.virtio.host.ctrl_mac_addr ||
+         olddev->driver.virtio.host.ctrl_guest_offloads != newdev->driver.virtio.host.ctrl_guest_offloads ||
+         olddev->driver.virtio.host.status != newdev->driver.virtio.host.status ||
+         olddev->driver.virtio.host.mq != newdev->driver.virtio.host.mq ||
+         olddev->driver.virtio.host.vectors != newdev->driver.virtio.host.vectors ||
          olddev->driver.virtio.guest.csum != newdev->driver.virtio.guest.csum ||
          olddev->driver.virtio.guest.tso4 != newdev->driver.virtio.guest.tso4 ||
          olddev->driver.virtio.guest.tso6 != newdev->driver.virtio.guest.tso6 ||
          olddev->driver.virtio.guest.ecn != newdev->driver.virtio.guest.ecn ||
-         olddev->driver.virtio.guest.ufo != newdev->driver.virtio.guest.ufo)) {
+         olddev->driver.virtio.guest.ufo != newdev->driver.virtio.guest.ufo ||
+         olddev->driver.virtio.guest.announce != newdev->driver.virtio.guest.announce ||
+         olddev->driver.virtio.guest.rsc_ext != newdev->driver.virtio.guest.rsc_ext)) {
         virReportError(VIR_ERR_OPERATION_UNSUPPORTED, "%s",
                        _("cannot modify virtio network device driver attributes"));
         goto cleanup;
@@ -3805,6 +3857,7 @@ qemuDomainChangeNet(virQEMUDriverPtr driver,
         case VIR_DOMAIN_NET_TYPE_VHOSTUSER:
         case VIR_DOMAIN_NET_TYPE_HOSTDEV:
         case VIR_DOMAIN_NET_TYPE_VDPA:
+        case VIR_DOMAIN_NET_TYPE_SNIC:
             virReportError(VIR_ERR_OPERATION_UNSUPPORTED,
                            _("unable to change config on '%s' network type"),
                            virDomainNetTypeToString(newdev->type));
@@ -4328,7 +4381,8 @@ qemuDomainRemoveDiskDevice(virQEMUDriverPtr driver,
               disk->info.alias, vm, vm->def->name);
 
 
-    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER) {
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_VHOST_USER ||
+        virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
         char *chardevAlias = qemuDomainGetVhostUserChrAlias(disk->info.alias);
 
         if (!(diskBackend = qemuBlockStorageSourceChainDetachPrepareChardev(chardevAlias)))
@@ -4385,6 +4439,10 @@ qemuDomainRemoveDiskDevice(virQEMUDriverPtr driver,
     dev.type = VIR_DOMAIN_DEVICE_DISK;
     dev.data.disk = disk;
     ignore_value(qemuRemoveSharedDevice(driver, &dev, vm->def->name));
+
+    if (virStorageSourceGetActualType(disk->src) == VIR_STORAGE_TYPE_SNIC) {
+        virSnicStorageDetach(vm->def, disk);
+    }
 
     if (virStorageSourceChainHasManagedPR(disk->src) &&
         qemuHotplugRemoveManagedPR(driver, vm, QEMU_ASYNC_JOB_NONE) < 0)
@@ -4665,13 +4723,18 @@ qemuDomainRemoveNetDevice(virQEMUDriverPtr driver,
         return -1;
     }
 
-    if (actualType == VIR_DOMAIN_NET_TYPE_VHOSTUSER) {
+    if (actualType == VIR_DOMAIN_NET_TYPE_VHOSTUSER ||
+        actualType == VIR_DOMAIN_NET_TYPE_SNIC) {
         /* vhostuser has a chardev too */
         if (qemuMonitorDetachCharDev(priv->mon, charDevAlias) < 0) {
             /* well, this is a messy situation. Guest visible PCI device has
              * been removed, netdev too but chardev not. The best seems to be
              * to just ignore the error and carry on.
              */
+        }
+        if (actualType == VIR_DOMAIN_NET_TYPE_SNIC &&
+            virSnicInterfaceDetach(vm->def, net)) {
+                VIR_WARN("failed to detach snic interface");
         }
     } else if (actualType == VIR_DOMAIN_NET_TYPE_VDPA) {
         int vdpafdset = -1;

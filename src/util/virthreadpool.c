@@ -493,6 +493,9 @@ virThreadPoolSetParameters(virThreadPoolPtr pool,
 void
 virThreadPoolStop(virThreadPoolPtr pool)
 {
+    if (!pool)
+        return;
+
     virMutexLock(&pool->mutex);
     virThreadPoolStopLocked(pool);
     virMutexUnlock(&pool->mutex);
@@ -501,6 +504,9 @@ virThreadPoolStop(virThreadPoolPtr pool)
 void
 virThreadPoolDrain(virThreadPoolPtr pool)
 {
+    if (!pool)
+        return;
+
     virMutexLock(&pool->mutex);
     virThreadPoolDrainLocked(pool);
     virMutexUnlock(&pool->mutex);

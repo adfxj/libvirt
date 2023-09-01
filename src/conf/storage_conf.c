@@ -31,7 +31,7 @@
 #include "node_device_conf.h"
 #include "storage_adapter_conf.h"
 #include "storage_conf.h"
-#include "virstoragefile.h"
+#include "storage_source_conf.h"
 
 #include "virxml.h"
 #include "viruuid.h"
@@ -39,6 +39,7 @@
 #include "viralloc.h"
 #include "virfile.h"
 #include "virscsihost.h"
+#include "virstoragefile.h"
 #include "virstring.h"
 #include "virlog.h"
 #include "virvhba.h"

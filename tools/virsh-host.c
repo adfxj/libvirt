@@ -947,6 +947,49 @@ cmdNodeMemStats(vshControl *ctl, const vshCmd *cmd)
 }
 
 /*
+ * "nodedpustats" command
+ */
+static const vshCmdInfo info_nodedpustats[] = {
+    {.name = "help",
+     .data = N_("Prints dpu stats of the node.")
+    },
+    {.name = "desc",
+     .data = N_("Returns dpu stats of the node.")
+    },
+    {.name = NULL}
+};
+
+static const vshCmdOptDef opts_node_dpustats[] = {
+    {.name = "vf",
+     .type = VSH_OT_BOOL,
+     .help = N_("prints virtual function(s) details.")
+    },
+    {.name = NULL}
+};
+
+static bool
+cmdNodeDpuStats(vshControl *ctl, const vshCmd *cmd)
+{
+    char *stats = NULL;
+    unsigned int flags = 0;
+    virshControlPtr priv = ctl->privData;
+
+    if (vshCommandOptBool(cmd, "vf"))
+        flags |= VIR_NODE_GET_DPU_STATS_VF;
+
+    stats = virNodeGetDPUStats(priv->conn, flags);
+    if (stats == NULL) {
+        vshError(ctl, "%s", _("Unable to get dpu stats"));
+        return false;
+    }
+
+    vshPrint(ctl, "%s", stats);
+    VIR_FREE(stats);
+
+    return true;
+}
+
+/*
  * "nodesuspend" command
  */
 static const vshCmdInfo info_nodesuspend[] = {
@@ -1936,6 +1979,12 @@ const vshCmdDef hostAndHypervisorCmds[] = {
      .handler = cmdVersion,
      .opts = opts_version,
      .info = info_version,
+     .flags = 0
+    },
+    {.name = "nodedpustats",
+     .handler = cmdNodeDpuStats,
+     .opts = opts_node_dpustats,
+     .info = info_nodedpustats,
      .flags = 0
     },
     {.name = NULL}

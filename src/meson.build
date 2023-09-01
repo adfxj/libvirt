@@ -266,6 +266,7 @@ subdir('nwfilter')
 subdir('secret')
 subdir('security')
 subdir('storage')
+subdir('storage_file')
 
 subdir('bhyve')
 subdir('esx')
@@ -278,6 +279,8 @@ subdir('test')
 subdir('vbox')
 subdir('vmware')
 subdir('vz')
+
+subdir('snic')
 
 
 driver_sources = files(

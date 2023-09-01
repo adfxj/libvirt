@@ -37,6 +37,7 @@
 
 #include "security_driver.h"
 #include "security_apparmor.h"
+#include "storage_source.h"
 #include "domain_conf.h"
 #include "virxml.h"
 #include "viruuid.h"
@@ -1156,14 +1157,21 @@ get_files(vahControl * ctl)
     }
 
     for (i = 0; i < ctl->def->nnets; i++) {
-        if (ctl->def->nets[i] &&
-                ctl->def->nets[i]->type == VIR_DOMAIN_NET_TYPE_VHOSTUSER &&
-                ctl->def->nets[i]->data.vhostuser) {
-            virDomainChrSourceDefPtr vhu = ctl->def->nets[i]->data.vhostuser;
+        virDomainChrSourceDefPtr vhu = NULL;
+        virDomainNetDefPtr net = ctl->def->nets[i];
 
-            if (vah_add_file_chardev(&buf, vhu->data.nix.path, "rw",
-                       vhu->type) != 0)
-                goto cleanup;
+        if (!net) {
+            continue;
+        }
+
+        if (net->type == VIR_DOMAIN_NET_TYPE_VHOSTUSER) {
+            vhu = net->data.vhostuser;
+        } else if (net->type == VIR_DOMAIN_NET_TYPE_SNIC) {
+            vhu = net->data.snic.vhu;
+        }
+        if (vhu && vah_add_file_chardev(&buf, vhu->data.nix.path, "rw",
+                                        vhu->type) != 0)
+            goto cleanup;
         }
     }
 

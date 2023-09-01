@@ -3824,6 +3824,14 @@ struct remote_domain_upgrade_args {
     unsigned int flags;
 };
 
+struct remote_node_get_dpu_stats_args {
+    unsigned int flags;
+};
+
+struct remote_node_get_dpu_stats_ret {
+    remote_nonnull_string xml;
+};
+
 /*----- Protocol. -----*/
 
 /* Define the program number, protocol version and procedure numbers here. */
@@ -6771,5 +6779,12 @@ enum remote_procedure {
      * @generate: both
      * @acl: none
      */
-    REMOTE_PROC_DOMAIN_EVENT_UPGRADE = 430
+    REMOTE_PROC_DOMAIN_EVENT_UPGRADE = 430,
+
+        /**
+     * @generate: both
+     * @priority: high
+     * @acl: connect:read
+     */
+    REMOTE_PROC_NODE_GET_DPU_STATS = 431
 };

@@ -659,6 +659,69 @@ virPCIDeviceBusContainsActiveDevices(virPCIDevicePtr dev,
     return active;
 }
 
+/* Any devices with the same vendor id and product id */
+static int
+virPCIDeviceSharesVendorProduct(virPCIDevicePtr dev,
+                                virPCIDevicePtr check,
+                                void *data)
+{
+    virPCIDeviceList *matchedDevs = data;
+
+    /* same vendor id and product id */
+    if (!STREQ(dev->id, check->id)) {
+        return 0;
+    }
+
+    /* same id, but matched already */
+    if (matchedDevs && virPCIDeviceListFind(matchedDevs, check)) {
+        return 0;
+    }
+
+    return 1;
+}
+
+virPCIDeviceListPtr
+virPCIDeviceFindByVPID(const char *vendor, const char *product)
+{
+    g_autoptr(virPCIDevice) dev = NULL;
+    g_autoptr(virPCIDevice) matched = NULL;
+    g_autoptr(virPCIDeviceList) matchedDevs = NULL;
+
+    if (!vendor || !product) {
+        return NULL;
+    }
+
+    dev = g_new0(virPCIDevice, 1);
+    dev->name = g_strdup_printf(VIR_PCI_DEVICE_ADDRESS_FMT,
+                                dev->address.domain, dev->address.bus,
+                                dev->address.slot, dev->address.function);
+    dev->path = g_strdup_printf(PCI_SYSFS "devices/%s/config", dev->name);
+
+    if (g_snprintf(dev->id, sizeof(dev->id), "%s %s", vendor,
+                   product) >= sizeof(dev->id)) {
+        virReportError(VIR_ERR_INTERNAL_ERROR,
+                       ("dev->id buffer overflow: %s %s"),
+                       vendor, product);
+        return NULL;
+    }
+
+    matchedDevs = virPCIDeviceListNew();
+
+    while (1) {
+        int ret = virPCIDeviceIterDevices(virPCIDeviceSharesVendorProduct,
+                                          dev, &matched, matchedDevs);
+        if (ret < 0) {
+            return NULL;
+        }
+        if (ret == 0) {
+            break;
+        }
+        virPCIDeviceListAdd(matchedDevs, matched);
+    }
+
+    return g_steal_pointer(&matchedDevs);
+}
+
 /* Is @check the parent of @dev ? */
 static int
 virPCIDeviceIsParent(virPCIDevicePtr dev, virPCIDevicePtr check, void *data)
