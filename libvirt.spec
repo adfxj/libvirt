@@ -213,7 +213,7 @@
 
 Summary: Library providing a simple virtualization API
 Name: libvirt
-Version: 6.9.1.8
+Version: 6.9.1.9
 Release: 1.1
 License: LGPLv2+
 URL: https://libvirt.org/
@@ -1950,6 +1950,9 @@ exit 0
 
 
 %changelog
+* Fri Sep 1 2023 Guoyi Tu<tugy@chinatelecom.cn> - 6.9.1.9-1.1
+- Support DPU management and snic disk/interface configuration
+
 * Sun Jun 25 2023 yuanminghao <yuanmh12@chinatelecom.cn> - 6.9.1.8-1.1
 - add async memory preallocation support
 
