@@ -1170,7 +1170,7 @@ get_files(vahControl * ctl)
             vhu = net->data.snic.vhu;
         }
         if (vhu && vah_add_file_chardev(&buf, vhu->data.nix.path, "rw",
-                                        vhu->type) != 0)
+                                        vhu->type) != 0) {
             goto cleanup;
         }
     }
