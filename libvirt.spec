@@ -214,7 +214,7 @@
 Summary: Library providing a simple virtualization API
 Name: libvirt
 Version: 6.9.1.9
-Release: 1.1
+Release: 2.1
 License: LGPLv2+
 URL: https://libvirt.org/
 
@@ -1950,6 +1950,10 @@ exit 0
 
 
 %changelog
+* Tue Oct 10 2023 Guoyi Tu<tugy@chinatelecom.cn> - 6.9.1.9-2.1
+- bugfix for blockcopy
+- update librbd/rados-devel package name in libvirt.spec
+
 * Fri Sep 1 2023 Guoyi Tu<tugy@chinatelecom.cn> - 6.9.1.9-1.1
 - Support DPU management and snic disk/interface configuration
 
