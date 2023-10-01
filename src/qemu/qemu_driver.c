@@ -599,6 +599,26 @@ qemuDomainNetsRestart(virDomainObjPtr vm,
 
 
 static int
+qemuDomainUpdateCustomCaps(virDomainObjPtr vm,
+                           void *data G_GNUC_UNUSED)
+{
+    qemuDomainObjPrivatePtr priv = vm->privateData;
+    g_autoptr(virQEMUCaps) qemuCaps = NULL;
+
+    qemuCaps = virQEMUCapsCacheLookup(qemu_driver->qemuCapsCache,
+                                      vm->def->emulator);
+    if (!qemuCaps)
+        return -1;
+
+    /* Now that we support blockdev-mirror, enable it for all current running domains */
+     if (!virQEMUCapsGet(priv->qemuCaps, QEMU_CAPS_BLOCKDEV_MIRROR) &&
+         virQEMUCapsGetVersion(qemuCaps) >= 2012000)
+         virQEMUCapsSet(priv->qemuCaps, QEMU_CAPS_BLOCKDEV_MIRROR);
+    return 0;
+}
+
+
+static int
 qemuDomainFindMaxID(virDomainObjPtr vm,
                     void *data)
 {
@@ -953,6 +973,11 @@ qemuStateInitialize(bool privileged,
     virDomainObjListForEach(qemu_driver->domains,
                             false,
                             qemuDomainNetsRestart,
+                            NULL);
+
+    virDomainObjListForEach(qemu_driver->domains,
+                            false,
+                            qemuDomainUpdateCustomCaps,
                             NULL);
 
     /* Then inactive persistent configs */
