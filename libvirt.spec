@@ -327,12 +327,12 @@ BuildRequires: device-mapper-devel
 # For XFS reflink clone support
 BuildRequires: xfsprogs-devel
 %if %{with_storage_rbd}
-    %if 0%{?fedora} || 0%{?rhel} > 7
-BuildRequires: librados-devel
-BuildRequires: librbd-devel
-    %else
+    %if 0%{?rhel} && 0%{?rhel} <= 7
 BuildRequires: librados2-devel
 BuildRequires: librbd1-devel
+    %else
+BuildRequires: librados-devel
+BuildRequires: librbd-devel
     %endif
 %endif
 %if %{with_storage_gluster}
