@@ -12841,6 +12841,7 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
                     ctxt->node = tmpnode;
                 }
             } else if (!ifname &&
+                       def->type != VIR_DOMAIN_NET_TYPE_SNIC &&
                        virXMLNodeNameEqual(cur, "target")) {
                 ifname = virXMLPropString(cur, "dev");
                 managed_tap = virXMLPropString(cur, "managed");
@@ -13083,6 +13084,8 @@ virDomainNetDefParseXML(virDomainXMLOptionPtr xmlopt,
             goto error;
         }
 
+        if (!(flags & VIR_DOMAIN_DEF_FORMAT_INACTIVE))
+            ifname = g_strdup(port_name + 1);
         def->data.snic.port_name = g_strdup(port_name + 1);
         def->data.snic.vhu->type = VIR_DOMAIN_CHR_TYPE_UNIX;
         def->data.snic.vhu->data.nix.path = g_steal_pointer(&vhostuser_path);
