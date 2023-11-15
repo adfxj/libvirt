@@ -28089,113 +28089,117 @@ virDomainActualNetDefFormat(virBufferPtr buf,
 
 
 static int
-virDomainVirtioNetGuestOptsFormat(virBufferPtr buf,
+virDomainVirtioNetGuestOptsFormat(char **outstr,
                                   virDomainNetDefPtr def)
 {
+    g_auto(virBuffer) buf = VIR_BUFFER_INITIALIZER;
     if (def->driver.virtio.guest.csum) {
-        virBufferAsprintf(buf, "<guest csum='%s'/>\n",
+        virBufferAsprintf(&buf, "csum='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.guest.csum));
     }
     if (def->driver.virtio.guest.tso4) {
-        virBufferAsprintf(buf, "<guest tso4='%s'/>\n",
+        virBufferAsprintf(&buf, "tso4='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.guest.tso4));
     }
     if (def->driver.virtio.guest.tso6) {
-        virBufferAsprintf(buf, "<guest tso6='%s'/>\n",
+        virBufferAsprintf(&buf, "tso6='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.guest.tso6));
     }
     if (def->driver.virtio.guest.ecn) {
-        virBufferAsprintf(buf, "<guest ecn='%s'/>\n",
+        virBufferAsprintf(&buf, "ecn='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.guest.ecn));
     }
     if (def->driver.virtio.guest.ufo) {
-        virBufferAsprintf(buf, "<guest ufo='%s'/>\n",
+        virBufferAsprintf(&buf, "ufo='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.guest.ufo));
     }
     if (def->driver.virtio.guest.announce) {
-        virBufferAsprintf(buf, "<guest announce='%s'/>\n",
+        virBufferAsprintf(&buf, "announce='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.guest.announce));
     }
     if (def->driver.virtio.guest.rsc_ext) {
-        virBufferAsprintf(buf, "<guest rsc_ext='%s'/>\n",
+        virBufferAsprintf(&buf, "rsc_ext='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.guest.rsc_ext));
     }
 
-    virBufferTrim(buf, " ");
+    virBufferTrim(&buf, " ");
 
+    *outstr = virBufferContentAndReset(&buf);
     return 0;
 }
 
 
 static int
-virDomainVirtioNetHostOptsFormat(virBufferPtr buf,
+virDomainVirtioNetHostOptsFormat(char **outstr,
                                  virDomainNetDefPtr def)
 {
+    g_auto(virBuffer) buf = VIR_BUFFER_INITIALIZER;
     if (def->driver.virtio.host.csum) {
-        virBufferAsprintf(buf, "<host csum='%s'/>\n",
+        virBufferAsprintf(&buf, "csum='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.host.csum));
     }
     if (def->driver.virtio.host.gso) {
-        virBufferAsprintf(buf, "<host gso='%s'/>\n",
+        virBufferAsprintf(&buf, "gso='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.host.gso));
     }
     if (def->driver.virtio.host.tso4) {
-        virBufferAsprintf(buf, "<host tso4='%s'/>\n",
+        virBufferAsprintf(&buf, "tso4='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.host.tso4));
     }
     if (def->driver.virtio.host.tso6) {
-        virBufferAsprintf(buf, "<host tso6='%s'/>\n",
+        virBufferAsprintf(&buf, "tso6='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.host.tso6));
     }
     if (def->driver.virtio.host.ecn) {
-        virBufferAsprintf(buf, "<host ecn='%s'/>\n",
+        virBufferAsprintf(&buf, "ecn='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.host.ecn));
     }
     if (def->driver.virtio.host.ufo) {
-        virBufferAsprintf(buf, "<host ufo='%s'/>\n",
+        virBufferAsprintf(&buf, "ufo='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.host.ufo));
     }
     if (def->driver.virtio.host.mrg_rxbuf) {
-        virBufferAsprintf(buf, "<host mrg_rxbuf='%s'/>\n",
+        virBufferAsprintf(&buf, "mrg_rxbuf='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.host.mrg_rxbuf));
     }
     if (def->driver.virtio.host.ctrl_vq) {
-        virBufferAsprintf(buf, "<host ctrl_vq='%s'/>\n",
+        virBufferAsprintf(&buf, "ctrl_vq='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.host.ctrl_vq));
     }
     if (def->driver.virtio.host.ctrl_rx) {
-        virBufferAsprintf(buf, "<host ctrl_rx='%s'/>\n",
+        virBufferAsprintf(&buf, "ctrl_rx='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.host.ctrl_rx));
     }
     if (def->driver.virtio.host.ctrl_vlan) {
-        virBufferAsprintf(buf, "<host ctrl_vlan='%s'/>\n",
+        virBufferAsprintf(&buf, "ctrl_vlan='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.host.ctrl_vlan));
     }
     if (def->driver.virtio.host.ctrl_rx_extra) {
-        virBufferAsprintf(buf, "<host ctrl_rx_extra='%s'/>\n",
+        virBufferAsprintf(&buf, "ctrl_rx_extra='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.host.ctrl_rx_extra));
     }
     if (def->driver.virtio.host.ctrl_mac_addr) {
-        virBufferAsprintf(buf, "<host ctrl_mac_addr='%s'/>\n",
+        virBufferAsprintf(&buf, "ctrl_mac_addr='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.host.ctrl_mac_addr));
     }
     if (def->driver.virtio.host.ctrl_guest_offloads) {
-        virBufferAsprintf(buf, "<host ctrl_guest_offloads='%s'/>\n",
+        virBufferAsprintf(&buf, "ctrl_guest_offloads='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.host.ctrl_guest_offloads));
     }
     if (def->driver.virtio.host.status) {
-        virBufferAsprintf(buf, "<host status='%s'/>\n",
+        virBufferAsprintf(&buf, "status='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.host.status));
     }
     if (def->driver.virtio.host.mq) {
-        virBufferAsprintf(buf, "<host mq='%s'/>\n",
+        virBufferAsprintf(&buf, "mq='%s' ",
                           virTristateSwitchTypeToString(def->driver.virtio.host.mq));
     }
     if (def->driver.virtio.host.vectors) {
-        virBufferAsprintf(buf, "<host vectors='%u'/>\n", def->driver.virtio.host.vectors);
+        virBufferAsprintf(&buf, "vectors='%u' ", def->driver.virtio.host.vectors);
     }
-    virBufferTrim(buf, " ");
+    virBufferTrim(&buf, " ");
 
+    *outstr = virBufferContentAndReset(&buf);
     return 0;
 }
 
@@ -28574,15 +28578,15 @@ virDomainNetDefFormat(virBufferPtr buf,
         if (virDomainNetIsVirtioModel(def)) {
             int rc = 0;
             g_autofree char *str = NULL;
-            g_auto(virBuffer) guestbuf = VIR_BUFFER_INIT_CHILD(buf);
-            g_auto(virBuffer) hostbuf = VIR_BUFFER_INIT_CHILD(buf);
+            g_autofree char *gueststr = NULL;
+            g_autofree char *hoststr = NULL;
 
             if (virDomainVirtioNetDriverFormat(&str, def) < 0 ||
-                virDomainVirtioNetGuestOptsFormat(&guestbuf, def) < 0 ||
-                virDomainVirtioNetHostOptsFormat(&hostbuf, def) < 0)
+                virDomainVirtioNetGuestOptsFormat(&gueststr, def) < 0 ||
+                virDomainVirtioNetHostOptsFormat(&hoststr, def) < 0)
                 rc = -1;
 
-            if (!virBufferUse(&guestbuf) && !virBufferUse(&hostbuf)) {
+            if (!gueststr && !hoststr) {
                 if (str)
                     virBufferAsprintf(buf, "<driver%s/>\n", str);
             } else {
@@ -28590,10 +28594,12 @@ virDomainNetDefFormat(virBufferPtr buf,
                     virBufferAsprintf(buf, "<driver%s>\n", str);
                 else
                     virBufferAddLit(buf, "<driver>\n");
-                if (virBufferUse(&hostbuf))
-                    virBufferAddBuffer(buf, &hostbuf);
-                if (virBufferUse(&guestbuf))
-                    virBufferAddBuffer(buf, &guestbuf);
+                virBufferAdjustIndent(buf, 2);
+                if (hoststr)
+                    virBufferAsprintf(buf, "<host %s/>\n", hoststr);
+                if (gueststr)
+                    virBufferAsprintf(buf, "<guest %s/>\n", gueststr);
+                virBufferAdjustIndent(buf, -2);
                 virBufferAddLit(buf, "</driver>\n");
             }
 
