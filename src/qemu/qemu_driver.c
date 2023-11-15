@@ -4242,7 +4242,8 @@ qemuDomainObjStartAfterCrash(virQEMUDriverPtr driver,
 
 static void
 processMonitorEOFEvent(virQEMUDriverPtr driver,
-                       virDomainObjPtr vm)
+                       virDomainObjPtr vm,
+                       qemuMonitorPtr mon)
 {
     qemuDomainObjPrivatePtr priv = vm->privateData;
     int eventReason = VIR_DOMAIN_EVENT_STOPPED_SHUTDOWN;
@@ -4251,6 +4252,11 @@ processMonitorEOFEvent(virQEMUDriverPtr driver,
     unsigned int stopFlags = 0;
     virObjectEventPtr event = NULL;
 
+    if (priv->mon != mon) {
+        VIR_ERROR("Monitor of domain %s is released or recreated, ignoring EOF",
+                  vm->def->name);
+        return;
+    }
     if (qemuProcessBeginStopJob(driver, vm, QEMU_JOB_DESTROY, true) < 0)
         return;
 
@@ -4401,7 +4407,7 @@ static void qemuProcessEventHandler(void *data, void *opaque)
         processJobStatusChangeEvent(driver, vm, processEvent->data);
         break;
     case QEMU_PROCESS_EVENT_MONITOR_EOF:
-        processMonitorEOFEvent(driver, vm);
+        processMonitorEOFEvent(driver, vm, processEvent->data);
         break;
     case QEMU_PROCESS_EVENT_PR_DISCONNECT:
         processPRDisconnectEvent(vm);

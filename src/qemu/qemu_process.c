@@ -323,6 +323,7 @@ qemuProcessHandleMonitorEOF(qemuMonitorPtr mon,
 
     processEvent->eventType = QEMU_PROCESS_EVENT_MONITOR_EOF;
     processEvent->vm = virObjectRef(vm);
+    processEvent->data = priv->mon;
 
     if (virThreadPoolSendJob(driver->workerPool, 0, processEvent) < 0) {
         virObjectUnref(vm);
