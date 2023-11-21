@@ -4496,6 +4496,7 @@
     <attribute name="type">
       <ref name="qemucdevSrcTypeChoice"/>
     </attribute>
+    <ref name="reopen"/>
   </define>
   <define name="reopen">
     <optional>
