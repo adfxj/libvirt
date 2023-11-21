@@ -220,8 +220,8 @@
 
 Summary: Library providing a simple virtualization API
 Name: libvirt
-Version: 6.9.1.9
-Release: 2.1
+Version: 6.9.1.10
+Release: 1.1
 License: LGPLv2+
 URL: https://libvirt.org/
 
@@ -1958,6 +1958,14 @@ exit 0
 
 
 %changelog
+* Tue Nov 21 2023 Guoyi Tu<tugy@chinatelecom.cn> - 6.9.1.10-1.1
+- fix qemu monitor eof event handling
+- set max_core to unlimited at default for qemu configuration
+- revert virtio host/guest feature output format
+- show target dev for snic net device by virsh domiflist
+- support compiling on ctyunos3.0
+- fix validation of chardev device configuration with 'reopen' attribute
+
 * Tue Oct 10 2023 Guoyi Tu<tugy@chinatelecom.cn> - 6.9.1.9-2.1
 - bugfix for blockcopy
 - update librbd/rados-devel package name in libvirt.spec
