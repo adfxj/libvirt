@@ -18,6 +18,7 @@
  * <http://www.gnu.org/licenses/>.
  */
 
+#include "viralloc.h"
 #include "snic_event.h"
 #include "snic_common.h"
 #include "virlog.h"
@@ -46,6 +47,9 @@ virSnicEventDispose(void *obj)
 {
     virSnicEventPtr event = obj;
     VIR_DEBUG("obj=%p", event);
+
+    VIR_FREE(event->ip);
+    VIR_FREE(event->port);
 }
 
 void
