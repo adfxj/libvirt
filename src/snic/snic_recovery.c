@@ -51,6 +51,8 @@ static void SnicDevsSyncStatsFree(SnicRecSyncStats *stats)
     }
     virSNICDevQueryListFree(stats->queryList);
     virSNICDevQueryListFree(stats->abnormalList);
+
+    VIR_FREE(stats);
 }
 
 static int
