@@ -457,7 +457,7 @@ SnicRecCleanDanglingDevs(virSNICDevQueryListPtr agentList,
                          virSNICDevQueryListPtr vdpaList)
 {
     virSnicDevObjListPtr devList = virSnicBF2GetSnicDevObjList();
-    virSNICDevQueryListPtr danglingList;
+    g_autoptr(virSNICDevQueryList) danglingList = NULL;
     virSnicDevObjPtr snicDev;
     char *danglingUuid;
     int i, j;
@@ -572,4 +572,3 @@ int SnicRecSyncState(void *opaque)
     SnicDevsSyncStatsFree(vdpaStats);
     return 0;
 }
-
