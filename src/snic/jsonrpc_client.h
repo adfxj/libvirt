@@ -62,12 +62,12 @@ struct _virJSONRPCClient{
     virJSONRPCClientState state;
 
     virJSONRPCClientHandleHeartbeatCB handleHeartbeat;
-    void *heartbeatOpaque;
+    void *heartbeatOpaque;     /* current is NULL, remember to free if not */
 
     virJSONRPCClientStateChangedCB stateChanged;
 
     virJSONRPCClientSyncStateCB syncState;
-    void *syncStateOpaque;
+    void *syncStateOpaque;    /* current is rpcClient itself, remember to free if not */
     bool autoSync;
     int syncRetryWaitCount;
     bool hasChangedAlive;
@@ -120,4 +120,3 @@ int virJSONRPCClientCallMethodParamStr(virJSONRPCClientPtr client,
                                        const char *param,
                                        int timeout,
                                        virJSONRPCResponsePtr *resp);
-

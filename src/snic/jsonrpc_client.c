@@ -88,7 +88,7 @@ virJSONRPCResponseFree(virJSONRPCResponsePtr resp)
 static virClassPtr virJSONRPCClientClass;
 static void virJSONRPCClientDispose(void *obj);
 
-static int 
+static int
 virJSONRPCClientOnceInit(void)
 {
     if (!VIR_CLASS_NEW(virJSONRPCClient, virClassForObjectLockable()))
@@ -134,6 +134,7 @@ virJSONRPCClientFree(virJSONRPCClientPtr client)
         return;
     }
 
+    VIR_FREE(client->name);
     VIR_FREE(client->ip);
     VIR_FREE(client->port);
     if (client->heartbeat) {
