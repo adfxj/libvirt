@@ -1624,6 +1624,7 @@ virDomainVirtioOptionsParseXML(xmlNodePtr driver,
         }
         res->packed = val;
     }
+    VIR_FREE(str);
 
     if ((str = virXMLPropString(driver, "indirect_desc"))) {
         if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
@@ -1633,6 +1634,7 @@ virDomainVirtioOptionsParseXML(xmlNodePtr driver,
         }
         res->indirect_desc = val;
     }
+    VIR_FREE(str);
 
     if ((str = virXMLPropString(driver, "notify_on_empty"))) {
         if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
@@ -1642,6 +1644,7 @@ virDomainVirtioOptionsParseXML(xmlNodePtr driver,
         }
         res->notify_on_empty = val;
     }
+    VIR_FREE(str);
 
     if ((str = virXMLPropString(driver, "any_layout"))) {
         if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
@@ -1651,6 +1654,7 @@ virDomainVirtioOptionsParseXML(xmlNodePtr driver,
         }
         res->any_layout = val;
     }
+    VIR_FREE(str);
 
     if ((str = virXMLPropString(driver, "page_per_vq"))) {
         if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
@@ -1660,6 +1664,7 @@ virDomainVirtioOptionsParseXML(xmlNodePtr driver,
         }
         res->page_per_vq = val;
     }
+    VIR_FREE(str);
 
     if ((str = virXMLPropString(driver, "legacy"))) {
         if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
@@ -1669,6 +1674,7 @@ virDomainVirtioOptionsParseXML(xmlNodePtr driver,
         }
         res->legacy = val;
     }
+    VIR_FREE(str);
 
     if ((str = virXMLPropString(driver, "modern"))) {
         if ((val = virTristateSwitchTypeFromString(str)) <= 0) {
@@ -1678,6 +1684,7 @@ virDomainVirtioOptionsParseXML(xmlNodePtr driver,
         }
         res->modern = val;
     }
+    VIR_FREE(str);
 
     return 0;
 }
