@@ -221,7 +221,7 @@
 Summary: Library providing a simple virtualization API
 Name: libvirt
 Version: 6.9.1.10
-Release: 1.1
+Release: 1.1.inf
 License: LGPLv2+
 URL: https://libvirt.org/
 
