@@ -147,6 +147,7 @@ VIR_ENUM_IMPL(virErrorDomain,
               "JSONRPC",
               "SNICAgent",
               "SNIC",
+			  "Cloud-Hypervisor Driver",
 );
 
 

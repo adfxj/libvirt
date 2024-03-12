@@ -1502,9 +1502,12 @@ virSetConnectStorage;
 # hypervisor/domain_cgroup.h
 virDomainCgroupSetMemoryLimitParameters;
 virDomainCgroupSetupBlkio;
+virDomainCgroupSetupCgroup;
+virDomainCgroupSetupCpusetCpus;
 virDomainCgroupSetupDomainBlkioParameters;
+virDomainCgroupSetupGlobalCpuCgroup;
 virDomainCgroupSetupMemtune;
-
+virDomainCgroupSetupVcpuBW;
 
 # hypervisor/domain_driver.h
 virDomainDriverGenerateMachineName;
@@ -3057,7 +3060,9 @@ virProcessGetAffinity;
 virProcessGetMaxMemLock;
 virProcessGetNamespaces;
 virProcessGetPids;
+virProcessGetSchedInfo;
 virProcessGetStartTime;
+virProcessGetStatInfo;
 virProcessKill;
 virProcessKillPainfully;
 virProcessKillPainfullyDelay;

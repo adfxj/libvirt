@@ -113,6 +113,7 @@ docs_rst_files = [
   'committer-guidelines',
   'daemons',
   'developer-tooling',
+  'drvch',
   'formatbackup',
   'formatcheckpoint',
   'formatdomain',
